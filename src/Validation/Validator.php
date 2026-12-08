@@ -9,6 +9,7 @@ use Dealerweb\EInvoice\Exception\InvalidXml;
 use Dealerweb\EInvoice\Exception\UnsupportedDocument;
 use Dealerweb\EInvoice\Generation\HybridPdf;
 use Dealerweb\EInvoice\Profile;
+use Dealerweb\EInvoice\Rules;
 use Dealerweb\EInvoice\Specification;
 use Dealerweb\EInvoice\Syntax;
 use Dealerweb\EInvoice\Validation\Schematron\Engine;
@@ -16,6 +17,7 @@ use Dealerweb\EInvoice\Validation\XPath\DynamicError;
 use Dealerweb\EInvoice\Xml;
 use DOMDocument;
 use DOMElement;
+use InvalidArgumentException;
 use LibXMLError;
 use RuntimeException;
 
@@ -23,7 +25,9 @@ use RuntimeException;
  * Checks whether an electronic invoice is valid in its profile - its XML, or the XML a ZUGFeRD / Factur-X PDF carries -
  * with the official schemas and rules, evaluated in PHP as the official tools evaluate them: the KoSIT validator
  * (configuration XRechnung 3.0.2 with the CEN rules of EN 16931) for XRechnung and EN 16931, the rules of FeRD for
- * ZUGFeRD / Factur-X, the rules of Peppol BIS Billing 3.0 in an implementation of the package.
+ * ZUGFeRD / Factur-X, for Peppol BIS Billing 3.0 the rules of EN 16931 in the version of its release and the rules of
+ * Peppol in an implementation of the package - those of the release in force on the day of the check, or of the one
+ * asked for.
  *
  *  1. The XML: well-formed, no DOCTYPE, a UBL Invoice, UBL CreditNote or CII document.
  *  2. The profile: as given, or from the specification identifier (BT-24) - see Scenario::select().
@@ -45,8 +49,22 @@ final class Validator
      * @param bool $frenchRules check every invoice with the French rules BR-FR as well, as a platform of the French
      *                          e-invoicing reform does - without it only an invoice that declares the reform (profile
      *                          EXTENDED-CTC-FR, a note with the subject code BAR) gets them
+     * @param string|null $peppolRelease the release of Peppol BIS Billing 3.0 to check Peppol invoices against, e.g.
+     *                                   "3.1.0" to try a coming release before it is mandatory - by default the one
+     *                                   in force on the day of the check (in the time zone of PHP), as in the Peppol
+     *                                   network: each release is mandatory from a day of its own
+     *
+     * @throws InvalidArgumentException a release the package does not have
      */
-    public function __construct(private readonly bool $frenchRules = false) {}
+    public function __construct(private readonly bool $frenchRules = false, private readonly ?string $peppolRelease = null)
+    {
+        $releases = Scenario::peppolReleases();
+        if ($peppolRelease !== null && ! isset($releases[$peppolRelease])) {
+            $known = array_map(static fn(string $release, string $from): string => "$release (mandatory from $from)", array_keys($releases), $releases);
+
+            throw new InvalidArgumentException('The package has no release "' . Rules::excerpt($peppolRelease) . '" of Peppol BIS Billing 3.0, it has ' . implode(' and ', $known) . '.');
+        }
+    }
 
     /**
      * Validates an invoice: its XML - or a ZUGFeRD / Factur-X PDF, whose XML is checked (see validatePdf()).
@@ -114,7 +132,7 @@ final class Validator
 
         $identifier = self::identifier($document, $syntax);
         $specification = Specification::parse($identifier);
-        $scenario = Scenario::select($document, $syntax, $specification, $profile, $identifier, $hybrid, $this->frenchRules);
+        $scenario = Scenario::select($document, $syntax, $specification, $profile, $identifier, $hybrid, $this->frenchRules, $this->peppolRelease ?? Scenario::peppolReleaseOn(Clock::today()));
         if (is_string($scenario)) {
             return new Report(null, null, $syntax, $specification, null, [], [
                 new Message(Severity::Error, Message::SOURCE_DOCUMENT, Message::NO_SCENARIO, $scenario),

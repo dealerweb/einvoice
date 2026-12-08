@@ -65,8 +65,9 @@ Forum National de la Facture Électronique et des Marchés Publics Électronique
 License 2.0 (see resources/france/LICENSE); the header of the Schematron files names the European
 Union Public Licence (EUPL), quoted in resources/france/SOURCE.md.
 
-resources/compiled/validation/france-ubl.php and france-cii.php are compiled from the Schematron
-rules of the French e-invoicing reform (standard AFNOR XP Z12-012) in the repository
+resources/compiled/validation/france-ubl.php, france-cii.php, extended-ctc-fr-ubl.php and
+extended-ctc-fr-cii.php are compiled from the Schematron rules of the French e-invoicing reform
+(standard AFNOR XP Z12-012) and of its profile EXTENDED-CTC-FR in the repository
 https://github.com/fnfempe/France_RFE, release v1.4.0.04.
 
 Release and files: resources/france/SOURCE.md.
@@ -99,9 +100,18 @@ Release and files: resources/kosit-validator/SOURCE.md.
 Peppol BIS Billing 3.0
 ======================
 
-resources/compiled/validation/peppol-*.php: the rules of Peppol BIS Billing 3.0 of OpenPeppol as
-this package implements them - its own work under the MIT License, not the validation artefacts of
-OpenPeppol; each rule keeps the identifier the specification gives it. See resources/peppol/SOURCE.md.
+resources/compiled/validation/peppol-ubl-<release>.php and peppol-cii-<release>.php: the rules of
+the releases of Peppol BIS Billing 3.0 of OpenPeppol as this package implements them - its own work
+under the MIT License, not the validation artefacts of OpenPeppol; each rule keeps the identifier
+the specification gives it. See resources/peppol/SOURCE.md.
+
+resources/compiled/validation/peppol-en16931-ubl-<release>.php and peppol-en16931-cii-<release>.php:
+compiled from the rules of EN 16931 that the releases of Peppol BIS Billing 3.0 apply
+(https://github.com/OpenPEPPOL/peppol-bis-invoice-3) - the Schematron rules of CEN/TC 434
+(https://github.com/ConnectingEurope/eInvoicing-EN16931), release 1.3.16 in release 3.0.21, release
+1.3.17 with the changes of OpenPeppol in release 3.1.0 -, European Union Public Licence 1.2
+(resources/peppol-en16931/LICENSE-EUPL-1.2), as the header of the files says. Releases and files:
+resources/peppol-en16931/SOURCE.md.
 
 
 EN 16931 code lists

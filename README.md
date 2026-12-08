@@ -230,7 +230,8 @@ $invoice = Invoice::fromArray([                    // the same as array, with th
   copy - the invoice stays as built). Given values stay, the validator checks them. Decimals are exact, amounts
   rounded to two decimals half away from zero.
 - **Checked:** the invoice written is checked by the validator in its profile - one that does not meet it is not
-  returned (`InvalidInvoice`, see Errors). ZUGFeRD / Factur-X EN 16931 has to pass as well the scenario EN16931 (CII)
+  returned (`InvalidInvoice`, see Errors); Peppol BIS Billing 3.0 with the rules of the release in force on the day
+  (see Checking an invoice). ZUGFeRD / Factur-X EN 16931 has to pass as well the scenario EN16931 (CII)
   of the KoSIT validator - the CII schema D16B and the rules of CEN -, with which a recipient may check its XML on its
   own; the report of a refusal there says so. Before that, an unknown property, a value of the wrong kind (a number that
   is no decimal, an item of a list that is no object of its class - also in a list filled by assignment), a field
@@ -366,6 +367,7 @@ $report = (new Validator())->validateFile('invoice.xml');   // or a ZUGFeRD / Fa
 $report = (new Validator())->validate($xml);                // XML - or the content of a PDF - as string
 $report = (new Validator())->validate($xml, Profile::Core); // against a given profile instead of the one named in BT-24
 $report = (new Validator(frenchRules: true))->validate($xml); // with the French rules BR-FR for every invoice (below)
+$report = (new Validator(peppolRelease: '3.1.0'))->validate($xml); // Peppol BIS with a release given instead of the one in force (below)
 
 $report->isValid();        // meets its profile: no message is an error (the KoSIT validator's "accept")
 $report->isEInvoice();     // valid and an invoice in the sense of EN 16931 - ZUGFeRD MINIMUM and BASIC WL are not
@@ -397,7 +399,7 @@ The rules come from the specification identifier (BT-24):
 | ZUGFeRD 2.x / Factur-X MINIMUM, BASIC WL, BASIC, EXTENDED (CII) | `Minimum` ... `Extended` | FeRD schema of the profile | FeRD rules of the profile |
 | ZUGFeRD / Factur-X EN 16931: EN 16931 (`urn:cen.eu:en16931:2017`) in the XML of a ZUGFeRD / Factur-X PDF | `En16931` | FeRD schema EN16931 | FeRD rules EN16931 |
 | EN 16931 as XML of its own, UBL or CII | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) |
-| Peppol BIS Billing 3.0 (UBL or CII): every identifier that begins with the one of Peppol (below) | `Peppol` | UBL 2.1 / CII D16B | EN 16931 (CEN) and Peppol BIS Billing 3.0 - the package's own implementation of the rules of OpenPeppol (see below) |
+| Peppol BIS Billing 3.0 (UBL or CII): every identifier that begins with the one of Peppol (below) | `Peppol` | UBL 2.1 / CII D16B | the release of Peppol BIS Billing 3.0 in force on the day of the check, or the one given: the package's own implementation of its rules, with the rules of EN 16931 (CEN) in the version of the release (see below) |
 | Factur-X EXTENDED-CTC-FR of the French e-invoicing reform (UBL or CII) | `Core` / `Extended` | UBL 2.1 / FeRD schema EXTENDED | the rules of FNFE-MPE for the profile and the French rules BR-FR (see below) |
 | another specification based on EN 16931 (Peppol BIS Self-Billing, another CIUS, XRechnung 2.x) | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) - the report notes that the own rules of the specification are not included |
 | anything else | - | - | none: rejected (`NO_SCENARIO`), as by the KoSIT validator |
@@ -424,11 +426,12 @@ applied; a rule set that cannot be applied to the document gives a `PROCESSING_E
 validator.
 
 The verdicts are those of the official tools: the rules are the official Schematron stylesheets (EN 16931 1.3.16 of
-CEN and XRechnung 3.0.2 of the KoSIT validator configuration of 2026-08-31, ZUGFeRD 2.5.2 / Factur-X 1.09.2 of FeRD,
-the French rules 1.4.0.04 of FNFE-MPE),
+CEN and XRechnung 3.0.2 of the KoSIT validator configuration of 2026-08-31, EN 16931 1.3.16 of CEN and 1.3.17 with the
+corrections of OpenPeppol from the releases 3.0.21 and 3.1.0 of Peppol BIS Billing 3.0, ZUGFeRD 2.5.2 / Factur-X
+1.09.2 of FeRD, the French rules 1.4.0.04 of FNFE-MPE),
 compiled from Saxon's execution plan and executed with Saxon's rules of evaluation, down to its errors and its
 comparisons of `-0` and `NaN`; libxml checks the schemas, with the verdict of Xerces where libxml is stricter
-(decimals of more than 24 digits, dates and times with whitespace around them). This is proven for 2,900 documents
+(decimals of more than 24 digits, dates and times with whitespace around them). This is proven for 2,957 documents
 (the official samples, the unit tests of CEN and variants made to fire every rule): every finding equals Saxon's,
 every schema verdict Xerces', every report the KoSIT validator's. Saxon evaluates a variable eagerly once it has
 needed its value twenty times - in earlier documents or earlier in the same one - and may then stop at an error in a
@@ -440,13 +443,23 @@ the JVM, the validator the one of PHP (`date.timezone`) -, and where the regular
 deciding the rule.
 
 The rules of Peppol BIS Billing 3.0 are the package's own implementation of the specification, not the validation
-artefacts of OpenPeppol - with the rule identifiers, flags and verdicts of its release 3.0.21, in UBL and in CII: in
-all unit tests and examples of the release (707 in UBL, 351 in CII) and in every document of the tests they find what
-the official rules find, at the same nodes. The rules of EN 16931 they are applied with are the package's (1.3.16),
-the same the release of Peppol brings. They apply to every identifier that begins with the one of Peppol BIS Billing
-3.0, and their rule PEPPOL-EN16931-R004 judges the rest as the Peppol network does: it accepts a specification of
-Peppol (`...billing:3.0#compliant#...`) and rejects a version appended (`...billing:3.0::2.1`) - an appended version
-is no way past the rules of Peppol to those of EN 16931 alone.
+artefacts of OpenPeppol - with the rule identifiers, flags and verdicts of its releases 3.0.21 and 3.1.0, in UBL and
+in CII: in all unit tests and examples of each release (3.0.21: 707 in UBL, 351 in CII; 3.1.0: 744 and 360) and in
+every document of the tests they find what the official rules of the release find, at the same nodes. A document is
+checked with the release in force on the day of the check, as in the Peppol network - 3.0.21 until 2027-02-21, 3.1.0
+from 2027-02-22, the day in the time zone of PHP -, or with the release given, e.g. to try the coming one before it
+is mandatory (`new Validator(peppolRelease: '3.1.0')`); the scenario names the release ("Peppol BIS Billing 3.0 (UBL
+Invoice, release 3.1.0)"). The rules of Peppol are applied together with the rules of EN 16931 their release brings
+with it, compiled from its own files, as in the Peppol network: 3.0.21 release 1.3.16 of CEN as CEN publishes it,
+3.1.0 release 1.3.17 of CEN with the corrections of OpenPeppol. Every other document keeps release 1.3.16 as the
+KoSIT validator applies it - the two differ in one warning in CII: CEN defines the test of CII-SR-282 twice, the
+KoSIT validator checks whether there is a tax representative of the Buyer, CEN's own files whether the one of the
+Seller has an identifier. Like the official rules, the version of 3.1.0 refuses the Greek prefix EL of a VAT
+identifier (BR-CO-09), which the rules of Peppol require for a Greek Seller (GR-R-003). The rules
+of Peppol apply to every identifier that begins with the one of Peppol BIS Billing 3.0, and their rule
+PEPPOL-EN16931-R004 judges the rest as the Peppol network does: it accepts a specification of Peppol
+(`...billing:3.0#compliant#...`) and rejects a version appended (`...billing:3.0::2.1`) - an appended version is no
+way past the rules of Peppol to those of EN 16931 alone.
 
 A validation takes from a few to a few hundred milliseconds for usual invoices; large ones take about 3 ms per line
 (1,000 lines of XRechnung about 3 s, 1,200 lines of ZUGFeRD EXTENDED about 6 s). The memory needed is about 40 to 60
@@ -511,7 +524,8 @@ buyer.adress.`).
 `Attachment::content()`, `saveTo()` and `fromFile()` throw `InvalidAttachment` (same base class) when an attached
 file is no valid base64, there is none to save, or a file cannot be read or is of a type EN 16931 does not allow.
 
-The renderers throw an `InvalidArgumentException` for a language other than `de`, `en` or `fr`.
+The renderers throw an `InvalidArgumentException` for a language other than `de`, `en` or `fr`, the validator for a
+release of Peppol BIS Billing 3.0 it does not have (the message names those it has).
 
 `Validator::validate()` does not throw for a bad document, it reports it: `NOT_WELL_FORMED`, `DOCTYPE` (refused, as
 by reading), `NO_INVOICE`, `INVALID_PDF`. `Validator::validateFile()` throws `InvalidXml` when the file cannot be
@@ -545,7 +559,8 @@ installation problem, not an error of the invoice.
   schemas, the scenarios (which
   schema and rules apply to which document, message levels) are those of the KoSIT validator. Where an official rule is
   wrong, the validator is wrong with it: it gives the verdict of the official tools. The rules of Peppol BIS Billing
-  3.0 are an own implementation with the verdicts of the official ones.
+  3.0 are an own implementation with the verdicts of the official ones, for each release the package has, applied
+  with the rules of EN 16931 in the version of that release.
 - **The ZUGFeRD / Factur-X PDF** is written with an own PDF layer: it reads the structure of any PDF -
   cross-reference tables and streams, object streams, hybrid files, incremental updates, offsets that point to the
   wrong places - and writes the document anew in one revision.
@@ -588,7 +603,11 @@ Third-party material keeps its own license: what is compiled from the XRechnung 
 (`resources/ferd`, `resources/compiled`: FeRD rights of use, schemas and rules Apache License 2.0), the validator
 configuration of KoSIT (`resources/kosit-validator`: its scenarios and the rules of XRechnung Apache License 2.0; the
 rules of EN 16931 of CEN, compiled into `resources/compiled/validation/en16931-*.php`, European Union Public Licence
-1.2; the schemas of OASIS UBL 2.1 and UN/CEFACT CII D16B, unchanged with their notices), the names of Unicode CLDR in
-the code lists (Unicode License V3) and the sRGB colour profile (`resources/icc`, CC0 1.0) - see `NOTICE`. The PDF
-output uses dompdf (LGPL-2.1) and the libraries it needs (LGPL and MIT); Composer installs them as separate packages,
-they are not part of this package.
+1.2; the schemas of OASIS UBL 2.1 and UN/CEFACT CII D16B, unchanged with their notices), the rules of EN 16931 in the
+versions of the releases of Peppol BIS Billing 3.0 (`resources/peppol-en16931`, compiled into
+`resources/compiled/validation/peppol-en16931-*.php`, European Union Public Licence 1.2), the French rules of
+FNFE-MPE (`resources/france`, compiled into `resources/compiled/validation/france-*.php` and `extended-ctc-fr-*.php`:
+Apache License 2.0, the header of the Schematron files names the European Union Public Licence), the names of Unicode
+CLDR in the code lists (Unicode License V3) and the sRGB colour profile (`resources/icc`, CC0 1.0) - see `NOTICE`. The
+PDF output uses dompdf (LGPL-2.1) and the libraries it needs (LGPL and MIT); Composer installs them as separate
+packages, they are not part of this package.

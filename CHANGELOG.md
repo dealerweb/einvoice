@@ -7,10 +7,66 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
+### Added
+
+- Two releases of Peppol BIS Billing 3.0: the validator checks a document of Peppol with the rules of the release in
+  force on the day of the check, as the Peppol network does - release 3.0.21 until 2027-02-21, release 3.1.0 from
+  2027-02-22, the day in the time zone of PHP -, or with the release given: `new Validator(peppolRelease: '3.1.0')`
+  checks against the coming release before it is mandatory. Until 2027-02-21 a check by date finds what 1.2.3 finds,
+  apart from one warning in CII (see Fixed). Writing an invoice of Peppol checks it with the release in force as well.
+- Release 3.1.0 of the rules of Peppol BIS Billing 3.0 (published 2026-11-23, mandatory from 2027-02-22). In UBL,
+  elements that EN 16931 has exactly once - the parties, their legal entities, addresses and electronic addresses,
+  the specification identifier, the type code, the currency and more - have to be there exactly once wherever their
+  group is (PEPPOL-EN16931-R141 to R276, errors). A GLN (scheme 0088) has thirteen digits
+  (PEPPOL-COMMON-R040) and a Belgian enterprise number (0208) begins with 0 or 1 (R043); new warnings check Belgian
+  (R062) and Luxembourg VAT identifiers (R058), the Luxembourg register number of a legal person (0240, R059) and, in
+  UBL between Slovak parties, the reference of a corrected invoice and the addresses (SK-R-001 to SK-R-007); the
+  Dutch identifiers (PEPPOL-COMMON-R054 to R057) and the external document location between German parties
+  (DE-R-T02) are errors instead of warnings; the invoice type code 389 passes PEPPOL-EN16931-P0100 - P0112 still
+  allows it between German parties only; the fourth segment of a Greek invoice number is no longer checked
+  (GR-R-001-5), and the standard Swedish VAT rates are required between Swedish parties only (SE-R-006). In UBL the
+  country of a party comes from its first VAT identifier. In CII the rules read the VAT identifiers with the scheme
+  `VA`, as CII writes them - the country of the Seller comes from them, and the Norwegian and Swedish rules on them
+  apply -, the rules of the identifier schemes leave the global identifiers of the place delivered to and of an item
+  alone, between Danish parties the legal registration identifier of the Buyer has to have the scheme 0184 (CVR
+  number, DK-R-017), and DK-R-003 is an error as in UBL. In all 744 unit tests and examples of the release in UBL, 360
+  in CII and in every document of the tests the package's rules of the release find what the official rules find -
+  those of release 3.0.21 do the same in all 707 and 351 of their release and in every document of the tests.
+- A document of Peppol BIS Billing 3.0 is checked against the rules of EN 16931 in the version its release brings
+  with it, compiled from the release's own files (European Union Public Licence 1.2; releases and files in
+  `resources/peppol-en16931/SOURCE.md`): with release 3.0.21 release 1.3.16 of CEN as CEN publishes it, with release
+  3.1.0 release 1.3.17 with the corrections of OpenPeppol. Every other document keeps release 1.3.16 as the KoSIT
+  validator applies it. With release 3.1.0 the rules of the VAT categories IGIC and IPSI are named BR-IG and BR-IP
+  instead of BR-AF and BR-AG (as before, in CII a rate of 0 % for IGIC is refused, in UBL it is accepted); new rules
+  check that a party has at most one legal entity and that a financial institution branch and a payee account have
+  exactly one identifier (UBL-SR-57 to UBL-SR-59), that an invoice has at most one payment card account, payment
+  mandate and mandate reference (CII-SR-495 to CII-SR-497) and that an attachment has its MIME code and file name
+  (CII-DT-105, CII-DT-106); the code lists and the other rules are those of 1.3.17. The Greek prefix EL of a VAT
+  identifier is refused (BR-CO-09) while the rules of Peppol require it for a Greek Seller (GR-R-003) - as with the
+  official rules of the release, an invoice of a Greek Seller with a VAT identifier fails one of the two.
+
 ### Changed
 
+- The scenarios of Peppol BIS Billing 3.0 name their release ("Peppol BIS Billing 3.0 (UBL Invoice, release
+  3.0.21)"), and so do the keys of their rule sets in `Report::ruleSets()`, `Message::$source` and
+  `Report::toArray()`: `peppol-en16931-ubl-3.0.21` and `peppol-ubl-3.0.21` for release 3.0.21,
+  `peppol-en16931-ubl-3.1.0` and `peppol-ubl-3.1.0` for release 3.1.0, in CII the same with `cii` - before
+  `en16931-ubl` and `peppol-ubl`.
+- With release 3.0.21 the messages of the rules of EN 16931 for a document of Peppol BIS Billing 3.0 give the test
+  (`Message::$test`) as the files of the release write it: in five checks (BR-31 in UBL; BR-CO-12, BR-CO-14, BR-CO-15
+  and CII-DT-015 in CII) without the spaces at its start or end that it has in the KoSIT validator.
 - Tested on PHP 8.6 as well: all tests and the comparison with the official validators pass without any message of
   PHP, and the check of the package on GitHub covers PHP 8.6.
+
+### Fixed
+
+- A document of Peppol BIS Billing 3.0 in CII: CII-SR-282, a warning, checks as in release 3.0.21 of Peppol whether
+  the tax representative of the Seller has an identifier - before, with the rules of EN 16931 of the KoSIT
+  validator, whether there is a tax representative of the Buyer. CEN defines the test of the rule twice; its own
+  files, which release 3.0.21 of Peppol brings, have the second, the KoSIT validator the first, which stays for every
+  other document.
 
 ## [1.2.3] - 2026-10-30
 
@@ -162,7 +218,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.2.3...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/dealerweb/einvoice/compare/v1.2.3...v1.3.0
 [1.2.3]: https://github.com/dealerweb/einvoice/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/dealerweb/einvoice/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/dealerweb/einvoice/compare/v1.2.0...v1.2.1

@@ -6,8 +6,8 @@ namespace Dealerweb\EInvoice;
 
 /**
  * The rules an invoice is checked against: the profiles of ZUGFeRD / Factur-X (rules of FeRD, CII only), XRechnung
- * (rules of CEN and KoSIT), EN 16931 itself (rules of CEN) and Peppol BIS Billing 3.0 (rules of CEN and the rules of
- * Peppol as this package implements them).
+ * (rules of CEN and KoSIT), EN 16931 itself (rules of CEN) and Peppol BIS Billing 3.0 (rules of CEN in the version of
+ * a release of Peppol and the rules of Peppol of that release as this package implements them).
  */
 enum Profile: string
 {
@@ -33,9 +33,10 @@ enum Profile: string
     case Core = 'CORE';
 
     /**
-     * Peppol BIS Billing 3.0, UBL or CII: the specification of OpenPeppol based on EN 16931, checked against EN 16931
-     * and the rules of Peppol - the package's own implementation (resources/peppol) with the identifiers and verdicts
-     * of the official rules, which are not part of the package.
+     * Peppol BIS Billing 3.0, UBL or CII: the specification of OpenPeppol based on EN 16931, checked against the rules
+     * of a release of it - those of EN 16931 in the version the release brings with it and the rules of Peppol, the
+     * package's own implementation with the identifiers and verdicts of the official rules, which are not part of the
+     * package. The release is the one in force on the day of the check, or the one the validator is given.
      */
     case Peppol = 'PEPPOL';
 

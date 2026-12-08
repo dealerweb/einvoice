@@ -14,9 +14,9 @@ use LogicException;
 
 /**
  * What a document is checked against: the XML schema, the rule sets and the levels of their messages - one of the
- * scenarios of the KoSIT configuration, one of Peppol BIS Billing 3.0 or a ZUGFeRD / Factur-X profile
- * (resources/compiled/validation/scenarios.php), for an invoice of the French e-invoicing reform with the French rules
- * BR-FR added.
+ * scenarios of the KoSIT configuration, one of Peppol BIS Billing 3.0 with the rule sets of one of its releases or a
+ * ZUGFeRD / Factur-X profile (resources/compiled/validation/scenarios.php), for an invoice of the French e-invoicing
+ * reform with the French rules BR-FR added.
  *
  * @internal
  */
@@ -61,15 +61,44 @@ final readonly class Scenario
      * @param string $identifier the specification identifier as the document writes it, whitespace included
      * @param bool $hybrid the XML comes from a ZUGFeRD / Factur-X PDF
      * @param bool $frenchRules the French rules BR-FR apply whatever the document declares (Validator's option)
+     * @param string $peppolRelease the release of Peppol BIS Billing 3.0 whose rule sets a scenario of Peppol applies
+     *                              (one of peppolReleases())
      *
      * @return self|string the scenario, or why there is none
      */
-    public static function select(DOMDocument $document, Syntax $syntax, Specification $specification, ?Profile $profile, string $identifier, bool $hybrid, bool $frenchRules): self|string
+    public static function select(DOMDocument $document, Syntax $syntax, Specification $specification, ?Profile $profile, string $identifier, bool $hybrid, bool $frenchRules, string $peppolRelease): self|string
     {
         $french = $frenchRules || self::isFrench($document, $syntax, $specification);
-        $scenario = self::base($document, $syntax, $specification, $profile, $identifier, $hybrid, $french);
+        $scenario = self::base($document, $syntax, $specification, $profile, $identifier, $hybrid, $french, $peppolRelease);
 
         return $scenario instanceof self && $french ? $scenario->withFrance($syntax) : $scenario;
+    }
+
+    /**
+     * The releases of Peppol BIS Billing 3.0 the package has, oldest first: release => the day it is mandatory from
+     * (YYYY-MM-DD).
+     *
+     * @return array<string, string>
+     */
+    public static function peppolReleases(): array
+    {
+        return array_map(static fn(array $release): string => $release['from'], self::table()['peppol']['releases']);
+    }
+
+    /**
+     * The release of Peppol BIS Billing 3.0 in force on a day (YYYY-MM-DD): the newest one mandatory from that day or
+     * earlier - before the day of the first one, the first.
+     */
+    public static function peppolReleaseOn(string $day): string
+    {
+        $inForce = null;
+        foreach (self::peppolReleases() as $release => $from) {
+            if ($inForce === null || $from <= $day) {
+                $inForce = (string) $release;
+            }
+        }
+
+        return $inForce ?? throw new LogicException('No release of Peppol BIS Billing 3.0 in scenarios.php.');
     }
 
     /**
@@ -77,10 +106,10 @@ final readonly class Scenario
      *
      * @return self|string
      */
-    private static function base(DOMDocument $document, Syntax $syntax, Specification $specification, ?Profile $profile, string $identifier, bool $hybrid, bool $french): self|string
+    private static function base(DOMDocument $document, Syntax $syntax, Specification $specification, ?Profile $profile, string $identifier, bool $hybrid, bool $french, string $peppolRelease): self|string
     {
         if ($profile !== null) {
-            return self::forProfile($document, $syntax, $specification, $profile);
+            return self::forProfile($document, $syntax, $specification, $profile, $peppolRelease);
         }
         // in CII whatever surrounds the identifier, as FeRD's rules, in UBL only without whitespace, as KoSIT compares
         if ($specification->profile === 'EXTENDED-CTC-FR' && ($syntax === Syntax::Cii || $identifier === $specification->identifier)) {
@@ -93,7 +122,7 @@ final readonly class Scenario
                 continue;
             }
             if (self::matches($document, $scenario)) {
-                return self::fromTable($scenario);
+                return self::fromTable($scenario, $peppolRelease);
             }
         }
 
@@ -124,7 +153,7 @@ final readonly class Scenario
     /**
      * @return self|string
      */
-    private static function forProfile(DOMDocument $document, Syntax $syntax, Specification $specification, Profile $profile): self|string
+    private static function forProfile(DOMDocument $document, Syntax $syntax, Specification $specification, Profile $profile, string $peppolRelease): self|string
     {
         if ($profile->isFacturX()) {
             return $syntax === Syntax::Cii ? self::ferd($profile) : "The profile {$profile->label()} needs a CII document, this one is UBL.";
@@ -140,14 +169,14 @@ final readonly class Scenario
                 continue;
             }
             if (self::matches($document, $scenario)) {
-                return self::fromTable($scenario);
+                return self::fromTable($scenario, $peppolRelease);
             }
             $first ??= $scenario;
         }
         if ($first === null) {
             return "No {$profile->label()} rules for {$syntax->value}.";
         }
-        $scenario = self::fromTable($first);
+        $scenario = self::fromTable($first, $peppolRelease);
         $version = $profile === Profile::XRechnung ? 'XRechnung 3.0' : $profile->label();
 
         return new self($scenario->name, $scenario->profile, $scenario->schema, $scenario->ruleSets, $scenario->levels, [
@@ -273,11 +302,24 @@ final readonly class Scenario
     }
 
     /**
+     * A scenario of the table - one of Peppol with the rule sets of the release for its syntax and the release in its
+     * name.
+     *
      * @param array<string, mixed> $scenario
      */
-    private static function fromTable(array $scenario): self
+    private static function fromTable(array $scenario, string $peppolRelease = ''): self
     {
-        return new self($scenario['name'], Profile::from($scenario['profile']), $scenario['schema'], $scenario['rules'], $scenario['levels']);
+        if (! isset($scenario['syntax'])) {
+            return new self($scenario['name'], Profile::from($scenario['profile']), $scenario['schema'], $scenario['rules'], $scenario['levels']);
+        }
+        $release = self::table()['peppol']['releases'][$peppolRelease] ?? throw new LogicException("No release $peppolRelease of Peppol BIS Billing 3.0 in scenarios.php.");
+        $ruleSets = match ($scenario['syntax']) {
+            'ubl' => $release['ubl'],
+            'cii' => $release['cii'],
+            default => throw new LogicException('A scenario of Peppol in scenarios.php without the syntax ubl or cii.'),
+        };
+
+        return new self(str_replace('{release}', $peppolRelease, $scenario['name']), Profile::from($scenario['profile']), $scenario['schema'], $ruleSets, $scenario['levels']);
     }
 
     private static function partly(Specification $specification, string $checked, bool $french): string
@@ -348,11 +390,11 @@ final readonly class Scenario
      */
     private static function listed(): array
     {
-        return [...self::table()['kosit'], ...self::table()['peppol']];
+        return [...self::table()['kosit'], ...self::table()['peppol']['scenarios']];
     }
 
     /**
-     * @return array{kosit: list<array<string, mixed>>, peppol: list<array<string, mixed>>, ferd: array<string, array{version: string, schema: string, rules: list<string>}>, france: array{version: string, ubl: string, cii: string, extended: array{ubl: string, cii: string}}}
+     * @return array{kosit: list<array<string, mixed>>, peppol: array{releases: array<string, array{from: string, ubl: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}, ferd: array<string, array{version: string, schema: string, rules: list<string>}>, france: array{version: string, ubl: string, cii: string, extended: array{ubl: string, cii: string}}}
      */
     private static function table(): array
     {

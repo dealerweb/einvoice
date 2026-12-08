@@ -159,7 +159,7 @@ final class TreeWriter
             }
 
             if (isset($row['fixed']) || isset($row['default'])) {
-                $implied[] = new Node($id, $row['fixed'] ?? $row['default'] ?? null);
+                $implied[] = new Node($id, $row['fixed'] ?? $row['default']);
             } elseif ($row['name'] === '@currencyID' && isset($parentRow['currency'], $this->currencies[$parentRow['currency']])) {
                 $implied[] = new Node($id, $this->currencies[$parentRow['currency']]);
             } elseif (($row['min'] ?? 0) > 0 && ! isset($row['type']) && $this->structural($id)) {

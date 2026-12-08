@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 // Checking against a profile given instead of the one the document names - e.g. whether an invoice also meets plain
-// EN 16931, or which fields of an EXTENDED invoice EN 16931 has no place for.
+// EN 16931, or which fields of an EXTENDED invoice EN 16931 has no place for -, and against a release of Peppol BIS
+// Billing 3.0 given instead of the one in force.
 //
 //     php examples/check/check-against-a-profile.php
 
@@ -24,3 +25,8 @@ echo 'zugferd-extended.pdf as EN 16931: ' . ($report->isValid() ? 'valid' : 'inv
 foreach ($report->errors() as $message) {
     echo "  {$message->code}: {$message->text}\n";
 }
+
+// A Peppol invoice checked with a coming release of Peppol BIS Billing 3.0 before it is mandatory - without the option
+// the validator takes the release in force on the day of the check, as the Peppol network does.
+$report = (new Validator(peppolRelease: '3.1.0'))->validateFile(input('peppol-ubl.xml'));
+echo 'peppol-ubl.xml with release 3.1.0 of Peppol: ' . ($report->isValid() ? 'valid' : 'invalid') . " ({$report->scenario()})\n";
