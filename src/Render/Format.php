@@ -19,7 +19,11 @@ final class Format
         'de' => [',', '.'],
         'en' => ['.', ','],
         'fr' => [',', "\u{00A0}"],
+        'nl' => [',', '.'],
     ];
+
+    /** Languages that write the percent sign right after the number ("19%"). */
+    private const PERCENT_ATTACHED = ['en', 'nl'];
 
     private const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -75,15 +79,16 @@ final class Format
     }
 
     /**
-     * Percentages without trailing zeros: "19 %", "7,5 %" (English "19%").
+     * Percentages without trailing zeros: "19 %", "7,5 %" (English and Dutch "19%").
      */
     public function percent(string $value): string
     {
-        return $this->number($value) . ($this->language === 'en' ? '%' : "\u{00A0}%");
+        return $this->number($value) . (in_array($this->language, self::PERCENT_ATTACHED, true) ? '%' : "\u{00A0}%");
     }
 
     /**
-     * ISO dates (the model normalizes every date to YYYY-MM-DD): 15.11.2024, 15/11/2024, 15 Nov 2024.
+     * ISO dates (the model normalizes every date to YYYY-MM-DD): 15.11.2024, 15/11/2024, 15-11-2024 (Dutch),
+     * 15 Nov 2024.
      * Anything else - e.g. the marker of an impossible date - is returned as written.
      */
     public function date(string $value): string
@@ -97,6 +102,7 @@ final class Format
         return match ($this->language) {
             'de' => "$day.$month.$year",
             'fr' => "$day/$month/$year",
+            'nl' => "$day-$month-$year",
             default => ltrim($day, '0') . ' ' . (self::MONTHS_EN[(int) $month - 1] ?? $month) . ' ' . $year,
         };
     }

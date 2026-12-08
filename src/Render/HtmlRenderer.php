@@ -11,7 +11,7 @@ use InvalidArgumentException;
 
 /**
  * Renders an invoice as one self-contained HTML document - no scripts, no external resources,
- * styles inline - in German, English or French.
+ * styles inline - in German, English, French or Dutch.
  *
  * A read invoice is shown as delivered, with everything its document holds; an invoice built or changed as the model
  * holds it. The rendering is a reading aid: only the XML is the original invoice.
@@ -19,7 +19,7 @@ use InvalidArgumentException;
 final class HtmlRenderer
 {
     /**
-     * @param string $language de, en or fr (Labels::LANGUAGES)
+     * @param string $language de, en, fr or nl (Labels::LANGUAGES)
      * @throws InvalidArgumentException for any other language
      */
     public function __construct(private readonly string $language = 'en')

@@ -7,6 +7,16 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-08
+
+### Added
+
+- Dutch (`nl`) as fourth language: the names of every field (`Labels::name('BT-1', 'nl')` gives "Factuurnummer") and
+  of the code values - the same codes as in French, countries, currencies and languages from Unicode CLDR -, and the
+  rendering in Dutch (`new HtmlRenderer('nl')`, `new PdfRenderer('nl')`, `$invoice->toPdf($profile, 'nl')`) with
+  Dutch numbers and dates: 1.234,50, 19%, 15-11-2024. The terms are those of the Dutch usage guide of EN 16931, of
+  the Belastingdienst and of the banks. `Labels::LANGUAGES` lists the languages of the package.
+
 ## [1.3.0] - 2026-12-08
 
 ### Added
@@ -218,7 +228,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/dealerweb/einvoice/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/dealerweb/einvoice/compare/v1.2.3...v1.3.0
 [1.2.3]: https://github.com/dealerweb/einvoice/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/dealerweb/einvoice/compare/v1.2.1...v1.2.2

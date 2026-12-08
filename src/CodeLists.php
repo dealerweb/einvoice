@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Dealerweb\EInvoice;
 
 /**
- * Names of code values in German, English and French, e.g. document type 380, payment means 58,
+ * Names of code values in German, English, French and Dutch, e.g. document type 380, payment means 58,
  * unit H87 or country DE, and the code lists a business term uses.
  *
  * Source: resources/compiled/codelists.php, compiled from the official EN 16931 code lists (all codes,

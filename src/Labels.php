@@ -9,7 +9,7 @@ use DOMElement;
 use DOMNode;
 
 /**
- * Names of the fields and groups of an invoice in German, English and French - the package's own names: the chain of
+ * Names of the fields and groups of an invoice in German, English, French and Dutch - the package's own names: the chain of
  * the properties of the model that lead to a field, e.g. "Position › Verkäufer › Registernummer" for the legal
  * registration identifier of the seller of a line.
  *
@@ -20,7 +20,7 @@ use DOMNode;
 final class Labels
 {
     /** The languages of the package: names of business terms and codes, rendering. */
-    public const LANGUAGES = ['de', 'en', 'fr'];
+    public const LANGUAGES = ['de', 'en', 'fr', 'nl'];
 
     /** Between the parts of a name. */
     public const SEPARATOR = ' › ';
@@ -28,12 +28,12 @@ final class Labels
     /** The properties of the model on the charge side of the elements allowances and charges share in CII. */
     private const CHARGES = ['charges', 'priceCharges'];
 
-    /** @var array{source: array<string, string>, terms: array<string, array{de: string, en: string, fr: string}>, fields: array<string, array{path: string, name: list<string>, depths: list<int|null>, type: string|null, profiles: list<string>}>, paths: array<string, list<string>>}|null */
+    /** @var array{source: array<string, string>, terms: array<string, array<string, string>>, fields: array<string, array{path: string, name: list<string>, depths: list<int|null>, type: string|null, profiles: list<string>}>, paths: array<string, list<string>>}|null */
     private static ?array $data = null;
 
     /**
      * Name of a field or group, e.g. name('BT-1', 'fr') = "Numéro de facture", name('BT-X-22', 'de') =
-     * "Position › Bestellung › Datum". Another language than de, en or fr gives the English name.
+     * "Position › Bestellung › Datum". A language the package does not have gives the English name.
      */
     public static function name(string $id, string $language = 'en'): ?string
     {
@@ -199,7 +199,7 @@ final class Labels
     }
 
     /**
-     * @return array{source: array<string, string>, terms: array<string, array{de: string, en: string, fr: string}>, fields: array<string, array{path: string, name: list<string>, depths: list<int|null>, type: string|null, profiles: list<string>}>, paths: array<string, list<string>>}
+     * @return array{source: array<string, string>, terms: array<string, array<string, string>>, fields: array<string, array{path: string, name: list<string>, depths: list<int|null>, type: string|null, profiles: list<string>}>, paths: array<string, list<string>>}
      */
     private static function data(): array
     {
