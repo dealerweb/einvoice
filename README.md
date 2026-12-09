@@ -10,10 +10,12 @@ e-invoices of EN 16931 (in Germany: E-Rechnung).
 
 Reads electronic invoices according to EN 16931 - XRechnung, ZUGFeRD 2.x / Factur-X, Peppol BIS - as XML in both
 syntaxes (UBL Invoice, UBL CreditNote, UN/CEFACT CII) or as ZUGFeRD / Factur-X PDF, and visualizes them as a readable
-PDF or HTML page in German, English, French, Dutch or Croatian. It validates them with the verdict of the official
-tools: the XML schemas and the Schematron rules of EN 16931, XRechnung and ZUGFeRD / Factur-X, applied like the KoSIT
-validator does, and the rules of Peppol BIS Billing 3.0 in an own implementation with the verdicts of the official
-ones. And it writes them: CII documents of every ZUGFeRD / Factur-X profile, of XRechnung and of Peppol BIS Billing
+PDF or HTML page in German, English, French, Dutch, Croatian or Romanian. It validates them with the verdict of the
+official tools: the XML schemas and the Schematron rules of EN 16931, XRechnung and ZUGFeRD / Factur-X, applied like
+the KoSIT validator does, the rules of Peppol BIS Billing 3.0 in an own implementation with the verdicts of the
+official ones, and the rules of RO e-Factura, Romania's system, as the validator of the Romanian Ministry of Finance
+applies them.
+And it writes them: CII documents of every ZUGFeRD / Factur-X profile, of XRechnung and of Peppol BIS Billing
 3.0, UBL invoices and credit notes of EN 16931, XRechnung and Peppol BIS Billing 3.0, checked by the validator - as
 XML, CII also as ZUGFeRD / Factur-X PDF (PDF/A-3 with the XML embedded). One class stands for the invoice, read or
 built: `Invoice`, with every field of EN 16931, of the XRechnung extension and of ZUGFeRD / Factur-X EXTENDED under a
@@ -54,7 +56,7 @@ $invoice->seller->name;                           // "Muster GmbH"
 $invoice->totals->grossAmount;                    // "119.00"
 
 $report = (new Validator())->validateFile('invoice.pdf');   // with the official rules: $report->isValid()
-$html = (new HtmlRenderer('de'))->render($invoice);        // readable, in German, English, French, Dutch or Croatian
+$html = (new HtmlRenderer('de'))->render($invoice);        // readable, in de, en, fr, nl, hr or ro
 
 $invoice = new Invoice();                         // built with the same names - see Creating an invoice
 $invoice->number = 'R-2026-0001';
@@ -401,6 +403,7 @@ The rules come from the specification identifier (BT-24):
 | EN 16931 as XML of its own, UBL or CII | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) |
 | Peppol BIS Billing 3.0 (UBL or CII): every identifier that begins with the one of Peppol (below) | `Peppol` | UBL 2.1 / CII D16B | the release of Peppol BIS Billing 3.0 in force on the day of the check, or the one given: the package's own implementation of its rules, with the rules of EN 16931 (CEN) in the version of the release (see below) |
 | Factur-X EXTENDED-CTC-FR of the French e-invoicing reform (UBL or CII) | `Core` / `Extended` | UBL 2.1 / FeRD schema EXTENDED | the rules of FNFE-MPE for the profile and the French rules BR-FR (see below) |
+| RO e-Factura of Romania (CIUS-RO, UBL): every identifier that begins with the one of CIUS-RO (below) | `Core` | UBL 2.1 | the rules of CIUS-RO and of EN 16931 in the version of the Romanian Ministry of Finance and the check of the identifiers of seller and buyer, as its validator applies them (see below) |
 | another specification based on EN 16931 (Peppol BIS Self-Billing, another CIUS, XRechnung 2.x) | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) - the report notes that the own rules of the specification are not included |
 | anything else | - | - | none: rejected (`NO_SCENARIO`), as by the KoSIT validator |
 
@@ -418,6 +421,26 @@ or a note with the subject code BAR (in UBL `#BAR#` in its notes) - is checked w
 whether it falls under the reform - the standard itself says there is no simple rule -, so
 `new Validator(frenchRules: true)` applies the French rules to every invoice, as a platform of the reform does.
 
+RO e-Factura, the national system of electronic invoices of Romania, has rules of its own, published by the Romanian
+Ministry of Finance for UBL (release 1.0.9): the national specification CIUS-RO and the rules of EN 16931 in the
+version of the ministry. An invoice whose identifier begins with the one of CIUS-RO
+(`urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:`) is checked with them and gets the answer of the
+validator of the ministry (ROeFacturaValidator 1.3.0), the scenario says so ("CIUS-RO (UBL Invoice, RO e-Factura
+1.0.9)"). Like that validator, the package reads the file as UTF-8 text, whatever its XML declaration names, and
+rejects one it cannot read so (`ENCODING`: not UTF-8, a byte order mark, UTF-16); it applies the rules as
+ph-schematron, the Schematron processor of that validator, applies them - every rule to every element its context
+names as ph-schematron reads the context, on the document without comments (so some rules of EN 16931 do not check
+the lines of a credit note, which their context names after those of an invoice); every finding is an error, also a
+warning of the rules of EN 16931; a check that cannot be evaluated - an element repeated where the rule expects one -
+is left out, and the others go on; only when the rules find nothing, the identifiers of seller and buyer are checked
+by their check digits - the fiscal code of a company (CUI), the personal numeric code (CNP), the tax number of a
+foreigner (NIF) - and one finding is reported (`ERRIdentif`), the one of the buyer before the one of the seller. The
+messages are those of the ministry: English for the rules of EN 16931, Romanian with an English translation for those
+of CIUS-RO, Romanian for the identifiers. The rule BR-RO-001 judges the rest of the identifier: CIUS-RO 1.0.1. A note
+with the subject code BAR adds no French rules to such an invoice - the validator of the ministry has none -, only
+`new Validator(frenchRules: true)` does. The ministry publishes no rules for CII: a CII invoice of RO e-Factura is
+checked against EN 16931, and the report notes that the own rules of its specification are not included.
+
 A given profile decides instead - `Profile::Core` checks a CII document like the KoSIT validator's scenario
 "EN16931 (CII)", `Profile::XRechnung` and `Profile::Peppol` a document with another identifier with the rules of
 the profile and a note. The levels follow KoSIT's report: flag or role `fatal`/`error` is an error, `warning`/`warn`
@@ -428,15 +451,17 @@ validator.
 The verdicts are those of the official tools: the rules are the official Schematron stylesheets (EN 16931 1.3.16 of
 CEN and XRechnung 3.0.2 of the KoSIT validator configuration of 2026-08-31, EN 16931 1.3.16 of CEN and 1.3.17 with the
 corrections of OpenPeppol from the releases 3.0.21 and 3.1.0 of Peppol BIS Billing 3.0, ZUGFeRD 2.5.2 / Factur-X
-1.09.2 of FeRD, the French rules 1.4.0.04 of FNFE-MPE),
+1.09.2 of FeRD, the French rules 1.4.0.04 of FNFE-MPE, the rules 1.0.9 of RO e-Factura of the Romanian Ministry of
+Finance),
 compiled from Saxon's execution plan and executed with Saxon's rules of evaluation, down to its errors and its
 comparisons of `-0` and `NaN`; libxml checks the schemas, with the verdict of Xerces where libxml is stricter
-(decimals of more than 24 digits, dates and times with whitespace around them). This is proven for 2,957 documents
+(decimals of more than 24 digits, dates and times with whitespace around them). This is proven for 3,044 documents
 (the official samples, the unit tests of CEN and variants made to fire every rule): every finding equals Saxon's,
-every schema verdict Xerces', every report the KoSIT validator's. Saxon evaluates a variable eagerly once it has
-needed its value twenty times - in earlier documents or earlier in the same one - and may then stop at an error in a
-value the rule does not need; the validator evaluates it only when it is needed, as Saxon does at first, and gives the
-findings. Two things depend on the server, as
+every schema verdict Xerces', every report the KoSIT validator's; checked with the rules of RO e-Factura, each of the
+917 UBL documents among them gets the answer of the validator of the Romanian Ministry of Finance. Saxon evaluates a
+variable eagerly once it has needed its value twenty times - in earlier documents or earlier in the same one - and
+may then stop at an error in a value the rule does not need; the validator evaluates it only when it is needed, as
+Saxon does at first, and gives the findings. Two things depend on the server, as
 they do with the official tools: a date without timezone is compared in the implicit timezone - Saxon takes the one of
 the JVM, the validator the one of PHP (`date.timezone`) -, and where the regular expression library gives up on a text
 (hundreds of thousands of characters), the rule set is reported as not applied (`PROCESSING_ERROR`) instead of
@@ -468,14 +493,15 @@ times the size of the XML.
 ### Showing an invoice
 
 The viewer of the package: every invoice it reads - XRechnung, ZUGFeRD / Factur-X, Peppol BIS, in UBL or CII - becomes
-a readable page in the layout of a German business invoice, in German, English, French, Dutch or Croatian. A unit
-takes the form of its number in the language ("1 Stunde", "3 Stunden"; Croatian "21 komad", "3 komada").
+a readable page in the layout of a German business invoice, in German, English, French, Dutch, Croatian or Romanian.
+A unit takes the form of its number in the language ("1 Stunde", "3 Stunden"; Croatian "21 komad", "3 komada";
+Romanian "3 bucăți", "20 de bucăți").
 
 ```php
 use Dealerweb\EInvoice\Render\HtmlRenderer;
 use Dealerweb\EInvoice\Render\PdfRenderer;
 
-$html = (new HtmlRenderer('de'))->render($invoice);   // one self-contained HTML page - languages de, en, fr, nl, hr
+$html = (new HtmlRenderer('de'))->render($invoice);   // one self-contained HTML page - de, en, fr, nl, hr, ro
 $pdf = (new PdfRenderer('de'))->render($invoice);     // the same layout as A4 PDF (dompdf), to read
 ```
 
@@ -490,10 +516,10 @@ use Dealerweb\EInvoice\CodeList;
 use Dealerweb\EInvoice\CodeLists;
 use Dealerweb\EInvoice\Labels;
 
-Labels::name('BT-1', 'fr');       // "Numéro de facture" - names in de, en, fr, nl, hr
+Labels::name('BT-1', 'fr');       // "Numéro de facture" - names in de, en, fr, nl, hr, ro
 Labels::name('BT-X-202', 'de');   // "Lieferung › Lieferschein › Nummer": the properties of the model that lead to it
 
-CodeLists::name(CodeList::PaymentMeans, '58', 'de');   // "SEPA-Überweisung" - names of codes in de, en, fr, nl, hr
+CodeLists::name(CodeList::PaymentMeans, '58', 'de');   // "SEPA-Überweisung" - codes in de, en, fr, nl, hr, ro
 CodeLists::name(CodeList::Unit, '2I', 'de', fallback: false);   // null - no German name (English otherwise)
 CodeLists::nameForField('BT-81', '58', 'en');         // the code list found through the business term
 CodeLists::forField('BT-151');                         // [CodeList::TaxScheme, CodeList::VatCategory]
@@ -539,7 +565,8 @@ installation problem, not an error of the invoice.
 - **No check of the PDF itself:** of a ZUGFeRD / Factur-X PDF the validator checks the XML it carries, not the PDF
   (PDF/A-3, the embedding) - that is the job of a PDF validator such as veraPDF.
 - **No own rules of other specifications:** other CIUS of EN 16931 (Peppol BIS Self-Billing, national ones) are
-  checked against EN 16931 itself (see the table above) - the French rules of the e-invoicing reform are included.
+  checked against EN 16931 itself (see the table above) - the French rules of the e-invoicing reform and those of RO
+  e-Factura are included.
 
 ## How it works
 
@@ -565,14 +592,14 @@ installation problem, not an error of the invoice.
 - **The ZUGFeRD / Factur-X PDF** is written with an own PDF layer: it reads the structure of any PDF -
   cross-reference tables and streams, object streams, hybrid files, incremental updates, offsets that point to the
   wrong places - and writes the document anew in one revision.
-- **Names in German, English, French, Dutch and Croatian** for every EN 16931 business term and every ZUGFeRD /
-  Factur-X EXTENDED element - the package's own: the chain of the properties of the model that lead to the field
-  ("Position › Verkäufer › Registernummer"), in a view without what the view already says
+- **Names in German, English, French, Dutch, Croatian and Romanian** for every EN 16931 business term and every
+  ZUGFeRD / Factur-X EXTENDED element - the package's own: the chain of the properties of the model that lead to the
+  field ("Position › Verkäufer › Registernummer"), in a view without what the view already says
   ("Verkäufer › Registernummer" in the block of a line).
 - **Code lists:** every code of the 31 EN 16931 code lists (v17b, including the lists of ZUGFeRD / Factur-X EXTENDED)
   with its official English name, further columns (e.g. which document types count as credit note) and the business
   terms using the list. Country, currency and language names in every language come from Unicode CLDR. There is no
-  official German, French, Dutch or Croatian edition: the names of the codes that occur on invoices are own
+  official German, French, Dutch, Croatian or Romanian edition: the names of the codes that occur on invoices are own
   translations (complete for the small lists, the common part of the large ones); rarer codes keep their English name.
 - **Rendering:** `PdfRenderer` (dompdf) and `HtmlRenderer` lay the invoice out like a German business invoice - the
   issuer in the letterhead, the addressee with an information block beside it (title, date, number, key references,

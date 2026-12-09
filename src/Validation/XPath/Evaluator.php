@@ -230,6 +230,9 @@ final class Evaluator
     }
 
     /**
+     * Whether the parent (axis parent), an ancestor (ancestor) or the node itself or an ancestor (ancestor-or-self,
+     * the node first) matches the upper part of a pattern.
+     *
      * @param list<mixed> $upper
      */
     private function matchesAbove(string $axis, array $upper, DOMNode $node): bool
@@ -238,8 +241,8 @@ final class Evaluator
         if ($axis === 'parent') {
             return $parent !== null && $this->matches($upper, $parent);
         }
-        for (; $parent !== null; $parent = $this->parentOf($parent)) {
-            if ($this->matches($upper, $parent)) {
+        for ($candidate = $axis === 'ancestor-or-self' ? $node : $parent; $candidate !== null; $candidate = $this->parentOf($candidate)) {
+            if ($this->matches($upper, $candidate)) {
                 return true;
             }
         }
@@ -470,6 +473,9 @@ final class Evaluator
                 return $values;
             case 'mergeAdj':
                 return $this->ev($e[1], $item, $pos, $size, $frame);
+            case 'tailLoop':
+                // the body of a function with a call of another one at its end: Saxon reads its result as a whole
+                return self::all($this->ev($e[1], $item, $pos, $size, $frame));
             case 'memo':
                 return $this->memoized($e, $item, $pos, $size, $frame);
         }

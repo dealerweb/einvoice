@@ -46,11 +46,11 @@ together.
 | `convert/zugferd-pdf-to-xrechnung.php` | a ZUGFeRD / Factur-X PDF written as XRechnung in CII and UBL |
 | `convert/ubl-to-cii.php` | UBL written as CII, and CII as UBL |
 | `convert/xml-into-your-pdf.php` | an XML you already have embedded into your PDF, exactly as it is |
-| `show/show-as-html.php` | an invoice as HTML page to read, in German, English, French, Dutch and Croatian |
-| `show/show-as-pdf.php` | an invoice as PDF to read, in German, English, French, Dutch and Croatian |
+| `show/show-as-html.php` | an invoice as HTML page to read, in German, English, French, Dutch, Croatian and Romanian |
+| `show/show-as-pdf.php` | an invoice as PDF to read, in German, English, French, Dutch, Croatian and Romanian |
 | `attachments/attach-files.php` | a file and the address of a document attached to an invoice |
 | `attachments/save-attachments.php` | the attachments of an invoice saved, under safe names |
-| `more/names-and-codes.php` | the names of fields and code values in German, English, French, Dutch and Croatian |
+| `more/names-and-codes.php` | the names of fields and code values in German, English, French, Dutch, Croatian and Romanian |
 | `more/errors.php` | what is thrown when reading or writing fails, and what it says |
 
 ## Example files

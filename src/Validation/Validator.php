@@ -17,6 +17,8 @@ use Dealerweb\EInvoice\Validation\XPath\DynamicError;
 use Dealerweb\EInvoice\Xml;
 use DOMDocument;
 use DOMElement;
+use DOMNode;
+use DOMXPath;
 use InvalidArgumentException;
 use LibXMLError;
 use RuntimeException;
@@ -27,7 +29,8 @@ use RuntimeException;
  * (configuration XRechnung 3.0.2 with the CEN rules of EN 16931) for XRechnung and EN 16931, the rules of FeRD for
  * ZUGFeRD / Factur-X, for Peppol BIS Billing 3.0 the rules of EN 16931 in the version of its release and the rules of
  * Peppol in an implementation of the package - those of the release in force on the day of the check, or of the one
- * asked for.
+ * asked for -, for RO e-Factura (CIUS-RO, UBL) the rules of the Romanian Ministry of Finance as its validator applies
+ * them, with its identifier check in an implementation of the package.
  *
  *  1. The XML: well-formed, no DOCTYPE, a UBL Invoice, UBL CreditNote or CII document.
  *  2. The profile: as given, or from the specification identifier (BT-24) - see Scenario::select().
@@ -37,6 +40,14 @@ use RuntimeException;
  *     from its flag or role as in KoSIT's
  *     report ("fatal"/"error" error, "warning"/"warn" warning, "information"/"info" information, else error), the
  *     custom levels of the KoSIT scenario override it.
+ *
+ * RO e-Factura as the validator of the ministry (ROeFacturaValidator 1.3.0): the file must be UTF-8 text without a byte
+ * order mark (ENCODING), whatever its XML declaration names - also a file that is no well-formed XML as its declaration
+ * names it, but is one as UTF-8 text; its rules apply as ph-schematron applies them in its pure mode: every rule of a
+ * pattern checks its nodes, each context as it reads it, on the document without comments, which its parser leaves
+ * out, every finding is an error, and a check that cannot be evaluated is left out while the others go on (where Saxon
+ * stops the rule set); the check of the identifiers of seller and buyer (CUI, CNP, NIF) follows only when the rules
+ * find nothing.
  *
  * The document is valid when no message is an error - KoSIT's "accept".
  */
@@ -116,10 +127,19 @@ final class Validator
      */
     private function validateXml(string $xml, ?Profile $profile, bool $hybrid): Report
     {
+        $notWellFormed = null;
         try {
             $document = Xml::load($xml, LIBXML_NOCDATA);
         } catch (InvalidXml $e) {
-            return self::rejected(Message::NOT_WELL_FORMED, $e->getMessage(), $e->documentLine);
+            // RO e-Factura reads the file as UTF-8 text, whatever its XML declaration names: a file that is no
+            // well-formed XML as declared may be one so - checked if its scenario is one of RO e-Factura (a file that is
+            // no UTF-8 it cannot read; its bytes that are not are replaced here only to find the scenario)
+            $notWellFormed = self::rejected(Message::NOT_WELL_FORMED, $e->getMessage(), $e->documentLine);
+            try {
+                $document = Xml::load(self::declaredUtf8(mb_scrub($xml, 'UTF-8')), LIBXML_NOCDATA);
+            } catch (InvalidXml|UnsupportedDocument) {
+                return $notWellFormed;
+            }
         } catch (UnsupportedDocument $e) {
             return self::rejected(Message::DOCTYPE, $e->getMessage());
         }
@@ -127,24 +147,56 @@ final class Validator
         try {
             $syntax = Syntax::detect($document);
         } catch (UnsupportedDocument $e) {
-            return self::rejected(Message::NO_INVOICE, $e->getMessage());
+            return $notWellFormed ?? self::rejected(Message::NO_INVOICE, $e->getMessage());
         }
 
         $identifier = self::identifier($document, $syntax);
         $specification = Specification::parse($identifier);
         $scenario = Scenario::select($document, $syntax, $specification, $profile, $identifier, $hybrid, $this->frenchRules, $this->peppolRelease ?? Scenario::peppolReleaseOn(Clock::today()));
         if (is_string($scenario)) {
-            return new Report(null, null, $syntax, $specification, null, [], [
+            return $notWellFormed ?? new Report(null, null, $syntax, $specification, null, [], [
                 new Message(Severity::Error, Message::SOURCE_DOCUMENT, Message::NO_SCENARIO, $scenario),
             ]);
+        }
+        if ($notWellFormed !== null && ! $scenario->utf8WithoutBom) {
+            return $notWellFormed;
+        }
+
+        return self::check($scenario, $xml, $document, $syntax, $specification);
+    }
+
+    /**
+     * The checks of a scenario, steps 3 and 4 of the class: for RO e-Factura first the file as UTF-8 text, then the
+     * schema, then the rule sets - a rule set that waits for the others only when they find nothing, one applied as
+     * ph-schematron applies it to the document without comments.
+     */
+    private static function check(Scenario $scenario, string $xml, DOMDocument $document, Syntax $syntax, Specification $specification): Report
+    {
+        if ($scenario->utf8WithoutBom) {
+            $read = self::asUtf8Text($xml, $document);
+            if (is_string($read)) {
+                return new Report($scenario->profile, $scenario->name, $syntax, $specification, null, [], [
+                    new Message(Severity::Error, Message::SOURCE_DOCUMENT, Message::ENCODING, $read),
+                ], $scenario->notes);
+            }
+            $document = $read;
         }
 
         $messages = self::schemaMessages($document, $scenario->schema);
         $ruleSets = [];
         if (array_filter($messages, static fn(Message $message): bool => $message->severity === Severity::Error) === []) {
+            $found = false;
+            $withoutComments = null;
             foreach ($scenario->ruleSets as $key) {
+                if ($found && in_array($key, $scenario->onlyWithoutFindings, true)) {
+                    continue;
+                }
                 $ruleSets[] = $key;
-                array_push($messages, ...self::ruleMessages($document, $key, $scenario->levels));
+                $phSchematron = in_array($key, $scenario->phSchematron, true);
+                $read = $phSchematron ? ($withoutComments ??= self::withoutComments($document)) : $document;
+                $findings = self::ruleMessages($read, $key, $scenario->levels, in_array($key, $scenario->findingsAreErrors, true), $phSchematron);
+                $found = $found || $findings !== [];
+                array_push($messages, ...$findings);
             }
         }
 
@@ -154,6 +206,67 @@ final class Validator
     private static function rejected(string $code, string $text, ?int $line = null): Report
     {
         return new Report(null, null, null, null, null, [], [new Message(Severity::Error, Message::SOURCE_DOCUMENT, $code, $text, null, $line)]);
+    }
+
+    /**
+     * The document as the validator of RO e-Factura reads it - the file as UTF-8 text, whatever its XML declaration
+     * names -, or why it cannot read it: a file that is not UTF-8 it cannot read ("Fisierul nu poate fi citit"), a byte
+     * order mark is content before the root element to it, a NUL (UTF-16 without a byte order mark) a character XML
+     * does not allow. Another encoding in the XML declaration makes a difference only where the file has characters
+     * beyond ASCII: then the file is read again, as UTF-8 (a file that is no well-formed XML as declared validateXml()
+     * has read so already).
+     */
+    private static function asUtf8Text(string $xml, DOMDocument $document): DOMDocument|string
+    {
+        if (! mb_check_encoding($xml, 'UTF-8')) {
+            return 'The file is not UTF-8 - RO e-Factura reads an invoice as UTF-8 text and cannot read this one.';
+        }
+        if (str_starts_with($xml, "\u{FEFF}")) {
+            return 'The file begins with a byte order mark - RO e-Factura reads it as content before the root element, which XML does not allow.';
+        }
+        if (str_contains($xml, "\0")) {
+            return 'The file contains the character U+0000 (UTF-16 without a byte order mark?) - read as UTF-8 text, as RO e-Factura reads it, it is no XML.';
+        }
+        $encoding = $document->encoding;
+        if ($encoding === null || in_array(strtoupper($encoding), ['UTF-8', 'UTF8'], true) || preg_match('/[\x80-\xFF]/', $xml) !== 1) {
+            return $document;
+        }
+        try {
+            return Xml::load(self::declaredUtf8($xml), LIBXML_NOCDATA);
+        } catch (InvalidXml|UnsupportedDocument $e) {
+            return 'Read as UTF-8 text, as RO e-Factura reads it, the file is no well-formed XML: ' . $e->getMessage();
+        }
+    }
+
+    /**
+     * The file with UTF-8 as the encoding its XML declaration names, if it names one - a byte order mark of UTF-8
+     * before it stays.
+     */
+    private static function declaredUtf8(string $xml): string
+    {
+        return preg_replace('/^(\xEF\xBB\xBF)?(<\?xml[^>]*?\sencoding\s*=\s*)(["\'])[^"\']*\3/', '${1}${2}${3}UTF-8${3}', $xml, 1) ?? $xml;
+    }
+
+    /**
+     * The document as the parser of ph-schematron reads it (the validator of RO e-Factura): without comments - the
+     * text around a comment one text. The document itself if it has none.
+     */
+    private static function withoutComments(DOMDocument $document): DOMDocument
+    {
+        $comments = (new DOMXPath($document))->query('//comment()');
+        if ($comments === false || $comments->length === 0) {
+            return $document;
+        }
+        $copy = clone $document;
+        $copyComments = (new DOMXPath($copy))->query('//comment()');
+        foreach ($copyComments === false ? [] : iterator_to_array($copyComments) as $comment) {
+            if ($comment instanceof DOMNode) {
+                $comment->parentNode?->removeChild($comment);
+            }
+        }
+        $copy->normalize();
+
+        return $copy;
     }
 
     /**
@@ -278,13 +391,14 @@ final class Validator
 
     /**
      * @param array<string, string> $levels custom levels of the scenario
+     * @param bool $allErrors each finding is an error, whatever its flag
      *
      * @return list<Message>
      */
-    private static function ruleMessages(DOMDocument $document, string $key, array $levels): array
+    private static function ruleMessages(DOMDocument $document, string $key, array $levels, bool $allErrors, bool $skipFailedChecks): array
     {
         try {
-            $findings = self::engine($key)->run($document);
+            $findings = self::engine($key)->run($document, $skipFailedChecks);
         } catch (DynamicError $e) {
             return [new Message(Severity::Error, $key, Message::PROCESSING_ERROR, "The rule set could not be applied to the document ({$e->getMessage()}) - its checks are missing.")];
         }
@@ -292,7 +406,11 @@ final class Validator
         $messages = [];
         foreach ($findings as $finding) {
             $code = $finding->id ?? Message::UNSPECIFIC;
-            $severity = isset($levels[$code]) ? Severity::from($levels[$code]) : self::level($finding->flag, $finding->role);
+            $severity = match (true) {
+                $allErrors => Severity::Error,
+                isset($levels[$code]) => Severity::from($levels[$code]),
+                default => self::level($finding->flag, $finding->role),
+            };
             $messages[] = new Message($severity, $key, $code, self::normalize($finding->text), $finding->location, null, $finding->test);
         }
 

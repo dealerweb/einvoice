@@ -28,6 +28,9 @@ final readonly class Message
     /** The PDF cannot be read: damaged beyond repair or encrypted (code). */
     public const INVALID_PDF = 'INVALID_PDF';
 
+    /** The file is not read as its scenario reads it: RO e-Factura reads an invoice as UTF-8 text without a byte order mark (code). */
+    public const ENCODING = 'ENCODING';
+
     /** No rules apply: unknown specification identifier (BT-24), or a profile that needs the other syntax (code). */
     public const NO_SCENARIO = 'NO_SCENARIO';
 

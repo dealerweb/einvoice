@@ -63,6 +63,9 @@ final class Engine
      */
     private array $positions = [];
 
+    /** Whether the run leaves out a check whose test cannot be evaluated (see run()). */
+    private bool $skipFailedChecks = false;
+
     /** @var array<string, list<mixed>> the functions of the rule set, their invariant paths marked */
     private readonly array $functions;
 
@@ -102,11 +105,16 @@ final class Engine
     }
 
     /**
+     * @param bool $skipFailedChecks leave out a check whose test cannot be evaluated and go on with the others, as
+     *                               ph-schematron does in its pure mode (the validator of RO e-Factura) - Saxon stops
+     *                               the whole rule set. Every variable is then bound lazily, so that its error falls
+     *                               on the checks that use it, as when each check is evaluated on its own.
+     *
      * @return list<Finding>
      *
      * @throws DynamicError the rules cannot be applied to this document (Saxon would stop as well)
      */
-    public function run(DOMDocument $document): array
+    public function run(DOMDocument $document, bool $skipFailedChecks = false): array
     {
         $documents = [];
         foreach ($this->ruleSet['documents'] as $name => $file) {
@@ -120,6 +128,7 @@ final class Engine
         $buckets = array_fill(0, count($this->ruleSet['patterns']), []);
         $this->positions = [];
         $tree = $evaluator->tree($document);
+        $this->skipFailedChecks = $skipFailedChecks;
         try {
             foreach ($this->rules as $mode => $rules) {
                 if (! isset($this->direct[$mode])) {
@@ -134,6 +143,7 @@ final class Engine
         } finally {
             // the ids of the nodes are handed out anew once they are gone
             $this->positions = [];
+            $this->skipFailedChecks = false;
         }
 
         return array_merge(...$buckets);
@@ -269,14 +279,24 @@ final class Engine
 
                 return;
             case 'let':
-                $frame[$action[1]] = $evaluator->bindVariable($action[2], $action[4], $node, 1, 1, $frame);
+                $frame[$action[1]] = $evaluator->bindVariable($action[2], $this->skipFailedChecks ? 'lazy' : $action[4], $node, 1, 1, $frame);
                 $this->execute($action[3], $checks, $node, $frame, $evaluator, $skeleton, $findings);
 
                 return;
             case 'choose':
                 $count = count($action[1]);
                 for ($i = 0; $i < $count; $i += 2) {
-                    if ($evaluator->test($action[1][$i], $node, $frame)) {
+                    try {
+                        $taken = $evaluator->test($action[1][$i], $node, $frame);
+                    } catch (DynamicError $e) {
+                        // a check is one choose, its test the one of its branch (Saxon's plan of an xsl:if)
+                        if ($this->skipFailedChecks) {
+                            return;
+                        }
+
+                        throw $e;
+                    }
+                    if ($taken) {
                         $this->execute($action[1][$i + 1], $checks, $node, $frame, $evaluator, $skeleton, $findings);
 
                         return;

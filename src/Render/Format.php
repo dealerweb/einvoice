@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Dealerweb\EInvoice\Render;
 
 /**
- * Numbers and dates of the invoice written the way a reader of the language expects them.
+ * Numbers, dates and names in a sentence written the way a reader of the language expects them.
  *
  * Works on the decimal strings of the invoice, never on floats: 1234.5 stays exact and keeps
  * every significant decimal ("0.1234" per unit remains "0,1234").
@@ -21,10 +21,14 @@ final class Format
         'fr' => [',', "\u{00A0}"],
         'nl' => [',', '.'],
         'hr' => [',', '.'],
+        'ro' => [',', '.'],
     ];
 
     /** Languages that write the percent sign right after the number ("19%"). */
     private const PERCENT_ATTACHED = ['en', 'nl'];
+
+    /** Languages that write a noun with a capital letter also in the middle of a sentence. */
+    private const CAPITALIZED_NOUNS = ['de'];
 
     private const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -80,6 +84,20 @@ final class Format
     }
 
     /**
+     * The name of a field in the middle of a sentence: "(base 655.38 EUR, reference date 27 Aug 2026)" - with a small
+     * letter, unless the language writes nouns with a capital ("Bezugsdatum") or the name begins with an
+     * abbreviation ("VAT", "TVA").
+     */
+    public function inSentence(string $name): string
+    {
+        if (in_array($this->language, self::CAPITALIZED_NOUNS, true) || preg_match('/^\p{Lu}\p{Ll}/u', $name) !== 1) {
+            return $name;
+        }
+
+        return mb_strtolower(mb_substr($name, 0, 1)) . mb_substr($name, 1);
+    }
+
+    /**
      * Percentages without trailing zeros: "19 %", "7,5 %" (English and Dutch "19%").
      */
     public function percent(string $value): string
@@ -88,8 +106,8 @@ final class Format
     }
 
     /**
-     * ISO dates (the model normalizes every date to YYYY-MM-DD): 15.11.2024, 15/11/2024, 15-11-2024 (Dutch),
-     * 15. 11. 2024. (Croatian, with no-break spaces: a date never wraps), 15 Nov 2024.
+     * ISO dates (the model normalizes every date to YYYY-MM-DD): 15.11.2024 (German, Romanian), 15/11/2024,
+     * 15-11-2024 (Dutch), 15. 11. 2024. (Croatian, with no-break spaces: a date never wraps), 15 Nov 2024.
      * Anything else - e.g. the marker of an impossible date - is returned as written.
      */
     public function date(string $value): string
@@ -101,7 +119,7 @@ final class Format
         [, $year, $month, $day] = $match;
 
         return match ($this->language) {
-            'de' => "$day.$month.$year",
+            'de', 'ro' => "$day.$month.$year",
             'fr' => "$day/$month/$year",
             'nl' => "$day-$month-$year",
             'hr' => "$day.\u{00A0}$month.\u{00A0}$year.",

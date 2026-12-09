@@ -14,9 +14,9 @@ use LogicException;
 
 /**
  * What a document is checked against: the XML schema, the rule sets and the levels of their messages - one of the
- * scenarios of the KoSIT configuration, one of Peppol BIS Billing 3.0 with the rule sets of one of its releases or a
- * ZUGFeRD / Factur-X profile (resources/compiled/validation/scenarios.php), for an invoice of the French e-invoicing
- * reform with the French rules BR-FR added.
+ * scenarios of the KoSIT configuration, one of Peppol BIS Billing 3.0 with the rule sets of one of its releases, one of
+ * RO e-Factura or a ZUGFeRD / Factur-X profile (resources/compiled/validation/scenarios.php), for an invoice of the
+ * French e-invoicing reform with the French rules BR-FR added.
  *
  * @internal
  */
@@ -33,6 +33,17 @@ final readonly class Scenario
      * @param list<string> $ruleSets the rule sets, in the order they are applied
      * @param array<string, string> $levels rule id => level that overrides the level of its messages
      * @param list<string> $notes what the caller should know about the choice
+     * @param list<string> $findingsAreErrors rule sets each finding of which is an error, whatever its flag (RO
+     *                                        e-Factura, whose validator rejects an invoice with any finding)
+     * @param list<string> $onlyWithoutFindings rule sets applied only when the rule sets before them found nothing (the
+     *                                          identifier check of RO e-Factura)
+     * @param bool $utf8WithoutBom the file is read as UTF-8 text without a byte order mark, whatever its XML
+     *                             declaration names (RO e-Factura)
+     * @param list<string> $phSchematron rule sets applied as ph-schematron applies them in its pure mode (the validator
+     *                                   of RO e-Factura), compiled so (each rule of a pattern checks its nodes, each
+     *                                   context as it reads it): to the document without comments, which its parser
+     *                                   leaves out, check by check - a check that cannot be evaluated is left out and
+     *                                   the others go on, where Saxon stops the rule set
      */
     public function __construct(
         public string $name,
@@ -41,6 +52,10 @@ final readonly class Scenario
         public array $ruleSets,
         public array $levels = [],
         public array $notes = [],
+        public array $findingsAreErrors = [],
+        public array $onlyWithoutFindings = [],
+        public bool $utf8WithoutBom = false,
+        public array $phSchematron = [],
     ) {}
 
     /**
@@ -56,7 +71,11 @@ final readonly class Scenario
      * alone. An invoice of the French e-invoicing reform - it names the profile EXTENDED-CTC-FR or gives its
      * processing in a note with the subject code BAR (BR-FR-20) - gets the French rules BR-FR of FNFE-MPE as well,
      * after those of its scenario, as the French validation applies them; the profile EXTENDED-CTC-FR itself is
-     * checked with the rules of FNFE-MPE for it, in place of those of EN 16931 or Factur-X EXTENDED.
+     * checked with the rules of FNFE-MPE for it, in place of those of EN 16931 or Factur-X EXTENDED. An invoice of RO
+     * e-Factura in UBL - its identifier begins with the one of CIUS-RO, whose rule BR-RO-001 judges the rest - gets
+     * the rules of the Romanian Ministry of Finance as its validator applies them, the French rules only with the
+     * option frenchRules: a note with the subject code BAR does not add them, the validator of the ministry has none
+     * (a CII invoice of RO e-Factura gets EN 16931 with a note: the ministry publishes no rules for CII).
      *
      * @param string $identifier the specification identifier as the document writes it, whitespace included
      * @param bool $hybrid the XML comes from a ZUGFeRD / Factur-X PDF
@@ -70,6 +89,9 @@ final readonly class Scenario
     {
         $french = $frenchRules || self::isFrench($document, $syntax, $specification);
         $scenario = self::base($document, $syntax, $specification, $profile, $identifier, $hybrid, $french, $peppolRelease);
+        if ($scenario instanceof self && ! $frenchRules && self::isRomanian($scenario)) {
+            return $scenario;
+        }
 
         return $scenario instanceof self && $french ? $scenario->withFrance($syntax) : $scenario;
     }
@@ -134,9 +156,7 @@ final readonly class Scenario
         }
 
         if ($identifier === $specification->identifier && str_starts_with($identifier, Specification::EN16931)) {
-            $scenario = self::core($syntax);
-
-            return new self($scenario->name, $scenario->profile, $scenario->schema, $scenario->ruleSets, $scenario->levels, [self::partly($specification, 'EN 16931', $french)]);
+            return self::core($syntax)->withNotes([self::partly($specification, 'EN 16931', $french)]);
         }
 
         if ($specification->identifier === '') {
@@ -176,10 +196,9 @@ final readonly class Scenario
         if ($first === null) {
             return "No {$profile->label()} rules for {$syntax->value}.";
         }
-        $scenario = self::fromTable($first, $peppolRelease);
         $version = $profile === Profile::XRechnung ? 'XRechnung 3.0' : $profile->label();
 
-        return new self($scenario->name, $scenario->profile, $scenario->schema, $scenario->ruleSets, $scenario->levels, [
+        return self::fromTable($first, $peppolRelease)->withNotes([
             "The specification identifier (BT-24) is not the one of $version - checked with the rules of {$profile->label()} as requested.",
         ]);
     }
@@ -250,7 +269,17 @@ final readonly class Scenario
     {
         $france = self::table()['france'];
 
-        return new self("{$this->name} + French rules BR-FR (FNFE-MPE {$france['version']})", $this->profile, $this->schema, [...$this->ruleSets, $france[$syntax === Syntax::Cii ? 'cii' : 'ubl']], $this->levels, $this->notes);
+        return new self("{$this->name} + French rules BR-FR (FNFE-MPE {$france['version']})", $this->profile, $this->schema, [...$this->ruleSets, $france[$syntax === Syntax::Cii ? 'cii' : 'ubl']], $this->levels, $this->notes, $this->findingsAreErrors, $this->onlyWithoutFindings, $this->utf8WithoutBom, $this->phSchematron);
+    }
+
+    /**
+     * This scenario with other notes.
+     *
+     * @param list<string> $notes
+     */
+    private function withNotes(array $notes): self
+    {
+        return new self($this->name, $this->profile, $this->schema, $this->ruleSets, $this->levels, $notes, $this->findingsAreErrors, $this->onlyWithoutFindings, $this->utf8WithoutBom, $this->phSchematron);
     }
 
     /**
@@ -259,6 +288,14 @@ final readonly class Scenario
      * find it: in CII a note of the document with that subject code, in UBL "#BAR#" in the notes of the invoice joined
      * by "#".
      */
+    /**
+     * Whether a scenario is one of RO e-Factura.
+     */
+    private static function isRomanian(self $scenario): bool
+    {
+        return in_array($scenario->name, array_column(self::table()['romania']['scenarios'], 'name'), true);
+    }
+
     private static function isFrench(DOMDocument $document, Syntax $syntax, Specification $specification): bool
     {
         $root = $document->documentElement;
@@ -303,14 +340,14 @@ final readonly class Scenario
 
     /**
      * A scenario of the table - one of Peppol with the rule sets of the release for its syntax and the release in its
-     * name.
+     * name, one of RO e-Factura with the way its validator applies the rule sets.
      *
      * @param array<string, mixed> $scenario
      */
     private static function fromTable(array $scenario, string $peppolRelease = ''): self
     {
         if (! isset($scenario['syntax'])) {
-            return new self($scenario['name'], Profile::from($scenario['profile']), $scenario['schema'], $scenario['rules'], $scenario['levels']);
+            return new self($scenario['name'], Profile::from($scenario['profile']), $scenario['schema'], $scenario['rules'], $scenario['levels'], [], $scenario['findingsAreErrors'] ?? [], $scenario['onlyWithoutFindings'] ?? [], $scenario['utf8WithoutBom'] ?? false, $scenario['phSchematron'] ?? []);
         }
         $release = self::table()['peppol']['releases'][$peppolRelease] ?? throw new LogicException("No release $peppolRelease of Peppol BIS Billing 3.0 in scenarios.php.");
         $ruleSets = match ($scenario['syntax']) {
@@ -330,9 +367,9 @@ final readonly class Scenario
     }
 
     /**
-     * The match of KoSIT's scenarios, the same for those of Peppol: the root element, the element path below it and
-     * the identifier compared with the string value of an element or with one of its text nodes - for Peppol with the
-     * beginning of the string value, which has no whitespace around it.
+     * The match of KoSIT's scenarios, the same for those of Peppol and RO e-Factura: the root element, the element
+     * path below it and the identifier compared with the string value of an element or with one of its text nodes -
+     * for Peppol and RO e-Factura with the beginning of the string value, which has no whitespace around it.
      *
      * @param array<string, mixed> $scenario
      */
@@ -384,17 +421,18 @@ final readonly class Scenario
     }
 
     /**
-     * The scenarios selected by the specification identifier: KoSIT's in their order, then those of Peppol.
+     * The scenarios selected by the specification identifier: KoSIT's in their order, then those of Peppol and of RO
+     * e-Factura.
      *
      * @return list<array<string, mixed>>
      */
     private static function listed(): array
     {
-        return [...self::table()['kosit'], ...self::table()['peppol']['scenarios']];
+        return [...self::table()['kosit'], ...self::table()['peppol']['scenarios'], ...self::table()['romania']['scenarios']];
     }
 
     /**
-     * @return array{kosit: list<array<string, mixed>>, peppol: array{releases: array<string, array{from: string, ubl: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}, ferd: array<string, array{version: string, schema: string, rules: list<string>}>, france: array{version: string, ubl: string, cii: string, extended: array{ubl: string, cii: string}}}
+     * @return array{kosit: list<array<string, mixed>>, peppol: array{releases: array<string, array{from: string, ubl: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}, ferd: array<string, array{version: string, schema: string, rules: list<string>}>, france: array{version: string, ubl: string, cii: string, extended: array{ubl: string, cii: string}}, romania: array{version: string, scenarios: list<array<string, mixed>>}}
      */
     private static function table(): array
     {

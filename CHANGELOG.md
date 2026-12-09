@@ -7,6 +7,44 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-09
+
+### Added
+
+- The rules of RO e-Factura, the national system of electronic invoices of Romania: a UBL invoice whose specification
+  identifier begins with the one of CIUS-RO (`urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:`) is
+  checked with the rules of the national specification CIUS-RO and of EN 16931 in the version of the Romanian Ministry
+  of Finance (release 1.0.9) - before, against EN 16931 alone, with a note -, as the validator of the ministry
+  (ROeFacturaValidator 1.3.0) checks it: the file is read as UTF-8 text, whatever its XML declaration names - also one
+  that is no well-formed XML as declared, such as a declaration of UTF-16 without a byte order mark -, and one it
+  cannot read so is rejected with the new code `Message::ENCODING`; the rules apply as ph-schematron, the Schematron
+  processor of that validator, applies them: every rule to every element its context names, as ph-schematron reads
+  the context, on the document without comments; every finding is an error, also a warning of the rules of EN 16931;
+  a check that cannot be evaluated is left out and the others go on; only when the rules find nothing, the
+  identifiers of seller and buyer are checked - the fiscal code of a company (CUI), the personal numeric code (CNP),
+  the tax number of a foreigner (NIF) -, in an implementation of the package (code `ERRIdentif`). A note with the
+  subject code BAR adds no French rules to such an invoice, as the validator of the ministry has none; only
+  `new Validator(frenchRules: true)` does. The scenario is "CIUS-RO (UBL Invoice, RO e-Factura 1.0.9)" or "CIUS-RO
+  (UBL CreditNote, RO e-Factura 1.0.9)", the rule sets `ro16931-ubl` and `ro-identifiers` (`Report::ruleSets()`,
+  `Message::$source`). The ministry publishes no rules for CII: a CII invoice of RO e-Factura is checked against
+  EN 16931 with a note, as before. Proven against Saxon and against the validator of the ministry, which applies its
+  rules to every file: for each of the 917 UBL documents of the tests the package gives its answer.
+- Romanian (`ro`) as sixth language: the names of every field (`Labels::name('BT-1', 'ro')` gives "Numărul
+  facturii") and of the code values - every code named in French, countries, currencies and languages from Unicode
+  CLDR -, and the rendering in Romanian (`new HtmlRenderer('ro')`, `new PdfRenderer('ro')`,
+  `$invoice->toPdf($profile, 'ro')`) with Romanian numbers and dates: 1.234,50, 19 %, 15.11.2024, and a unit in the
+  form of its number ("1 bucată", "3 bucăți", "20 de bucăți"). The terms are those of the Codul fiscal for what an
+  invoice must state (document type 389 "Factură (autofactură)", AE "Taxare inversă"), of the banks for the SEPA
+  direct debit and of the rules of CIUS-RO and the application of ANAF for every other field and code.
+
+### Fixed
+
+- Dutch: the column head of the unit price is "Prijs", as invoices print it; "Eenheidsprijs" was wider than its column
+  and ran up to the head of the quantity.
+- A further value of a cash discount or late payment term of ZUGFeRD EXTENDED, such as its reference date, begins with
+  a small letter in the brackets of the term ("reference date 30 Jun 2026") in English, French, Dutch and Croatian;
+  German keeps the capital of its nouns.
+
 ## [1.5.0] - 2026-12-09
 
 ### Added
@@ -292,7 +330,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/dealerweb/einvoice/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/dealerweb/einvoice/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/dealerweb/einvoice/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/dealerweb/einvoice/compare/v1.2.3...v1.3.0

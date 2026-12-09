@@ -114,6 +114,21 @@ compiled from the rules of EN 16931 that the releases of Peppol BIS Billing 3.0 
 resources/peppol-en16931/SOURCE.md.
 
 
+RO e-Factura - Romanian Ministry of Finance
+===========================================
+
+resources/compiled/validation/ro16931-ubl.php: compiled from the Schematron rules of RO e-Factura,
+the national system of electronic invoices of Romania - the national specification CIUS-RO with the
+rules of EN 16931 (CEN/TC 434) in the version of the Romanian Ministry of Finance, release 1.0.9
+(https://mfinante.gov.ro/ro/web/efactura/informatii-tehnice) -, European Union Public Licence 1.2
+(resources/romania/LICENSE-EUPL-1.2), as the header of the files says.
+
+resources/compiled/validation/ro-identifiers.php: the check of the identifiers of seller and buyer
+of the validator of the ministry as this package implements it - its own work under the MIT License.
+
+Release and files: resources/romania/SOURCE.md.
+
+
 EN 16931 code lists
 ===================
 
@@ -124,8 +139,8 @@ UN/ECE Recommendations 19, 20 and 21), ISO (3166-1, 4217, 639-2, ISO/IEC 6523), 
 Commission (EAS, VATEX) and FeRD / FNFE-MPE (the Factur-X lists). Incoterms® is a registered
 trademark of the International Chamber of Commerce.
 
-German, French, Dutch and Croatian names that no official source provides are the package's own
-translation of the English names; the English names of the MIME types and the forms of units after
+German, French, Dutch, Croatian and Romanian names that no official source provides are the
+package's own translation of the English names; the English names of the MIME types and the forms of units after
 a number that CLDR does not provide are its own wording (MIT, like the rest of the package).
 
 
@@ -134,8 +149,8 @@ Unicode CLDR
 
 resources/compiled/codelists.php holds display names of countries, currencies and languages,
 resources/compiled/units.php the plural rules and the forms of units after a number, in German,
-English, French, Dutch and Croatian, from the Unicode Common Locale Data Repository (release 49.0.0
-of https://github.com/unicode-org/cldr-json). Release and checksums: resources/cldr/SOURCE.md.
+English, French, Dutch, Croatian and Romanian, from the Unicode Common Locale Data Repository
+(release 49.0.0 of https://github.com/unicode-org/cldr-json). Release and checksums: resources/cldr/SOURCE.md.
     UNICODE LICENSE V3
 
     COPYRIGHT AND PERMISSION NOTICE

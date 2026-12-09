@@ -38,7 +38,8 @@ echo "Total {$totals->netAmount} + VAT {$totals->vatAmount} = {$totals->grossAmo
 echo ", due {$totals->dueAmount}\n";
 
 foreach ($invoice->paymentMeans as $means) {
-    // Codes are kept as the document gives them; CodeLists names them in German, English, French, Dutch or Croatian.
+    // Codes are kept as the document gives them; CodeLists names them in German, English, French, Dutch, Croatian or
+    // Romanian.
     $name = CodeLists::name(CodeList::PaymentMeans, (string) $means->typeCode, 'en');
     echo "Payment: $name to {$means->accountId}\n";
 }

@@ -258,7 +258,7 @@ final class Payment extends Section
             $additions[] = $this->texts->get($late ? 'payment.late_amount' : 'payment.discount_amount', ['amount' => $this->format->money($amount, $this->currency)]);
         }
         foreach ($other as [$label, $value]) {
-            $additions[] = $label . ' ' . $value;
+            $additions[] = $this->format->inSentence($label) . ' ' . $value;
         }
 
         return $text . ($additions === [] ? '' : ' (' . implode(', ', $additions) . ')');

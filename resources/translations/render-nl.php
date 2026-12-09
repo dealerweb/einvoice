@@ -8,7 +8,8 @@
 // (btw-identificatienummer, eenheidsprijs), the banks for the SEPA direct debit (machtigingskenmerk, incassant-ID), the
 // Dutch usage guide of EN 16931 (Gebruiksinstructie voor de basisfactuur) for every other field (factuur, creditnota,
 // leverancier and afnemer, notities, betaalcondities, betaalkenmerk, rekeningnaam, catalogusprijs, ondersteunende
-// documenten). Where space is short, the forms invoices print: Nr., Art.nr. and Aantal in the columns of the lines,
+// documenten). Where space is short, the forms invoices print: Nr., Art.nr., Aantal and Prijs in the columns of the
+// lines (the column of the unit price is 18 mm wide, "Eenheidsprijs" needs 20 mm),
 // "Uw btw-id" (the Belastingdienst's short form) in the information block, references by the name of their document
 // as in the names of the fields (Ontvangstbewijs, Verzendadvies, Pakbon, Aanbesteding, Factuurobject; the guide adds
 // "-nummer"). A period of one day is the factuurperiode of that day: the leverdatum of the Belastingdienst is the
@@ -90,7 +91,7 @@ return [
     'lines.article' => 'Art.nr.',
     'lines.description' => 'Omschrijving',
     'lines.quantity' => 'Aantal',
-    'lines.unit_price' => 'Eenheidsprijs',
+    'lines.unit_price' => 'Prijs',
     'lines.vat' => 'Btw',
     'lines.amount' => 'Bedrag',
     'lines.per' => 'per {quantity}',
