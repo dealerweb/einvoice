@@ -133,7 +133,7 @@ format has a script of its own in [`examples/create/`](examples/create/):
 | XRechnung - the format of German public buyers (their Leitweg-ID in `buyerReference`) | `$invoice->toXml(Profile::XRechnung)` |
 | XRechnung in UBL | `$invoice->toXml(Profile::XRechnung, Syntax::UblInvoice)` |
 | ZUGFeRD / Factur-X PDF from your own PDF - the invoice as your system prints it, with the XML embedded | `$invoice->toPdf(Profile::En16931, pdf: $yourPdf)` |
-| ZUGFeRD / Factur-X PDF without a PDF of your own - the package renders the invoice (`de`, `en` or `fr`) | `$invoice->toPdf(Profile::En16931, 'de')` |
+| ZUGFeRD / Factur-X PDF without a PDF of your own - the package renders the invoice (`de`, `en`, `fr`, `nl`, `hr` or `ro`) | `$invoice->toPdf(Profile::En16931, 'de')` |
 | ZUGFeRD / Factur-X as XML alone | `$invoice->toXml(Profile::En16931)` |
 | ZUGFeRD / Factur-X EXTENDED - more fields (profile X in [`MODEL.md`](MODEL.md)) | `Profile::Extended` in the three calls above |
 | ZUGFeRD / Factur-X BASIC - fewer fields (profile B in [`MODEL.md`](MODEL.md)) | `Profile::Basic` in the three calls above |
@@ -427,14 +427,16 @@ version of the ministry. An invoice whose identifier begins with the one of CIUS
 (`urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:`) is checked with them and gets the answer of the
 validator of the ministry (ROeFacturaValidator 1.3.0), the scenario says so ("CIUS-RO (UBL Invoice, RO e-Factura
 1.0.9)"). Like that validator, the package reads the file as UTF-8 text, whatever its XML declaration names, and
-rejects one it cannot read so (`ENCODING`: not UTF-8, a byte order mark, UTF-16); it applies the rules as
+rejects one it cannot read so (`ENCODING`: not UTF-8, a byte order mark, UTF-16), and its parser - that of Java -
+reads a processing instruction whose target has a colon, which the KoSIT validator refuses; it applies the rules as
 ph-schematron, the Schematron processor of that validator, applies them - every rule to every element its context
 names as ph-schematron reads the context, on the document without comments (so some rules of EN 16931 do not check
 the lines of a credit note, which their context names after those of an invoice); every finding is an error, also a
 warning of the rules of EN 16931; a check that cannot be evaluated - an element repeated where the rule expects one -
 is left out, and the others go on; only when the rules find nothing, the identifiers of seller and buyer are checked
 by their check digits - the fiscal code of a company (CUI), the personal numeric code (CNP), the tax number of a
-foreigner (NIF) - and one finding is reported (`ERRIdentif`), the one of the buyer before the one of the seller. The
+foreigner (NIF) - in the file read again as that validator reads it for this check (without every XML declaration on
+one line), and one finding is reported (`ERRIdentif`), the one of the buyer before the one of the seller. The
 messages are those of the ministry: English for the rules of EN 16931, Romanian with an English translation for those
 of CIUS-RO, Romanian for the identifiers. The rule BR-RO-001 judges the rest of the identifier: CIUS-RO 1.0.1. A note
 with the subject code BAR adds no French rules to such an invoice - the validator of the ministry has none -, only
@@ -454,11 +456,15 @@ corrections of OpenPeppol from the releases 3.0.21 and 3.1.0 of Peppol BIS Billi
 1.09.2 of FeRD, the French rules 1.4.0.04 of FNFE-MPE, the rules 1.0.9 of RO e-Factura of the Romanian Ministry of
 Finance),
 compiled from Saxon's execution plan and executed with Saxon's rules of evaluation, down to its errors and its
-comparisons of `-0` and `NaN`; libxml checks the schemas, with the verdict of Xerces where libxml is stricter
-(decimals of more than 24 digits, dates and times with whitespace around them). This is proven for 3,044 documents
+comparisons of `-0` and `NaN`. The XML is read as the XML parser of Java reads it, the parser of the official tools,
+and libxml checks the schemas with the verdict of Xerces where the two differ (decimals of more than 24 digits; the
+values of anyURI, date, time and dateTime; `xsi:type`; the locations of `xsi:schemaLocation`, which libxml does not
+check). This is proven for 3,044 documents
 (the official samples, the unit tests of CEN and variants made to fire every rule): every finding equals Saxon's,
 every schema verdict Xerces', every report the KoSIT validator's; checked with the rules of RO e-Factura, each of the
-917 UBL documents among them gets the answer of the validator of the Romanian Ministry of Finance. Saxon evaluates a
+917 UBL documents among them gets the answer of the validator of the Romanian Ministry of Finance; the reading of
+XML and the values of the schemas are held to the parser and the schema validator of Java (138 documents, each made
+for one of its rules, and 15,968 values). Saxon evaluates a
 variable eagerly once it has needed its value twenty times - in earlier documents or earlier in the same one - and
 may then stop at an error in a value the rule does not need; the validator evaluates it only when it is needed, as
 Saxon does at first, and gives the findings. Two things depend on the server, as
@@ -531,8 +537,9 @@ CodeLists::property(CodeList::DocumentType, '381', 'interpretation');   // "Cred
 Reading - `Invoice::fromFile()`, `fromXml()`, `fromPdf()` and `xmlFromPdf()` - throws a subclass of
 `Dealerweb\EInvoice\Exception\EInvoiceException`:
 
-- `InvalidXml` - the file cannot be read, or the document is empty, is not well-formed XML or nests its elements
-  deeper than 257 levels (`documentLine` names the line where the parser stopped),
+- `InvalidXml` - the file cannot be read, or the document is empty, is not well-formed XML as the XML parser of Java
+  reads it (XML 1.0 or 1.1, names of at most 1,000 characters, at most 10,000 attributes on an element) or nests its
+  elements deeper than 257 levels (`documentLine` names the line where the parser stopped),
 - `UnsupportedDocument` - the document is no EN 16931 invoice in a supported syntax (an order, a ZUGFeRD 1.0
   invoice, ...), declares a DOCTYPE, or is a PDF that carries no invoice,
 - `InvalidPdf` - the PDF is damaged beyond repair or encrypted (or what `fromPdf()` got is no PDF).
@@ -551,7 +558,7 @@ buyer.adress.`).
 `Attachment::content()`, `saveTo()` and `fromFile()` throw `InvalidAttachment` (same base class) when an attached
 file is no valid base64, there is none to save, or a file cannot be read or is of a type EN 16931 does not allow.
 
-The renderers throw an `InvalidArgumentException` for a language other than `de`, `en` or `fr`, the validator for a
+The renderers throw an `InvalidArgumentException` for a language the package does not have (`Labels::LANGUAGES`), the validator for a
 release of Peppol BIS Billing 3.0 it does not have (the message names those it has).
 
 `Validator::validate()` does not throw for a bad document, it reports it: `NOT_WELL_FORMED`, `DOCTYPE` (refused, as
@@ -581,10 +588,10 @@ installation problem, not an error of the invoice.
   carries no information (the currency of an amount that is the invoice currency, the provenance of a code).
 - **Secure parsing:** no network access, documents with a DOCTYPE are rejected before parsing - in the encoding the
   document declares, so a DOCTYPE behind UTF-16 or UTF-7 is found as well -, elements nest at most 257 levels deep,
-  files are read from the file system only.
+  names and attributes stay within the limits of the XML parser of Java, files are read from the file system only.
 - **Validation:** the official Schematron stylesheets - EN 16931 of CEN, XRechnung of KoSIT, ZUGFeRD / Factur-X of
-  FeRD, the French rules of FNFE-MPE - run compiled to PHP with the rules of evaluation of Saxon; libxml checks the
-  schemas, the scenarios (which
+  FeRD, the French rules of FNFE-MPE, the rules of RO e-Factura - run compiled to PHP with the rules of evaluation of
+  Saxon; libxml checks the schemas, with the verdict of Xerces where the two differ, the scenarios (which
   schema and rules apply to which document, message levels) are those of the KoSIT validator. Where an official rule is
   wrong, the validator is wrong with it: it gives the verdict of the official tools. The rules of Peppol BIS Billing
   3.0 are an own implementation with the verdicts of the official ones, for each release the package has, applied

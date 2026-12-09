@@ -44,6 +44,12 @@ final readonly class Scenario
      *                                   context as it reads it): to the document without comments, which its parser
      *                                   leaves out, check by check - a check that cannot be evaluated is left out and
      *                                   the others go on, where Saxon stops the rule set
+     * @param list<string> $reread rule sets applied to the file read again as the identifier check of RO e-Factura reads
+     *                             it: without every XML declaration on one line, a declaration over two lines naming
+     *                             the encoding
+     * @param bool $colonInPiTargets the target of a processing instruction may have a colon: the validator of RO
+     *                               e-Factura reads the file with the parser of Java alone, which allows it - Saxon,
+     *                               which builds the tree of KoSIT's validator, refuses it, as namespaces forbid it
      */
     public function __construct(
         public string $name,
@@ -56,6 +62,8 @@ final readonly class Scenario
         public array $onlyWithoutFindings = [],
         public bool $utf8WithoutBom = false,
         public array $phSchematron = [],
+        public array $reread = [],
+        public bool $colonInPiTargets = false,
     ) {}
 
     /**
@@ -269,7 +277,7 @@ final readonly class Scenario
     {
         $france = self::table()['france'];
 
-        return new self("{$this->name} + French rules BR-FR (FNFE-MPE {$france['version']})", $this->profile, $this->schema, [...$this->ruleSets, $france[$syntax === Syntax::Cii ? 'cii' : 'ubl']], $this->levels, $this->notes, $this->findingsAreErrors, $this->onlyWithoutFindings, $this->utf8WithoutBom, $this->phSchematron);
+        return new self("{$this->name} + French rules BR-FR (FNFE-MPE {$france['version']})", $this->profile, $this->schema, [...$this->ruleSets, $france[$syntax === Syntax::Cii ? 'cii' : 'ubl']], $this->levels, $this->notes, $this->findingsAreErrors, $this->onlyWithoutFindings, $this->utf8WithoutBom, $this->phSchematron, $this->reread, $this->colonInPiTargets);
     }
 
     /**
@@ -279,7 +287,7 @@ final readonly class Scenario
      */
     private function withNotes(array $notes): self
     {
-        return new self($this->name, $this->profile, $this->schema, $this->ruleSets, $this->levels, $notes, $this->findingsAreErrors, $this->onlyWithoutFindings, $this->utf8WithoutBom, $this->phSchematron);
+        return new self($this->name, $this->profile, $this->schema, $this->ruleSets, $this->levels, $notes, $this->findingsAreErrors, $this->onlyWithoutFindings, $this->utf8WithoutBom, $this->phSchematron, $this->reread, $this->colonInPiTargets);
     }
 
     /**
@@ -347,7 +355,7 @@ final readonly class Scenario
     private static function fromTable(array $scenario, string $peppolRelease = ''): self
     {
         if (! isset($scenario['syntax'])) {
-            return new self($scenario['name'], Profile::from($scenario['profile']), $scenario['schema'], $scenario['rules'], $scenario['levels'], [], $scenario['findingsAreErrors'] ?? [], $scenario['onlyWithoutFindings'] ?? [], $scenario['utf8WithoutBom'] ?? false, $scenario['phSchematron'] ?? []);
+            return new self($scenario['name'], Profile::from($scenario['profile']), $scenario['schema'], $scenario['rules'], $scenario['levels'], [], $scenario['findingsAreErrors'] ?? [], $scenario['onlyWithoutFindings'] ?? [], $scenario['utf8WithoutBom'] ?? false, $scenario['phSchematron'] ?? [], $scenario['reread'] ?? [], $scenario['colonInPiTargets'] ?? false);
         }
         $release = self::table()['peppol']['releases'][$peppolRelease] ?? throw new LogicException("No release $peppolRelease of Peppol BIS Billing 3.0 in scenarios.php.");
         $ruleSets = match ($scenario['syntax']) {

@@ -15,9 +15,11 @@ use Dealerweb\EInvoice\Syntax;
 use Dealerweb\EInvoice\Validation\Schematron\Engine;
 use Dealerweb\EInvoice\Validation\XPath\DynamicError;
 use Dealerweb\EInvoice\Xml;
+use DOMAttr;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
+use DOMProcessingInstruction;
 use DOMXPath;
 use InvalidArgumentException;
 use LibXMLError;
@@ -47,12 +49,27 @@ use RuntimeException;
  * pattern checks its nodes, each context as it reads it, on the document without comments, which its parser leaves
  * out, every finding is an error, and a check that cannot be evaluated is left out while the others go on (where Saxon
  * stops the rule set); the check of the identifiers of seller and buyer (CUI, CNP, NIF) follows only when the rules
- * find nothing.
+ * find nothing, on the file as the ministry reads it again for this check: without every XML declaration on one line.
+ *
+ * The XML is read as the parser of Java (Xerces in the JDK, which the official validators use) reads it (Xml::load());
+ * the schema check of libxml gives the verdicts of Xerces where the two read values of a type differently (anyURI,
+ * dates, decimals of many digits, the locations of schemas, xsi:type - see schemaMessages()).
  *
  * The document is valid when no message is an error - KoSIT's "accept".
  */
 final class Validator
 {
+    private const XSI = 'http://www.w3.org/2001/XMLSchema-instance';
+
+    private const EXT = 'urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2';
+
+    private const CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
+
+    private const UDT = 'urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100';
+
+    /** The attributes of type anyURI in the schemas of UBL and CII D16B. */
+    private const URI_ATTRIBUTES = ['uri', 'listURI', 'listSchemeURI', 'schemeURI', 'schemeDataURI'];
+
     /** @var array<string, Engine> compiled rule sets, loaded once per process */
     private static array $engines = [];
 
@@ -124,8 +141,9 @@ final class Validator
      * The checks of the XML (see the class): the file of a PDF is XML here, whatever it holds.
      *
      * @param bool $hybrid the XML comes from a ZUGFeRD / Factur-X PDF
+     * @param Scenario|null $forced the scenario to check in, whatever the document names - for the tests
      */
-    private function validateXml(string $xml, ?Profile $profile, bool $hybrid): Report
+    private function validateXml(string $xml, ?Profile $profile, bool $hybrid, ?Scenario $forced = null): Report
     {
         $notWellFormed = null;
         try {
@@ -136,8 +154,10 @@ final class Validator
             // no UTF-8 it cannot read; its bytes that are not are replaced here only to find the scenario)
             $notWellFormed = self::rejected(Message::NOT_WELL_FORMED, $e->getMessage(), $e->documentLine);
             try {
-                $document = Xml::load(self::declaredUtf8(mb_scrub($xml, 'UTF-8')), LIBXML_NOCDATA);
-            } catch (InvalidXml|UnsupportedDocument) {
+                $document = Xml::load(Xml::declaredUtf8(mb_scrub($xml, 'UTF-8')), LIBXML_NOCDATA);
+            } catch (InvalidXml $asUtf8) {
+                return $this->unreadable($xml, $asUtf8->documentLine, $notWellFormed, $profile, $hybrid, $forced);
+            } catch (UnsupportedDocument) {
                 return $notWellFormed;
             }
         } catch (UnsupportedDocument $e) {
@@ -152,7 +172,7 @@ final class Validator
 
         $identifier = self::identifier($document, $syntax);
         $specification = Specification::parse($identifier);
-        $scenario = Scenario::select($document, $syntax, $specification, $profile, $identifier, $hybrid, $this->frenchRules, $this->peppolRelease ?? Scenario::peppolReleaseOn(Clock::today()));
+        $scenario = $forced ?? $this->scenario($document, $syntax, $specification, $profile, $identifier, $hybrid);
         if (is_string($scenario)) {
             return $notWellFormed ?? new Report(null, null, $syntax, $specification, null, [], [
                 new Message(Severity::Error, Message::SOURCE_DOCUMENT, Message::NO_SCENARIO, $scenario),
@@ -161,14 +181,74 @@ final class Validator
         if ($notWellFormed !== null && ! $scenario->utf8WithoutBom) {
             return $notWellFormed;
         }
+        if (! $scenario->colonInPiTargets) {
+            $instruction = self::piTargetWithColon($document);
+            if ($instruction !== null) {
+                return self::rejected(Message::NOT_WELL_FORMED, 'The document is not well-formed XML: the target of the processing instruction "' . Rules::excerpt($instruction->target) . '" has a colon, which namespaces forbid.', $instruction->getLineNo() > 0 ? $instruction->getLineNo() : null);
+            }
+        }
 
         return self::check($scenario, $xml, $document, $syntax, $specification);
     }
 
     /**
+     * A processing instruction whose target has a colon - Saxon, which builds the tree of KoSIT's validator, refuses
+     * it; the parser of Java reads it.
+     */
+    private static function piTargetWithColon(DOMDocument $document): ?DOMProcessingInstruction
+    {
+        $instructions = (new DOMXPath($document))->query('//processing-instruction()');
+        foreach ($instructions === false ? [] : $instructions as $instruction) {
+            if ($instruction instanceof DOMProcessingInstruction && str_contains($instruction->target, ':')) {
+                return $instruction;
+            }
+        }
+
+        return null;
+    }
+
+    private function scenario(DOMDocument $document, Syntax $syntax, Specification $specification, ?Profile $profile, string $identifier, bool $hybrid): Scenario|string
+    {
+        return Scenario::select($document, $syntax, $specification, $profile, $identifier, $hybrid, $this->frenchRules, $this->peppolRelease ?? Scenario::peppolReleaseOn(Clock::today()));
+    }
+
+    /**
+     * A file that is no well-formed XML, neither as its declaration names it nor as UTF-8 text: NOT_WELL_FORMED - for
+     * RO e-Factura, whose validator reads the file as UTF-8 text, ENCODING where that is the first thing it meets: a
+     * file that is not UTF-8, a byte order mark, a NUL before the error of the UTF-8 reading (on its line or before).
+     * The scenario comes from the document as far as libxml reads it.
+     *
+     * @param int|null $errorLine the line of the first error of the UTF-8 reading
+     */
+    private function unreadable(string $xml, ?int $errorLine, Report $notWellFormed, ?Profile $profile, bool $hybrid, ?Scenario $forced): Report
+    {
+        $problem = self::encodingProblem($xml, $errorLine);
+        if ($problem === null) {
+            return $notWellFormed;
+        }
+        $document = Xml::recover($xml) ?? Xml::recover(Xml::declaredUtf8(mb_scrub($xml, 'UTF-8')));
+        try {
+            $syntax = $document === null ? null : Syntax::detect($document);
+        } catch (UnsupportedDocument) {
+            $syntax = null;
+        }
+        $identifier = $document === null || $syntax === null ? '' : self::identifier($document, $syntax);
+        $specification = Specification::parse($identifier);
+        $scenario = $forced ?? ($document === null || $syntax === null ? null : $this->scenario($document, $syntax, $specification, $profile, $identifier, $hybrid));
+        if (! $scenario instanceof Scenario || ! $scenario->utf8WithoutBom) {
+            return $notWellFormed;
+        }
+
+        return new Report($scenario->profile, $scenario->name, $syntax, $specification, null, [], [
+            new Message(Severity::Error, Message::SOURCE_DOCUMENT, Message::ENCODING, $problem),
+        ], $scenario->notes);
+    }
+
+    /**
      * The checks of a scenario, steps 3 and 4 of the class: for RO e-Factura first the file as UTF-8 text, then the
      * schema, then the rule sets - a rule set that waits for the others only when they find nothing, one applied as
-     * ph-schematron applies it to the document without comments.
+     * ph-schematron applies it to the document without comments, one applied to the file read again as the identifier
+     * check of RO e-Factura reads it.
      */
     private static function check(Scenario $scenario, string $xml, DOMDocument $document, Syntax $syntax, Specification $specification): Report
     {
@@ -187,13 +267,18 @@ final class Validator
         if (array_filter($messages, static fn(Message $message): bool => $message->severity === Severity::Error) === []) {
             $found = false;
             $withoutComments = null;
+            $reread = null;
             foreach ($scenario->ruleSets as $key) {
                 if ($found && in_array($key, $scenario->onlyWithoutFindings, true)) {
                     continue;
                 }
                 $ruleSets[] = $key;
                 $phSchematron = in_array($key, $scenario->phSchematron, true);
-                $read = $phSchematron ? ($withoutComments ??= self::withoutComments($document)) : $document;
+                $read = match (true) {
+                    $phSchematron => $withoutComments ??= self::withoutComments($document),
+                    in_array($key, $scenario->reread, true) => $reread ??= self::reread($xml, $document),
+                    default => $document,
+                };
                 $findings = self::ruleMessages($read, $key, $scenario->levels, in_array($key, $scenario->findingsAreErrors, true), $phSchematron);
                 $found = $found || $findings !== [];
                 array_push($messages, ...$findings);
@@ -210,13 +295,36 @@ final class Validator
 
     /**
      * The document as the validator of RO e-Factura reads it - the file as UTF-8 text, whatever its XML declaration
-     * names -, or why it cannot read it: a file that is not UTF-8 it cannot read ("Fisierul nu poate fi citit"), a byte
-     * order mark is content before the root element to it, a NUL (UTF-16 without a byte order mark) a character XML
-     * does not allow. Another encoding in the XML declaration makes a difference only where the file has characters
-     * beyond ASCII: then the file is read again, as UTF-8 (a file that is no well-formed XML as declared validateXml()
-     * has read so already).
+     * names -, or why it cannot read it (encodingProblem()). Another encoding in the XML declaration makes a difference
+     * only where the file has characters beyond ASCII: then the file is read again, as UTF-8 (a file that is no
+     * well-formed XML as declared validateXml() has read so already).
      */
     private static function asUtf8Text(string $xml, DOMDocument $document): DOMDocument|string
+    {
+        $problem = self::encodingProblem($xml, null);
+        if ($problem !== null) {
+            return $problem;
+        }
+        $encoding = $document->encoding;
+        if ($encoding === null || in_array(strtoupper($encoding), ['UTF-8', 'UTF8'], true) || preg_match('/[\x80-\xFF]/', $xml) !== 1) {
+            return $document;
+        }
+        try {
+            return Xml::load(Xml::declaredUtf8($xml), LIBXML_NOCDATA);
+        } catch (InvalidXml|UnsupportedDocument $e) {
+            return 'Read as UTF-8 text, as RO e-Factura reads it, the file is no well-formed XML: ' . $e->getMessage();
+        }
+    }
+
+    /**
+     * Why the validator of RO e-Factura cannot read the file as UTF-8 text: a file that is not UTF-8 it cannot read
+     * ("Fisierul nu poate fi citit"), a byte order mark is content before the root element to it, a NUL (UTF-16
+     * without a byte order mark) a character XML does not allow - if it meets it before another error, on the line of
+     * that error or before.
+     *
+     * @param int|null $errorLine the line of the first error of the UTF-8 reading, null if it has none
+     */
+    private static function encodingProblem(string $xml, ?int $errorLine): ?string
     {
         if (! mb_check_encoding($xml, 'UTF-8')) {
             return 'The file is not UTF-8 - RO e-Factura reads an invoice as UTF-8 text and cannot read this one.';
@@ -224,27 +332,31 @@ final class Validator
         if (str_starts_with($xml, "\u{FEFF}")) {
             return 'The file begins with a byte order mark - RO e-Factura reads it as content before the root element, which XML does not allow.';
         }
-        if (str_contains($xml, "\0")) {
+        $nul = strpos($xml, "\0");
+        if ($nul !== false && ($errorLine === null || substr_count($xml, "\n", 0, $nul) + 1 <= $errorLine)) {
             return 'The file contains the character U+0000 (UTF-16 without a byte order mark?) - read as UTF-8 text, as RO e-Factura reads it, it is no XML.';
         }
-        $encoding = $document->encoding;
-        if ($encoding === null || in_array(strtoupper($encoding), ['UTF-8', 'UTF8'], true) || preg_match('/[\x80-\xFF]/', $xml) !== 1) {
-            return $document;
-        }
-        try {
-            return Xml::load(self::declaredUtf8($xml), LIBXML_NOCDATA);
-        } catch (InvalidXml|UnsupportedDocument $e) {
-            return 'Read as UTF-8 text, as RO e-Factura reads it, the file is no well-formed XML: ' . $e->getMessage();
-        }
+
+        return null;
     }
 
     /**
-     * The file with UTF-8 as the encoding its XML declaration names, if it names one - a byte order mark of UTF-8
-     * before it stays.
+     * The document as the validator of RO e-Factura reads it again for its check of the identifiers: the file as UTF-8
+     * text without every XML declaration on one line (Java's "<\?xml.*?\?>", whose "." stops at a line end - also one in
+     * a comment or a section of CDATA), parsed as XML, a declaration over two lines naming its encoding. Where it cannot
+     * read the file so it checks nothing; the package checks the document as read before.
      */
-    private static function declaredUtf8(string $xml): string
+    private static function reread(string $xml, DOMDocument $document): DOMDocument
     {
-        return preg_replace('/^(\xEF\xBB\xBF)?(<\?xml[^>]*?\sencoding\s*=\s*)(["\'])[^"\']*\3/', '${1}${2}${3}UTF-8${3}', $xml, 1) ?? $xml;
+        $stripped = preg_replace('/<\?xml[^\n\r\x{85}\x{2028}\x{2029}]*?\?>/u', '', $xml);
+        if ($stripped === null) {
+            return $document;
+        }
+        try {
+            return Xml::load($stripped, LIBXML_NOCDATA);
+        } catch (InvalidXml|UnsupportedDocument) {
+            return $document;
+        }
     }
 
     /**
@@ -315,11 +427,15 @@ final class Validator
         // its documents (one that loads nothing, against XXE). The document is parsed already and loads nothing.
         $loader = libxml_get_external_entity_loader();
         libxml_set_external_entity_loader(null);
+        $collapsed = self::collapseTypes($document);
         try {
             // @: PHP adds a warning "Invalid Schema" to the errors of libxml, which are handled here.
             [$valid, $errors] = Xml::collect(static fn(): bool => @$document->schemaValidate($path));
         } finally {
             libxml_set_external_entity_loader($loader);
+            foreach ($collapsed as [$attribute, $value]) {
+                $attribute->value = $value;
+            }
         }
 
         $messages = [];
@@ -343,28 +459,142 @@ final class Validator
             throw new RuntimeException("Cannot use the schema $schema: libxml rejects the document without a reason.");
         }
 
+        return [...$messages, ...self::rejectedByXerces($document, $schema)];
+    }
+
+    /**
+     * xsi:type as Xerces reads it, collapsed (" cbc:AmountType "), which libxml does not do: set so for the schema
+     * check.
+     *
+     * @return list<array{DOMAttr, string}> the attributes changed, with their values
+     */
+    private static function collapseTypes(DOMDocument $document): array
+    {
+        $xpath = new DOMXPath($document);
+        $xpath->registerNamespace('xsi', self::XSI);
+        $attributes = $xpath->query('//@xsi:type');
+        $changed = [];
+        foreach ($attributes === false ? [] : $attributes as $attribute) {
+            if (! $attribute instanceof DOMAttr) {
+                continue;
+            }
+            $collapsed = self::collapsed($attribute->value);
+            if ($collapsed !== $attribute->value) {
+                $changed[] = [$attribute, $attribute->value];
+                $attribute->value = $collapsed;
+            }
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Whether Xerces - the schema validator of the official validators - accepts a value libxml rejects: a decimal or
+     * integer of more than 24 digits (a limit of libxml, Xerces has none), an anyURI as Xerces reads it (after RFC
+     * 2396, libxml after RFC 3986), a date, time or dateTime with whitespace around it (its facet whiteSpace="collapse"
+     * removes it, libxml does not for these types) or a year libxml cannot read (a long of the platform, Xerces an int of
+     * Java). No bundled schema restricts these types further by facets.
+     */
+    private static function acceptedByXerces(LibXMLError $error): bool
+    {
+        if ($error->code !== 1824 || ! preg_match("/^Element '[^']*'(?:, attribute '[^']*')?: '(.*)' is not a valid value of the atomic type 'xs:(decimal|integer|anyURI|date|time|dateTime)'\\.$/sD", trim($error->message), $match)) {
+            return false;
+        }
+        $value = $match[1];
+
+        return match ($match[2]) {
+            'decimal' => preg_match('/^[+-]?(\d+(\.\d*)?|\.\d+)$/D', trim($value, " \t\r\n")) === 1,
+            'integer' => preg_match('/^[+-]?\d+$/D', trim($value, " \t\r\n")) === 1,
+            'anyURI' => Xerces::anyUri($value),
+            'date' => Xerces::date($value),
+            'time' => Xerces::time($value),
+            default => Xerces::dateTime($value),
+        };
+    }
+
+    /**
+     * What Xerces rejects and libxml accepts: the locations of schemas (xsi:schemaLocation, a list of anyURI, and
+     * xsi:noNamespaceSchemaLocation), which libxml does not check, and in the schemas of UBL and CII D16B the values of
+     * type anyURI (the attributes uri, listURI, listSchemeURI, schemeURI and schemeDataURI), date, time and dateTime
+     * (cbc:...Date, cbc:...Time, udt:Date, udt:DateTime) where libxml reads them otherwise. Not in the content of a UBL
+     * extension, which the schema skips.
+     *
+     * @return list<Message>
+     */
+    private static function rejectedByXerces(DOMDocument $document, string $schema): array
+    {
+        $xpath = new DOMXPath($document);
+        foreach (['xsi' => self::XSI, 'ext' => self::EXT, 'cbc' => self::CBC, 'udt' => self::UDT] as $prefix => $namespace) {
+            $xpath->registerNamespace($prefix, $namespace);
+        }
+        $outside = '[not(ancestor::ext:ExtensionContent)]';
+        // path => type, list of the type, checked by libxml
+        $checks = [
+            "//*$outside/@xsi:schemaLocation" => ['anyURI', true, false],
+            "//*$outside/@xsi:noNamespaceSchemaLocation" => ['anyURI', false, false],
+        ];
+        $ubl = str_contains($schema, '/ubl/');
+        $cii = str_contains($schema, '/cii/');
+        if ($ubl || $cii) {
+            $names = implode(' or ', array_map(static fn(string $name): string => "local-name() = '$name'", self::URI_ATTRIBUTES));
+            $checks["//*$outside/@*[namespace-uri() = '' and ($names)]"] = ['anyURI', false, true];
+        }
+        if ($ubl) {
+            $checks["//cbc:*[substring(local-name(), string-length(local-name()) - 3) = 'Date']$outside"] = ['date', false, true];
+            $checks["//cbc:*[substring(local-name(), string-length(local-name()) - 3) = 'Time']$outside"] = ['time', false, true];
+        }
+        if ($cii) {
+            $checks['//udt:Date'] = ['date', false, true];
+            $checks['//udt:DateTime'] = ['dateTime', false, true];
+        }
+
+        $messages = [];
+        foreach ($checks as $path => [$type, $list, $checkedByLibxml]) {
+            $nodes = $xpath->query($path);
+            foreach ($nodes === false ? [] : $nodes as $node) {
+                if (! $node instanceof DOMNode) {
+                    continue;
+                }
+                $value = (string) $node->nodeValue;
+                foreach ($list ? (preg_split('/[ \t\r\n]+/', self::collapsed($value), -1, PREG_SPLIT_NO_EMPTY) ?: []) : [$value] as $item) {
+                    $valid = match ($type) {
+                        'anyURI' => Xerces::anyUri($item),
+                        'date' => Xerces::date($item),
+                        'time' => Xerces::time($item),
+                        default => Xerces::dateTime($item),
+                    };
+                    // a value libxml rejects it has reported itself
+                    if ($valid || ($checkedByLibxml && ! self::libxmlAccepts($type, $item))) {
+                        continue;
+                    }
+                    $element = $node instanceof DOMAttr ? $node->ownerElement : $node;
+                    $where = "Element '" . self::name($element) . "'" . ($node instanceof DOMAttr ? ", attribute '" . self::name($node) . "'" : '');
+                    $messages[] = new Message(Severity::Error, Message::SOURCE_SCHEMA, Message::SCHEMA, self::normalize("$where: '$item' is not a valid value of the atomic type 'xs:$type'."), null, $node->getLineNo() > 0 ? $node->getLineNo() : null);
+                }
+            }
+        }
+
         return $messages;
     }
 
     /**
-     * Whether Xerces - the parser of KoSIT's validator - accepts a value libxml rejects: a decimal or integer of more
-     * than 24 digits (a limit of libxml, Xerces has none) or a date, time or dateTime with whitespace around it (its
-     * facet whiteSpace="collapse" removes it, libxml does not for these types). No bundled schema restricts these types
-     * further by facets.
+     * The name of an element or attribute as libxml writes it in its messages: {namespace}name.
      */
-    private static function acceptedByXerces(LibXMLError $error): bool
+    private static function name(?DOMNode $node): string
     {
-        if ($error->code !== 1824 || ! preg_match("/^Element '[^']*'(?:, attribute '[^']*')?: '(.*)' is not a valid value of the atomic type 'xs:(decimal|integer|date|time|dateTime)'\\.$/sD", trim($error->message), $match)) {
-            return false;
+        if ($node === null) {
+            return '';
         }
-        $value = trim($match[1], " \t\r\n");
 
-        return match ($match[2]) {
-            'decimal' => preg_match('/^[+-]?(\d+(\.\d*)?|\.\d+)$/D', $value) === 1,
-            'integer' => preg_match('/^[+-]?\d+$/D', $value) === 1,
-            // libxml itself for the value without the whitespace: its rules for dates and times are those of Xerces
-            default => $value !== $match[1] && self::libxmlAccepts($match[2], $value),
-        };
+        return ($node->namespaceURI === null ? '' : '{' . $node->namespaceURI . '}') . $node->localName;
+    }
+
+    /**
+     * A value as the facet whiteSpace="collapse" leaves it.
+     */
+    private static function collapsed(string $value): string
+    {
+        return trim((string) preg_replace('/[ \t\r\n]+/', ' ', $value), ' ');
     }
 
     private static function libxmlAccepts(string $type, string $value): bool
@@ -441,9 +671,13 @@ final class Validator
         return self::$engines[$key];
     }
 
+    /**
+     * A message on one line: the whitespace of XML (space, tab, line break) joined to one space - other characters, as
+     * a no-break space, stay as written.
+     */
     private static function normalize(string $text): string
     {
-        return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+        return self::collapsed(str_replace(["\t", "\r", "\n"], ' ', $text));
     }
 
     private static function line(LibXMLError $error): ?int

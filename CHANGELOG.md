@@ -7,6 +7,33 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-10
+
+### Fixed
+
+- XML is read as the XML parser of Java reads it, the parser of the KoSIT validator and of the validator of RO
+  e-Factura - where libxml reads otherwise, the package read a document those refuse, or refused one they read:
+  XML 1.1 with its line ends (NEL, U+2028) and its rules for control characters; a version other than 1.0 and 1.1 is
+  refused, as Java does not read it; a name in XML 1.0 is one of XML 1.0 before its fifth edition (U+1F600, for
+  example, only in XML 1.1); the rules of namespaces - a prefix not declared, `xml` or `xmlns` bound wrongly, an
+  attribute twice in one namespace, in XML 1.0 a prefix declared empty -; Java's limits - a name, the target of a
+  processing instruction or the URI of a namespace of more than 1,000 characters, more than 10,000 attributes and
+  namespace declarations on one element -; an encoding whose name Java does not know. Such a document is an
+  `InvalidXml` when read and `NOT_WELL_FORMED` when checked. As before, a DOCTYPE is refused and elements nest at most
+  257 levels deep; a character reference to a control character below U+0020 (`&#x1;`), which XML 1.1 allows, is not
+  read.
+- The schemas judge values as Xerces does, the schema validator of the official tools, where libxml judges otherwise:
+  anyURI (libxml refused `http://x:1a/` and accepted `http://`), date, time and dateTime (a year as far as a Java int
+  goes), an `xsi:type` with whitespace around its name, and the locations of `xsi:schemaLocation` and
+  `xsi:noNamespaceSchemaLocation`, which libxml does not check.
+- A processing instruction whose target has a colon is refused (`NOT_WELL_FORMED`), as by the KoSIT validator, whose
+  Saxon refuses it when it builds the tree - except for RO e-Factura, whose validator reads it.
+- RO e-Factura: the identifiers of seller and buyer are checked in the file read again as the validator of the
+  ministry reads it for that check - without every XML declaration on one line, so that one over two lines names the
+  encoding; where that validator cannot read the file so, it checks no identifier, the package checks those of the
+  file as read before. A file that is no well-formed XML in any reading is rejected with `ENCODING` where the
+  validator of the ministry meets that first: a file that is not UTF-8, a byte order mark, UTF-16.
+
 ## [1.6.0] - 2026-12-09
 
 ### Added
@@ -330,7 +357,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/dealerweb/einvoice/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/dealerweb/einvoice/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/dealerweb/einvoice/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/dealerweb/einvoice/compare/v1.3.0...v1.4.0
