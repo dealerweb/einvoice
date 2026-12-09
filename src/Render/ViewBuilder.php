@@ -68,9 +68,14 @@ final class ViewBuilder
         $foreign = $parties->isForeign($addressee, $issuer);
         $partyRows = $parties->rows($buyer, $invoicee, $addressee, $issuer, $selfBilled);
 
-        // "Gutschrift (vom Kunden ausgestellt)": the addition in brackets becomes a mark below the heading.
+        // "Schlussrechnung (Bauleistung)": the addition in brackets becomes a mark below the heading. A document
+        // the customer issues carries the mention of self-billing there, in the words of the language - also where
+        // the name of its code does not say it ("Self-billed invoice").
         $title = $head->title();
         [$heading, $addition] = preg_match('/^(.+?)\s*\(([^()]+)\)$/u', $title, $match) ? [$match[1], $match[2]] : [$title, null];
+        if ($selfBilled) {
+            $addition = $texts->get('badge.self_billed');
+        }
         $number = $head->number();
         $headline = $number === null ? $heading : $texts->get('title.number', ['title' => $heading, 'number' => $number]);
         $issueDate = $head->issueDate();

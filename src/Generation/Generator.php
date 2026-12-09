@@ -182,7 +182,8 @@ final class Generator
      * or of Peppol writes none.
      *
      * @param string|Invoice $xml the XML of the invoice, or the invoice as model
-     * @param string $language de, en, fr or nl - of the rendered invoice and of the document title where the PDF has none
+     * @param string $language de, en, fr, nl or hr - of the rendered invoice and of the document title where the PDF
+     *                         has none
      * @throws InvalidInvoice the validator rejects the XML (report())
      * @throws InvalidPdf the PDF cannot be read, is encrypted or signed
      * @throws InvalidXml|UnsupportedDocument the XML cannot be read as an invoice

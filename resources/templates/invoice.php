@@ -357,7 +357,7 @@ if ($payment['terms'] !== null) {
                 <td>
                     <?= $e($attachment['file']) ?>
 <?php if ($attachment['location'] !== null): ?>
-                    <div class="small"><span class="muted"><?= $e($t->get('attachments.location')) ?>:</span> <?= $e($attachment['location']) ?></div>
+                    <div class="small"><span class="muted"><?= $e($t->get('label.colon', ['label' => $t->get('attachments.location')])) ?></span> <?= $e($attachment['location']) ?></div>
 <?php endif ?>
                 </td>
             </tr>

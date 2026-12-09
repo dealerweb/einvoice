@@ -19,7 +19,8 @@ final class Totals extends Section
      * The VAT per category and rate as rows of the totals ("USt. 19 % auf 445,27"), with the notes
      * the invoice owes its reader. A category other than the standard rate is marked with its code,
      * as in the lines ("USt. 0 % K auf 2.000,00"), and explained below the totals with the reason
-     * of the exemption: "K: Steuerfreie innergemeinschaftliche Lieferung ... - <reason>".
+     * of the exemption: "K: Steuerfreie innergemeinschaftliche Lieferung ... - <reason>". A reason that only
+     * repeats the name of the category is left out ("O: Nicht steuerbar").
      *
      * @return list<array{label: string, tax: string|null, notes: list<string>}>
      */
@@ -43,15 +44,18 @@ final class Totals extends Section
             $notes = [];
             if ($code !== null && strtoupper($code) !== 'S') {
                 $category = $this->codeName(CodeList::VatCategory, $code);
+                if ($this->sameText($category, $exemption)) {
+                    $exemption = null;
+                }
                 $explanation = implode(' - ', array_filter([$category !== $code ? $category : null, $exemption]));
                 if ($explanation !== '') {
-                    $notes[] = $code . ': ' . $explanation;
+                    $notes[] = $this->labelled($code, $explanation);
                 }
             } elseif ($exemption !== null) {
                 $notes[] = $exemption;
             }
             foreach ($this->attachedRows('vat:' . $index) as [$extraLabel, $extraValue]) {
-                $notes[] = $extraLabel . ': ' . $extraValue;
+                $notes[] = $this->labelled($extraLabel, $extraValue);
             }
 
             $entries[] = ['label' => $label, 'tax' => $this->value($vat['VAT_category_tax_amount'] ?? null), 'notes' => $notes];

@@ -479,7 +479,7 @@ final class Parties extends Section
             return null;
         }
 
-        return $this->block('section.delivery', $name, $address, $rows, 'delivery');
+        return $this->block('section.deliver_to', $name, $address, $rows, 'delivery');
     }
 
     /**

@@ -2,8 +2,21 @@
 
 // Texts of the rendered invoice (HtmlRenderer, PdfRenderer) in German. Own wording, MIT.
 // Placeholders in braces are replaced by Texts::get(). Names of codes come from the code lists,
-// names of fields without an own text from the Factur-X field list (Labels).
+// names of fields without an own text from Labels (fields-de.php).
 // The document is a letter from the issuer to the addressee: "Ihre" refers to the addressee.
+//
+// The terms follow the rule of precedence of fields-de.php. Where a field has a longer or more formal name, the words
+// of German invoices: Belegnummer and Datum in the info block (for every type of document, the heading names it),
+// Leistungszeitraum and Leistungsdatum for the invoicing period (the time of supply, § 14 Abs. 4 Nr. 6 UStG; the
+// field: Abrechnungszeitraum), Zeitraum of a line, Einzelpreis (the field: Nettopreis), Ihr Ansprechpartner and
+// Ansprechpartner (the field: Kontaktstelle), Zahlbetrag (the field: Fälliger Betrag), Bereits gezahlt (the field:
+// Gezahlter Betrag), Basis (the field: Grundbetrag), E-Mail (the field: E-Mail-Adresse), Rechtliche Angaben (the
+// field: Weitere rechtliche Informationen), Art.-Nr. and Ihre Art.-Nr., Kunden-Art.-Nr. where the customer issues the
+// document itself (self-billing: the addressee is the seller).
+//
+// lines.per_case and payment.period_case name the grammatical case of the unit after a number in "je {quantity}"
+// (accusative) and after "innerhalb von" and "nach" (dative: "innerhalb von 3 Monaten"), as CLDR names the cases
+// (units-de.php).
 
 return [
     'title.invoice' => 'Rechnung',
@@ -11,8 +24,11 @@ return [
     'title.number' => '{title} Nr. {number}',
 
     'banner.test' => 'Testdokument - keine gültige Rechnung',
-    'banner.booking_aid' => 'Buchungshilfe (Profil {profile}): enthält keine Rechnungspositionen und ist in Deutschland keine Rechnung im Sinne des Umsatzsteuergesetzes.',
+    'banner.booking_aid' => 'Buchungshilfe (Profil {profile}): Das Dokument enthält keine Rechnungspositionen und ist in Deutschland keine zulässige E-Rechnung.',
     'badge.credit_note' => 'Gutschrift',
+    'badge.self_billed' => 'vom Kunden ausgestellt',
+    'label.colon' => '{label}:',
+    'label.semicolon' => '; ',
     'hint.no_preceding' => 'Die ursprüngliche Rechnung ist in den strukturierten Daten nicht angegeben.',
 
     'section.seller' => 'Verkäufer',
@@ -20,7 +36,8 @@ return [
     'section.invoicee' => 'Rechnungsempfänger',
     'section.payee' => 'Zahlungsempfänger',
     'section.tax_representative' => 'Steuervertreter des Verkäufers',
-    'section.delivery' => 'Lieferadresse',
+    'section.delivery' => 'Lieferung',
+    'section.deliver_to' => 'Lieferanschrift',
     'section.contact' => 'Ihr Ansprechpartner',
     'section.document_allowances' => 'Nachlässe und Zuschläge zur Rechnung',
     'section.vat' => 'Umsatzsteuer',
@@ -41,15 +58,15 @@ return [
     'field.delivery_date' => 'Lieferdatum',
     'field.period' => 'Leistungszeitraum',
     'field.service_date' => 'Leistungsdatum',
-    'field.tax_point' => 'Steuerzeitpunkt',
+    'field.tax_point' => 'Abrechnungsdatum der Umsatzsteuer',
     'field.buyer_reference' => 'Käuferreferenz',
     'field.order' => 'Bestellnummer',
     'field.sales_order' => 'Auftragsnummer',
     'field.contract' => 'Vertragsnummer',
     'field.project' => 'Projekt',
     'field.tender' => 'Vergabe- oder Losnummer',
-    'field.receiving_advice' => 'Wareneingangsmeldung',
-    'field.despatch_advice' => 'Lieferavis',
+    'field.receiving_advice' => 'Empfangsbestätigung',
+    'field.despatch_advice' => 'Versandanzeige',
     'field.delivery_note' => 'Lieferschein',
     'field.object' => 'Objektkennung',
     'field.accounting' => 'Kontierung',
@@ -78,12 +95,14 @@ return [
     'lines.vat' => 'USt.',
     'lines.amount' => 'Betrag',
     'lines.per' => 'je {quantity}',
+    'lines.per_case' => 'accusative',
     'lines.item_seller_id' => 'Art.-Nr.',
     'lines.item_buyer_id' => 'Ihre Art.-Nr.',
+    'lines.customer_item_id' => 'Kunden-Art.-Nr.',
     'lines.item_standard_id' => 'Artikelkennung',
     'lines.order_line' => 'Bestellposition',
     'lines.period' => 'Zeitraum',
-    'lines.object' => 'Objekt',
+    'lines.object' => 'Objektkennung',
     'lines.accounting' => 'Kontierung',
     'lines.classification' => 'Klassifizierung',
     'lines.origin' => 'Herkunftsland',
@@ -128,17 +147,21 @@ return [
     'payment.card_holder' => 'Karteninhaber',
     'payment.mandate' => 'Mandatsreferenz',
     'payment.creditor_id' => 'Gläubiger-ID',
-    'payment.debited_account' => 'Belastetes Konto',
+    'payment.debited_account' => 'Zu belastendes Konto',
     'payment.terms' => 'Zahlungsbedingungen',
     'payment.discount' => 'Skonto',
     'payment.discount_text' => '{percent} Skonto bei Zahlung innerhalb von {period}',
     'payment.discount_only' => '{percent} Skonto',
+    'payment.discount_period' => 'Skonto bei Zahlung innerhalb von {period}',
     'payment.discount_base' => 'Basis {amount}',
     'payment.discount_amount' => 'Skontobetrag {amount}',
     'payment.net_text' => 'Zahlbar innerhalb von {period} ohne Abzug',
     'payment.late_text' => 'Verzug: {percent} nach {period}',
-    'payment.day' => '{count} Tag',
-    'payment.days' => '{count} Tagen',
+    'payment.late_percent' => 'Verzug: {percent}',
+    'payment.late_period' => 'Verzug nach {period}',
+    'payment.late' => 'Verzug',
+    'payment.late_amount' => 'Verzugszuschlag {amount}',
+    'payment.period_case' => 'dative',
 
     'attachments.reference' => 'Kennung',
     'attachments.description' => 'Beschreibung',

@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 // Showing an invoice as HTML page - one self-contained file (no scripts, no external resources), in German, English,
-// French or Dutch, laid out like a German business invoice. A read invoice is shown as delivered, with everything its
-// document holds - also what the model has no place for. Only the XML is the invoice: a rendering is a reading aid.
+// French, Dutch or Croatian, laid out like a German business invoice. A read invoice is shown as delivered, with
+// everything its document holds - also what the model has no place for. Only the XML is the invoice: a rendering is a
+// reading aid.
 //
 //     php examples/show/show-as-html.php                  shows input/zugferd-extended.pdf
 //     php examples/show/show-as-html.php invoice.xml      shows your file

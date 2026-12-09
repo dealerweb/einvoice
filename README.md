@@ -10,14 +10,14 @@ e-invoices of EN 16931 (in Germany: E-Rechnung).
 
 Reads electronic invoices according to EN 16931 - XRechnung, ZUGFeRD 2.x / Factur-X, Peppol BIS - as XML in both
 syntaxes (UBL Invoice, UBL CreditNote, UN/CEFACT CII) or as ZUGFeRD / Factur-X PDF, and visualizes them as a readable
-PDF or HTML page in German, English, French or Dutch. It validates them with the verdict of the official tools: the XML
-schemas and the Schematron rules of EN 16931, XRechnung and ZUGFeRD / Factur-X, applied like the KoSIT validator does,
-and the rules of Peppol BIS Billing 3.0 in an own implementation with the verdicts of the official ones. And it writes
-them: CII documents of every ZUGFeRD / Factur-X profile, of XRechnung and of Peppol BIS Billing 3.0, UBL invoices and
-credit notes of EN 16931, XRechnung and Peppol BIS Billing 3.0, checked by the validator - as XML, CII also as
-ZUGFeRD / Factur-X PDF (PDF/A-3 with the XML embedded). One class stands for the invoice, read or built: `Invoice`,
-with every field of EN 16931, of the XRechnung extension and of ZUGFeRD / Factur-X EXTENDED under a readable name -
-`$invoice->buyer->address->city`.
+PDF or HTML page in German, English, French, Dutch or Croatian. It validates them with the verdict of the official
+tools: the XML schemas and the Schematron rules of EN 16931, XRechnung and ZUGFeRD / Factur-X, applied like the KoSIT
+validator does, and the rules of Peppol BIS Billing 3.0 in an own implementation with the verdicts of the official
+ones. And it writes them: CII documents of every ZUGFeRD / Factur-X profile, of XRechnung and of Peppol BIS Billing
+3.0, UBL invoices and credit notes of EN 16931, XRechnung and Peppol BIS Billing 3.0, checked by the validator - as
+XML, CII also as ZUGFeRD / Factur-X PDF (PDF/A-3 with the XML embedded). One class stands for the invoice, read or
+built: `Invoice`, with every field of EN 16931, of the XRechnung extension and of ZUGFeRD / Factur-X EXTENDED under a
+readable name - `$invoice->buyer->address->city`.
 Pure PHP (8.2+), no Java, no XSLT processor.
 
 Only the XML is the original invoice - anything rendered from it is a reading aid.
@@ -54,7 +54,7 @@ $invoice->seller->name;                           // "Muster GmbH"
 $invoice->totals->grossAmount;                    // "119.00"
 
 $report = (new Validator())->validateFile('invoice.pdf');   // with the official rules: $report->isValid()
-$html = (new HtmlRenderer('de'))->render($invoice);        // readable, in German, English, French or Dutch
+$html = (new HtmlRenderer('de'))->render($invoice);        // readable, in German, English, French, Dutch or Croatian
 
 $invoice = new Invoice();                         // built with the same names - see Creating an invoice
 $invoice->number = 'R-2026-0001';
@@ -468,13 +468,14 @@ times the size of the XML.
 ### Showing an invoice
 
 The viewer of the package: every invoice it reads - XRechnung, ZUGFeRD / Factur-X, Peppol BIS, in UBL or CII - becomes
-a readable page in the layout of a German business invoice, in German, English, French or Dutch.
+a readable page in the layout of a German business invoice, in German, English, French, Dutch or Croatian. A unit
+takes the form of its number in the language ("1 Stunde", "3 Stunden"; Croatian "21 komad", "3 komada").
 
 ```php
 use Dealerweb\EInvoice\Render\HtmlRenderer;
 use Dealerweb\EInvoice\Render\PdfRenderer;
 
-$html = (new HtmlRenderer('de'))->render($invoice);   // one self-contained HTML page - languages de, en, fr, nl
+$html = (new HtmlRenderer('de'))->render($invoice);   // one self-contained HTML page - languages de, en, fr, nl, hr
 $pdf = (new PdfRenderer('de'))->render($invoice);     // the same layout as A4 PDF (dompdf), to read
 ```
 
@@ -489,10 +490,10 @@ use Dealerweb\EInvoice\CodeList;
 use Dealerweb\EInvoice\CodeLists;
 use Dealerweb\EInvoice\Labels;
 
-Labels::name('BT-1', 'fr');       // "Numéro de facture" - names in de, en, fr, nl
+Labels::name('BT-1', 'fr');       // "Numéro de facture" - names in de, en, fr, nl, hr
 Labels::name('BT-X-202', 'de');   // "Lieferung › Lieferschein › Nummer": the properties of the model that lead to it
 
-CodeLists::name(CodeList::PaymentMeans, '58', 'de');   // "SEPA-Überweisung" - names of code values in de, en, fr, nl
+CodeLists::name(CodeList::PaymentMeans, '58', 'de');   // "SEPA-Überweisung" - names of codes in de, en, fr, nl, hr
 CodeLists::name(CodeList::Unit, '2I', 'de', fallback: false);   // null - no German name (English otherwise)
 CodeLists::nameForField('BT-81', '58', 'en');         // the code list found through the business term
 CodeLists::forField('BT-151');                         // [CodeList::TaxScheme, CodeList::VatCategory]
@@ -564,15 +565,15 @@ installation problem, not an error of the invoice.
 - **The ZUGFeRD / Factur-X PDF** is written with an own PDF layer: it reads the structure of any PDF -
   cross-reference tables and streams, object streams, hybrid files, incremental updates, offsets that point to the
   wrong places - and writes the document anew in one revision.
-- **Names in German, English, French and Dutch** for every EN 16931 business term and every ZUGFeRD / Factur-X EXTENDED
-  element - the package's own: the chain of the properties of the model that lead to the field
+- **Names in German, English, French, Dutch and Croatian** for every EN 16931 business term and every ZUGFeRD /
+  Factur-X EXTENDED element - the package's own: the chain of the properties of the model that lead to the field
   ("Position › Verkäufer › Registernummer"), in a view without what the view already says
   ("Verkäufer › Registernummer" in the block of a line).
 - **Code lists:** every code of the 31 EN 16931 code lists (v17b, including the lists of ZUGFeRD / Factur-X EXTENDED)
   with its official English name, further columns (e.g. which document types count as credit note) and the business
   terms using the list. Country, currency and language names in every language come from Unicode CLDR. There is no
-  official German, French or Dutch edition: the names of the codes that occur on invoices are own translations
-  (complete for the small lists, the common part of the large ones); rarer codes keep their English name.
+  official German, French, Dutch or Croatian edition: the names of the codes that occur on invoices are own
+  translations (complete for the small lists, the common part of the large ones); rarer codes keep their English name.
 - **Rendering:** `PdfRenderer` (dompdf) and `HtmlRenderer` lay the invoice out like a German business invoice - the
   issuer in the letterhead, the addressee with an information block beside it (title, date, number, key references,
   customer number, VAT identifier), further references and parties as rows, the lines with their sub-lines, totals

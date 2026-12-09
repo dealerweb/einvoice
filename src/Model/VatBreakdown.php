@@ -27,9 +27,9 @@ final class VatBreakdown extends Element
         public ?string $exemptionReason = null,
         /** Exemption reason code (BT-121) */
         public ?string $exemptionReasonCode = null,
-        /** Sum of line amounts (BT-X-262) */
+        /** Line total basis amount (BT-X-262) */
         public string|int|float|null $lineTotalBasisAmount = null,
-        /** Allowances and charges (BT-X-263) */
+        /** Allowance and charge basis amount (BT-X-263) */
         public string|int|float|null $allowanceChargeBasisAmount = null,
     ) {}
 }

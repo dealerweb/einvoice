@@ -20,6 +20,7 @@ final class Format
         'en' => ['.', ','],
         'fr' => [',', "\u{00A0}"],
         'nl' => [',', '.'],
+        'hr' => [',', '.'],
     ];
 
     /** Languages that write the percent sign right after the number ("19%"). */
@@ -88,7 +89,7 @@ final class Format
 
     /**
      * ISO dates (the model normalizes every date to YYYY-MM-DD): 15.11.2024, 15/11/2024, 15-11-2024 (Dutch),
-     * 15 Nov 2024.
+     * 15. 11. 2024. (Croatian, with no-break spaces: a date never wraps), 15 Nov 2024.
      * Anything else - e.g. the marker of an impossible date - is returned as written.
      */
     public function date(string $value): string
@@ -103,6 +104,7 @@ final class Format
             'de' => "$day.$month.$year",
             'fr' => "$day/$month/$year",
             'nl' => "$day-$month-$year",
+            'hr' => "$day.\u{00A0}$month.\u{00A0}$year.",
             default => ltrim($day, '0') . ' ' . (self::MONTHS_EN[(int) $month - 1] ?? $month) . ' ' . $year,
         };
     }

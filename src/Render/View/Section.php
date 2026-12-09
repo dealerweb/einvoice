@@ -12,6 +12,7 @@ use Dealerweb\EInvoice\ModelValues;
 use Dealerweb\EInvoice\Render\Decimal;
 use Dealerweb\EInvoice\Render\Format;
 use Dealerweb\EInvoice\Render\Texts;
+use Dealerweb\EInvoice\Render\Units;
 use Dealerweb\EInvoice\Rules;
 use Dealerweb\EInvoice\UnmappedValue;
 
@@ -292,9 +293,18 @@ abstract class Section
         return CodeLists::name($list, $code, $this->language) ?? $code;
     }
 
-    protected function unitName(?string $code): string
+    /**
+     * The unit after a quantity as a reader of the language writes it: "Stunde" after 1, "Stunden" after 3 (Croatian
+     * "sat" after 21, "sata" after 3, "sati" after 5), in the grammatical case a sentence needs ("innerhalb von
+     * 3 Monaten": dative). A unit the package has no forms of keeps the name of its code.
+     */
+    protected function unitName(?string $code, string $quantity, string $case = ''): string
     {
-        return $code === null ? '' : $this->codeName(CodeList::Unit, $code);
+        if ($code === null) {
+            return '';
+        }
+
+        return Units::form($this->language, $code, $quantity, $case) ?? $this->codeName(CodeList::Unit, $code);
     }
 
     protected function currencyName(?string $code): ?string
@@ -466,6 +476,14 @@ abstract class Section
     // ---------------------------------------------------------------- rows
 
     /**
+     * "Label: value", with the colon of the language ("Libellé : valeur").
+     */
+    protected function labelled(string $label, string $value): string
+    {
+        return $this->texts->get('label.colon', ['label' => $label]) . ' ' . $value;
+    }
+
+    /**
      * @param list<array{0: string, 1: string}> $rows
      */
     protected function add(array &$rows, string $key, ?string $value): void
@@ -591,7 +609,7 @@ abstract class Section
         $last = $value->names === [] ? null : $value->names[array_key_last($value->names)];
 
         if (isset($attributes['unitCode'])) {
-            $text = (Decimal::isDecimal($text) ? $this->format->quantity($text) : $text) . ' ' . $this->unitName($attributes['unitCode']);
+            $text = (Decimal::isDecimal($text) ? $this->format->quantity($text) : $text) . ' ' . $this->unitName($attributes['unitCode'], $text);
             unset($attributes['unitCode']);
         } elseif (isset($attributes['currencyID'])) {
             $text = $this->format->money($text, $attributes['currencyID']);
@@ -608,7 +626,7 @@ abstract class Section
         }
 
         foreach ($attributes as $name => $attribute) {
-            $text .= ' (' . $name . ': ' . $attribute . ')';
+            $text .= ' (' . $this->labelled((string) $name, $attribute) . ')';
         }
 
         return $text;

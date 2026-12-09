@@ -2,8 +2,16 @@
 
 // Texts of the rendered invoice (HtmlRenderer, PdfRenderer) in English. Own wording, MIT.
 // Placeholders in braces are replaced by Texts::get(). Names of codes come from the code lists,
-// names of fields without an own text from the Factur-X field list (Labels).
+// names of fields without an own text from Labels (fields-en.php).
 // The document is a letter from the issuer to the addressee: "Your" refers to the addressee.
+//
+// The terms follow the rule of precedence of fields-en.php. Where a field has a longer name, the words of English
+// invoices: Document number and Date in the info block (for every type of document, the heading names it), Unit price
+// (the field: Net price), Item no. and Your item no. (Buyer's item no. where the buyer issues the document itself:
+// the addressee is the seller), VAT ID, Tax number (the field: Tax registration identifier), Total without VAT and
+// Total with VAT, Base (the field: Base amount), Late payment (the field: Payment penalty).
+//
+// lines.per_case and payment.period_case are empty: English has no grammatical case for the unit after a number.
 
 return [
     'title.invoice' => 'Invoice',
@@ -11,8 +19,11 @@ return [
     'title.number' => '{title} No. {number}',
 
     'banner.test' => 'Test document - not a valid invoice',
-    'banner.booking_aid' => 'Booking aid (profile {profile}): contains no invoice lines; in Germany it is not an invoice under VAT law.',
+    'banner.booking_aid' => 'Booking aid (profile {profile}): the document contains no invoice lines and is not a valid e-invoice in Germany.',
     'badge.credit_note' => 'Credit note',
+    'badge.self_billed' => 'Self-billing',
+    'label.colon' => '{label}:',
+    'label.semicolon' => '; ',
     'hint.no_preceding' => 'The original invoice is not stated in the structured data.',
 
     'section.seller' => 'Seller',
@@ -21,13 +32,14 @@ return [
     'section.payee' => 'Payee',
     'section.tax_representative' => 'Seller tax representative',
     'section.delivery' => 'Delivery',
-    'section.contact' => 'Contact person',
+    'section.deliver_to' => 'Deliver to',
+    'section.contact' => 'Contact',
     'section.document_allowances' => 'Allowances and charges on the invoice',
     'section.vat' => 'VAT',
     'section.payment' => 'Payment',
     'section.notes' => 'Notes',
-    'section.attachments' => 'Attachments',
-    'section.third_party' => 'Third party payments',
+    'section.attachments' => 'Supporting documents',
+    'section.third_party' => 'Third-party payments',
     'section.further' => 'Further information',
 
     'info.date' => 'Date',
@@ -41,7 +53,7 @@ return [
     'field.delivery_date' => 'Delivery date',
     'field.period' => 'Invoicing period',
     'field.service_date' => 'Date of supply',
-    'field.tax_point' => 'Tax point',
+    'field.tax_point' => 'VAT point date',
     'field.buyer_reference' => 'Buyer reference',
     'field.order' => 'Purchase order',
     'field.sales_order' => 'Sales order',
@@ -78,12 +90,14 @@ return [
     'lines.vat' => 'VAT',
     'lines.amount' => 'Amount',
     'lines.per' => 'per {quantity}',
+    'lines.per_case' => '',
     'lines.item_seller_id' => 'Item no.',
     'lines.item_buyer_id' => 'Your item no.',
-    'lines.item_standard_id' => 'Item identifier',
+    'lines.customer_item_id' => 'Buyer\'s item no.',
+    'lines.item_standard_id' => 'Item standard identifier',
     'lines.order_line' => 'Order line',
     'lines.period' => 'Period',
-    'lines.object' => 'Object',
+    'lines.object' => 'Object identifier',
     'lines.accounting' => 'Accounting reference',
     'lines.classification' => 'Classification',
     'lines.origin' => 'Country of origin',
@@ -101,7 +115,7 @@ return [
     'ac.charge' => 'Charge',
     'ac.reason' => 'Reason',
     'ac.base' => 'Base',
-    'ac.percent' => 'Percent',
+    'ac.percent' => 'Percentage',
     'ac.vat' => 'VAT',
     'ac.amount' => 'Amount',
 
@@ -122,28 +136,32 @@ return [
     'payment.iban' => 'IBAN',
     'payment.account' => 'Account',
     'payment.bic' => 'BIC',
-    'payment.account_name' => 'Account holder',
+    'payment.account_name' => 'Account name',
     'payment.remittance' => 'Remittance information',
     'payment.card' => 'Card',
-    'payment.card_holder' => 'Cardholder',
+    'payment.card_holder' => 'Card holder',
     'payment.mandate' => 'Mandate reference',
-    'payment.creditor_id' => 'Creditor ID',
+    'payment.creditor_id' => 'Creditor identifier',
     'payment.debited_account' => 'Debited account',
     'payment.terms' => 'Payment terms',
-    'payment.discount' => 'Cash discount',
-    'payment.discount_text' => '{percent} cash discount if paid within {period}',
-    'payment.discount_only' => '{percent} cash discount',
+    'payment.discount' => 'Payment discount',
+    'payment.discount_text' => '{percent} payment discount if paid within {period}',
+    'payment.discount_only' => '{percent} payment discount',
+    'payment.discount_period' => 'Payment discount if paid within {period}',
     'payment.discount_base' => 'base {amount}',
     'payment.discount_amount' => 'discount {amount}',
     'payment.net_text' => 'Payable within {period} without deduction',
     'payment.late_text' => 'Late payment: {percent} after {period}',
-    'payment.day' => '{count} day',
-    'payment.days' => '{count} days',
+    'payment.late_percent' => 'Late payment: {percent}',
+    'payment.late_period' => 'Late payment after {period}',
+    'payment.late' => 'Late payment',
+    'payment.late_amount' => 'penalty {amount}',
+    'payment.period_case' => '',
 
     'attachments.reference' => 'Reference',
     'attachments.description' => 'Description',
     'attachments.file' => 'File',
-    'attachments.location' => 'Location',
+    'attachments.location' => 'External location',
 
     'third_party.type' => 'Type',
     'third_party.description' => 'Description',

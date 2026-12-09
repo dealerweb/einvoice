@@ -124,16 +124,17 @@ UN/ECE Recommendations 19, 20 and 21), ISO (3166-1, 4217, 639-2, ISO/IEC 6523), 
 Commission (EAS, VATEX) and FeRD / FNFE-MPE (the Factur-X lists). Incoterms® is a registered
 trademark of the International Chamber of Commerce.
 
-German, French and Dutch names that no official source provides are the package's own translation
-of the English names, the English names of the MIME types its own wording (MIT, like the rest of
-the package).
+German, French, Dutch and Croatian names that no official source provides are the package's own
+translation of the English names; the English names of the MIME types and the forms of units after
+a number that CLDR does not provide are its own wording (MIT, like the rest of the package).
 
 
 Unicode CLDR
 ============
 
-resources/compiled/codelists.php holds display names of countries, currencies and languages in
-German, English, French and Dutch from the Unicode Common Locale Data Repository (release 49.0.0
+resources/compiled/codelists.php holds display names of countries, currencies and languages,
+resources/compiled/units.php the plural rules and the forms of units after a number, in German,
+English, French, Dutch and Croatian, from the Unicode Common Locale Data Repository (release 49.0.0
 of https://github.com/unicode-org/cldr-json). Release and checksums: resources/cldr/SOURCE.md.
     UNICODE LICENSE V3
 

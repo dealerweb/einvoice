@@ -2,8 +2,16 @@
 
 // Texts of the rendered invoice (HtmlRenderer, PdfRenderer) in French. Own wording, MIT.
 // Placeholders in braces are replaced by Texts::get(). Names of codes come from the code lists,
-// names of fields without an own text from the Factur-X field list (Labels).
+// names of fields without an own text from Labels (fields-fr.php).
 // The document is a letter from the issuer to the addressee: "Votre" refers to the addressee.
+//
+// The terms follow the rule of precedence of fields-fr.php. Where the place is short, the forms of French invoices:
+// N° TVA and Votre n° TVA, Total HT and Total TTC, P.U. HT (Prix unitaire HT is wider than its column), Montant HT,
+// Réf. and Votre réf. (Réf. acheteur where the buyer issues the document itself), Immatriculation, Compte and Compte
+// débité, Titulaire du compte (the field: Nom du compte de paiement), Base (the field: Assiette), Pièces jointes (the
+// field: Document justificatif). A colon follows a no-break space, as in French typography.
+//
+// lines.per_case and payment.period_case are empty: French has no grammatical case for the unit after a number.
 
 return [
     'title.invoice' => 'Facture',
@@ -11,9 +19,12 @@ return [
     'title.number' => '{title} n° {number}',
 
     'banner.test' => 'Document de test - facture non valable',
-    'banner.booking_aid' => 'Aide à la comptabilisation (profil {profile}) : ne contient aucune ligne de facture ; en Allemagne, ce n\'est pas une facture au sens de la loi sur la TVA.',
+    'banner.booking_aid' => 'Aide à la comptabilisation (profil {profile}) : le document ne contient aucune ligne de facture et n’est pas une facture électronique valable en Allemagne.',
     'badge.credit_note' => 'Avoir',
-    'hint.no_preceding' => 'La facture d\'origine n\'est pas indiquée dans les données structurées.',
+    'badge.self_billed' => 'Autofacturation',
+    'label.colon' => '{label} :',
+    'label.semicolon' => ' ; ',
+    'hint.no_preceding' => 'La facture initiale n’est pas indiquée dans les données structurées.',
 
     'section.seller' => 'Vendeur',
     'section.buyer' => 'Acheteur',
@@ -21,13 +32,14 @@ return [
     'section.payee' => 'Bénéficiaire',
     'section.tax_representative' => 'Représentant fiscal du vendeur',
     'section.delivery' => 'Livraison',
+    'section.deliver_to' => 'Livré à',
     'section.contact' => 'Votre interlocuteur',
     'section.document_allowances' => 'Remises et charges sur la facture',
     'section.vat' => 'TVA',
     'section.payment' => 'Paiement',
     'section.notes' => 'Notes',
     'section.attachments' => 'Pièces jointes',
-    'section.third_party' => 'Paiements de tiers',
+    'section.third_party' => 'Frais à collecter pour le compte de tiers',
     'section.further' => 'Informations complémentaires',
 
     'info.date' => 'Date',
@@ -44,21 +56,21 @@ return [
     'field.tax_point' => 'Exigibilité de la TVA',
     'field.buyer_reference' => 'Référence acheteur',
     'field.order' => 'Bon de commande',
-    'field.sales_order' => 'Commande client',
+    'field.sales_order' => 'Ordre de vente',
     'field.contract' => 'Contrat',
     'field.project' => 'Projet',
-    'field.tender' => 'Appel d\'offres ou lot',
+    'field.tender' => 'Appel d’offres ou lot',
     'field.receiving_advice' => 'Avis de réception',
-    'field.despatch_advice' => 'Avis d\'expédition',
+    'field.despatch_advice' => 'Avis d’expédition',
     'field.delivery_note' => 'Bon de livraison',
-    'field.object' => 'Identifiant d\'objet',
+    'field.object' => 'Identifiant d’objet',
     'field.accounting' => 'Référence comptable',
-    'field.vat_currency' => 'Devise de la TVA',
+    'field.vat_currency' => 'Devise de comptabilisation de la TVA',
 
     'value.dated' => '{value} du {date}',
     'value.period' => 'du {from} au {to}',
     'value.period_from' => 'à partir du {from}',
-    'value.period_to' => 'jusqu\'au {to}',
+    'value.period_to' => 'jusqu’au {to}',
 
     'party.vat_id' => 'N° TVA',
     'party.tax_number' => 'Identifiant fiscal',
@@ -66,7 +78,7 @@ return [
     'party.identifier' => 'Identifiant',
     'party.electronic_address' => 'Adresse électronique',
     'party.contact' => 'Contact',
-    'party.email' => 'E-mail',
+    'party.email' => 'Courriel',
     'party.legal' => 'Informations juridiques',
     'party.location' => 'Lieu de livraison',
 
@@ -74,21 +86,23 @@ return [
     'lines.article' => 'Réf.',
     'lines.description' => 'Désignation',
     'lines.quantity' => 'Quantité',
-    'lines.unit_price' => 'Prix unitaire',
+    'lines.unit_price' => 'P.U. HT',
     'lines.vat' => 'TVA',
-    'lines.amount' => 'Montant',
+    'lines.amount' => 'Montant HT',
     'lines.per' => 'pour {quantity}',
+    'lines.per_case' => '',
     'lines.item_seller_id' => 'Réf. article',
     'lines.item_buyer_id' => 'Votre réf.',
+    'lines.customer_item_id' => 'Réf. acheteur',
     'lines.item_standard_id' => 'Identifiant article',
     'lines.order_line' => 'Ligne de commande',
     'lines.period' => 'Période',
     'lines.object' => 'Objet',
     'lines.accounting' => 'Référence comptable',
     'lines.classification' => 'Classification',
-    'lines.origin' => 'Pays d\'origine',
+    'lines.origin' => 'Pays d’origine',
     'lines.gross_price' => 'Prix brut',
-    'lines.price_discount' => 'Remise',
+    'lines.price_discount' => 'Rabais',
     'lines.allowance' => 'Remise',
     'lines.charge' => 'Charge',
     'lines.percent_of' => '{percent} de {base}',
@@ -126,19 +140,23 @@ return [
     'payment.remittance' => 'Référence de paiement',
     'payment.card' => 'Carte',
     'payment.card_holder' => 'Titulaire de la carte',
-    'payment.mandate' => 'Référence du mandat',
-    'payment.creditor_id' => 'Identifiant créancier',
+    'payment.mandate' => 'Référence unique de mandat (RUM)',
+    'payment.creditor_id' => 'Identifiant créancier SEPA (ICS)',
     'payment.debited_account' => 'Compte débité',
     'payment.terms' => 'Conditions de paiement',
     'payment.discount' => 'Escompte',
-    'payment.discount_text' => '{percent} d\'escompte pour paiement sous {period}',
-    'payment.discount_only' => '{percent} d\'escompte',
+    'payment.discount_text' => '{percent} d’escompte pour paiement sous {period}',
+    'payment.discount_only' => '{percent} d’escompte',
+    'payment.discount_period' => 'Escompte pour paiement sous {period}',
     'payment.discount_base' => 'base {amount}',
     'payment.discount_amount' => 'escompte {amount}',
     'payment.net_text' => 'Payable sous {period} sans escompte',
-    'payment.late_text' => 'Retard : {percent} après {period}',
-    'payment.day' => '{count} jour',
-    'payment.days' => '{count} jours',
+    'payment.late_text' => 'Pénalités de retard : {percent} après {period}',
+    'payment.late_percent' => 'Pénalités de retard : {percent}',
+    'payment.late_period' => 'Pénalités de retard après {period}',
+    'payment.late' => 'Pénalités de retard',
+    'payment.late_amount' => 'pénalité {amount}',
+    'payment.period_case' => '',
 
     'attachments.reference' => 'Référence',
     'attachments.description' => 'Description',
@@ -150,7 +168,7 @@ return [
     'third_party.amount' => 'Montant',
 
     'footer.reading_aid' => 'Cette présentation est une aide à la lecture. Seule la facture électronique (XML) fait foi.',
-    'footer.format' => 'Format : {specification}, syntaxe {syntax}.',
-    'footer.standard' => 'Application de l\'EN 16931-1:2017 et de la CEN/TS 16931-2:2017 ; reproduction avec l\'autorisation du CEN et du DIN.',
+    'footer.format' => 'Format : {specification}, syntaxe {syntax}.',
+    'footer.standard' => 'Application de l’EN 16931-1:2017 et de la CEN/TS 16931-2:2017 ; reproduction avec l’autorisation du CEN et du DIN.',
     'footer.page' => 'Page {page} sur {pages}',
 ];

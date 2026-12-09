@@ -35,7 +35,7 @@ final class Delivery extends Element
     public function __construct(
         /** Date (BT-72) */
         public string|DateTimeInterface|null $date = null,
-        /** Ship-to party (BG-13) */
+        /** Deliver to (BG-13) */
         public Party $shipTo = new Party(),
         /** Despatch advice (BT-16) */
         public DocumentReference $despatchAdvice = new DocumentReference(),

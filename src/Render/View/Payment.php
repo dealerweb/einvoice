@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Dealerweb\EInvoice\Render\View;
 
 use Dealerweb\EInvoice\CodeList;
+use Dealerweb\EInvoice\Labels;
 use Dealerweb\EInvoice\Render\Decimal;
-use Dealerweb\EInvoice\UnmappedValue;
 
 /**
  * Payment: the due date, payment terms with cash discount and late payment written out, the payment
@@ -27,15 +27,23 @@ final class Payment extends Section
         $terms = $this->paymentTerms($this->text($this->data['Payment_terms'] ?? null));
 
         // A cash discount of 0 % is no discount - XRechnung software writes "net within 14 days" so. It
-        // joins the terms, unless their text already names its days.
+        // joins the terms, unless they already name its days: their text or a net term before it. Late
+        // payment joins them too; its numbers are no days of the terms.
         $termsText = $terms['text'];
+        $named = (string) $terms['text'];
         $discounts = [];
         foreach ([...$terms['discounts'], ...$this->extensionTerms()] as $term) {
-            if (! $term['net']) {
+            if (! $term['late'] && ! $term['net']) {
                 $discounts[] = $term['text'];
-            } elseif ($termsText === null || $term['days'] === null || ! preg_match('/(?<!\d)' . preg_quote($term['days'], '/') . '(?!\d)/', $termsText)) {
-                $termsText = $termsText === null ? $term['text'] : $termsText . "\n" . $term['text'];
+                continue;
             }
+            if ($term['net']) {
+                if (preg_match('/(?<!\d)' . preg_quote((string) $term['days'], '/') . '(?!\d)/', $named)) {
+                    continue;
+                }
+                $named .= "\n" . $term['text'];
+            }
+            $termsText = $termsText === null ? $term['text'] : $termsText . "\n" . $term['text'];
         }
 
         $instructions = [];
@@ -119,10 +127,11 @@ final class Payment extends Section
     }
 
     /**
-     * Payment terms (BT-20) with the XRechnung convention for cash discounts and late payment
-     * ("#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=100.00#") written out; other text stays as it is.
+     * Payment terms (BT-20) with the cash discount of the XRechnung convention
+     * ("#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=100.00#") and late payment written the same way ("#VERZUG#...")
+     * written out; other text stays as it is.
      *
-     * @return array{text: string|null, discounts: list<array{text: string, net: bool, days: string|null}>}
+     * @return array{text: string|null, discounts: list<array{text: string, late: bool, net: bool, days: string|null}>}
      */
     private function paymentTerms(?string $terms): array
     {
@@ -155,7 +164,7 @@ final class Payment extends Section
     /**
      * Cash discount (BG-X-44) and late payment terms (BG-X-43) of ZUGFeRD EXTENDED.
      *
-     * @return list<array{text: string, net: bool, days: string|null}>
+     * @return list<array{text: string, late: bool, net: bool, days: string|null}>
      */
     private function extensionTerms(): array
     {
@@ -185,7 +194,8 @@ final class Payment extends Section
                     ($byId[$ids['percent']] ?? null)?->value,
                     ($byId[$ids['base']] ?? null)?->value,
                     ($byId[$ids['amount']] ?? null)?->value,
-                    $other,
+                    // Named without the term, which its text names.
+                    $this->extraRows($other, Labels::depth($group) ?? 0),
                 );
             }
         }
@@ -194,11 +204,11 @@ final class Payment extends Section
     }
 
     /**
-     * A term with what the payment block needs to know of it: whether it is a cash discount of 0 %
-     * ("net within 14 days") and its number of days.
+     * A term with what the payment block needs to know of it: whether it is late payment, whether it is a
+     * cash discount of 0 % ("net within 14 days") and its number of days.
      *
-     * @param list<UnmappedValue> $other
-     * @return array{text: string, net: bool, days: string|null}
+     * @param list<array{0: string, 1: string}> $other
+     * @return array{text: string, late: bool, net: bool, days: string|null}
      */
     private function term(bool $late, ?string $count, ?string $unit, ?string $percent, ?string $base, ?string $amount, array $other): array
     {
@@ -206,31 +216,38 @@ final class Payment extends Section
 
         return [
             'text' => $this->termText($late, $count, $unit, $percent, $base, $amount, $other),
+            'late' => $late,
             'net' => ! $late && $days !== null && $percent !== null && Decimal::isZero($percent),
             'days' => $days,
         ];
     }
 
     /**
-     * @param list<UnmappedValue> $other further values of the term, e.g. a reference date
+     * The text of a term: what it says, its further values in brackets. Every part of a term of ZUGFeRD EXTENDED is
+     * optional - the text names the parts there are.
+     *
+     * @param list<array{0: string, 1: string}> $other further values of the term (label, value), e.g. a reference date
      */
     private function termText(bool $late, ?string $count, ?string $unit, ?string $percent, ?string $base, ?string $amount, array $other): string
     {
         $period = null;
         if ($count !== null && trim($count) !== '') {
-            $number = $this->format->quantity($count);
-            $period = $unit === null || strtoupper($unit) === 'DAY'
-                ? $this->texts->get(Decimal::isOne($count) ? 'payment.day' : 'payment.days', ['count' => $number])
-                : $number . ' ' . $this->unitName($unit);
+            // A period without a unit counts days.
+            $period = $this->format->quantity($count) . ' ' . $this->unitName($unit ?? 'DAY', $count, $this->texts->get('payment.period_case'));
         }
 
         $percentText = $percent === null || trim($percent) === '' ? null : $this->format->percent($percent);
 
         $text = match (true) {
-            $late => $this->texts->get('payment.late_text', ['percent' => (string) $percentText, 'period' => (string) $period]),
-            $percentText !== null && Decimal::isZero((string) $percent) && $period !== null => $this->texts->get('payment.net_text', ['period' => $period]),
-            $period !== null => $this->texts->get('payment.discount_text', ['percent' => (string) $percentText, 'period' => $period]),
-            default => $this->texts->get('payment.discount_only', ['percent' => (string) $percentText]),
+            $late && $percentText !== null && $period !== null => $this->texts->get('payment.late_text', ['percent' => $percentText, 'period' => $period]),
+            $late && $percentText !== null => $this->texts->get('payment.late_percent', ['percent' => $percentText]),
+            $late && $period !== null => $this->texts->get('payment.late_period', ['period' => $period]),
+            $late => $this->texts->get('payment.late'),
+            $percentText !== null && $period !== null && Decimal::isZero((string) $percent) => $this->texts->get('payment.net_text', ['period' => $period]),
+            $percentText !== null && $period !== null => $this->texts->get('payment.discount_text', ['percent' => $percentText, 'period' => $period]),
+            $percentText !== null => $this->texts->get('payment.discount_only', ['percent' => $percentText]),
+            $period !== null => $this->texts->get('payment.discount_period', ['period' => $period]),
+            default => $this->texts->get('payment.discount'),
         };
 
         $additions = [];
@@ -238,12 +255,12 @@ final class Payment extends Section
             $additions[] = $this->texts->get('payment.discount_base', ['amount' => $this->format->money($base, $this->currency)]);
         }
         if ($amount !== null && trim($amount) !== '') {
-            $additions[] = $this->texts->get('payment.discount_amount', ['amount' => $this->format->money($amount, $this->currency)]);
+            $additions[] = $this->texts->get($late ? 'payment.late_amount' : 'payment.discount_amount', ['amount' => $this->format->money($amount, $this->currency)]);
         }
-        foreach ($this->extraRows($other) as [$label, $value]) {
+        foreach ($other as [$label, $value]) {
             $additions[] = $label . ' ' . $value;
         }
 
-        return trim($text) . ($additions === [] ? '' : ' (' . implode(', ', $additions) . ')');
+        return $text . ($additions === [] ? '' : ' (' . implode(', ', $additions) . ')');
     }
 }

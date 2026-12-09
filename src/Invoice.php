@@ -99,7 +99,7 @@ final class Invoice extends Element
      * @param list<AllowanceCharge> $allowances Allowance (BG-20)
      * @param list<AllowanceCharge> $charges Charge (BG-21)
      * @param list<VatBreakdown> $vatBreakdown VAT breakdown (BG-23)
-     * @param list<Attachment> $attachments Attachment (BG-24)
+     * @param list<Attachment> $attachments Supporting document (BG-24)
      * @param list<Line> $lines Line (BG-25)
      * @param list<ThirdPartyPayment> $thirdPartyPayments Payments to third parties (XRechnung extension, UBL) or charges collected on behalf of third parties (EXTENDED) - they count to the amount due
      * @param list<DocumentReference> $additionalTenders Further tender or lot references (EXTENDED) - the first is tender
@@ -115,17 +115,17 @@ final class Invoice extends Element
         public ?string $number = null,
         /** Invoice type (BT-3) */
         public ?string $typeCode = null,
-        /** Invoice date (BT-2) */
+        /** Invoice issue date (BT-2) */
         public string|DateTimeInterface|null $issueDate = null,
         /** Invoice currency (BT-5) */
         public ?string $currency = null,
-        /** VAT currency (BT-6) */
+        /** VAT accounting currency (BT-6) */
         public ?string $vatCurrency = null,
-        /** Tax point date (BT-7) */
+        /** VAT point date (BT-7) */
         public string|DateTimeInterface|null $taxPointDate = null,
-        /** Tax point date code (BT-8) */
+        /** VAT point date code (BT-8) */
         public ?string $taxPointDateCode = null,
-        /** Due date (BT-9) */
+        /** Payment due date (BT-9) */
         public string|DateTimeInterface|null $dueDate = null,
         /** Buyer reference (BT-10) */
         public ?string $buyerReference = null,
@@ -133,9 +133,9 @@ final class Invoice extends Element
         public ?string $buyerAccountingReference = null,
         /** Payment terms (BT-20) */
         public ?string $paymentTerms = null,
-        /** Payment reference (BT-83) */
+        /** Remittance information (BT-83) */
         public ?string $paymentReference = null,
-        /** Business process (BT-23) */
+        /** Business process type (BT-23) */
         public ?string $businessProcess = null,
         /** Specification identifier (BT-24) */
         public ?string $specification = null,
@@ -222,7 +222,7 @@ final class Invoice extends Element
         /** Delivery terms (BG-X-22) */
         public DeliveryTerms $deliveryTerms = new DeliveryTerms(),
         public array $logisticsServiceCharges = [],
-        /** Currency exchange (BG-X-41) */
+        /** Tax currency exchange (BG-X-41) */
         public CurrencyExchange $currencyExchange = new CurrencyExchange(),
         public array $advancePayments = [],
     ) {}

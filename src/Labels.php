@@ -9,9 +9,9 @@ use DOMElement;
 use DOMNode;
 
 /**
- * Names of the fields and groups of an invoice in German, English, French and Dutch - the package's own names: the chain of
- * the properties of the model that lead to a field, e.g. "Position › Verkäufer › Registernummer" for the legal
- * registration identifier of the seller of a line.
+ * Names of the fields and groups of an invoice in German, English, French, Dutch and Croatian - the package's own
+ * names: the chain of the properties of the model that lead to a field, e.g. "Position › Verkäufer › Registernummer"
+ * for the legal registration identifier of the seller of a line.
  *
  * The ids and paths are those of the Factur-X / ZUGFeRD field list of the FeRD release package: every EN 16931
  * business term and group (BT / BG) and every element of the EXTENDED profile (BT-X / BG-X)
@@ -20,7 +20,7 @@ use DOMNode;
 final class Labels
 {
     /** The languages of the package: names of business terms and codes, rendering. */
-    public const LANGUAGES = ['de', 'en', 'fr', 'nl'];
+    public const LANGUAGES = ['de', 'en', 'fr', 'nl', 'hr'];
 
     /** Between the parts of a name. */
     public const SEPARATOR = ' › ';

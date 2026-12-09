@@ -65,7 +65,7 @@ final class Line extends Element
      * @param list<AllowanceCharge> $additionalPriceDiscounts Further discounts on the gross price (EXTENDED) - the first is priceDiscount
      * @param list<AllowanceCharge> $priceCharges Charges on the gross price (EXTENDED)
      * @param list<Tax> $additionalTaxes Further VAT of the line (EXTENDED) - the first is vatCategory and vatRate
-     * @param list<string> $batchIds Batch number (BT-X-534)
+     * @param list<string> $batchIds Batch identifier (BT-X-534)
      * @param list<ItemInstance> $instances Item instance (BG-X-84)
      * @param list<IncludedItem> $includedItems Included item (BG-X-1)
      * @param list<Identifier> $additionalObjectIdentifiers Further object identifiers (EXTENDED) - the first is objectIdentifier
@@ -102,11 +102,11 @@ final class Line extends Element
         public ?string $vatCategory = null,
         /** VAT rate (BT-152) */
         public string|int|float|null $vatRate = null,
-        /** Seller item number (BT-155) */
+        /** Seller's item identifier (BT-155) */
         public ?string $sellerItemId = null,
-        /** Buyer item number (BT-156) */
+        /** Buyer's item identifier (BT-156) */
         public ?string $buyerItemId = null,
-        /** Standard item identifier (BT-157) */
+        /** Item standard identifier (BT-157) */
         public Identifier $standardItemId = new Identifier(),
         public array $classifications = [],
         /** Country of origin (BT-159) */
@@ -128,11 +128,11 @@ final class Line extends Element
         /** Note content code (BT-X-9) */
         public ?string $noteContentCode = null,
         public array $additionalNotes = [],
-        /** Parent line (BT-X-304) */
+        /** Parent line identifier (BT-X-304) */
         public ?string $parentLineId = null,
         /** Type (BT-X-7) */
         public ?string $typeCode = null,
-        /** Line subtype (BT-X-8) */
+        /** Subtype (BT-X-8) */
         public ?string $subtypeCode = null,
         /** Gross price base quantity (BT-149-1) */
         public string|int|float|null $grossPriceBaseQuantity = null,
@@ -154,14 +154,14 @@ final class Line extends Element
         public ?string $vatExemptionReason = null,
         /** VAT exemption reason code (BT-X-97) */
         public ?string $vatExemptionReasonCode = null,
-        /** Tax point date code (BT-X-589) */
+        /** VAT point date code (BT-X-589) */
         public ?string $taxPointDateCode = null,
         public array $additionalTaxes = [],
         /** Charge-free quantity (BT-X-46) */
         public string|int|float|null $chargeFreeQuantity = null,
         /** Charge-free quantity unit (BT-X-46-0) */
         public ?string $chargeFreeQuantityUnit = null,
-        /** Number of packages (BT-X-47) */
+        /** Package quantity (BT-X-47) */
         public string|int|float|null $packageQuantity = null,
         /** Package unit (BT-X-47-0) */
         public ?string $packageQuantityUnit = null,
@@ -177,9 +177,9 @@ final class Line extends Element
         public string|int|float|null $allowanceChargeTotal = null,
         /** Tax total (BT-X-329) */
         public string|int|float|null $taxTotal = null,
-        /** Tax total in VAT currency (BT-X-590) */
+        /** Tax total in accounting currency (BT-X-590) */
         public string|int|float|null $taxTotalInVatCurrency = null,
-        /** Gross amount (BT-X-330) */
+        /** Amount with VAT (BT-X-330) */
         public string|int|float|null $grossAmount = null,
         /** Item identifier (BT-X-305) */
         public ?string $itemId = null,
@@ -222,7 +222,7 @@ final class Line extends Element
         public Tax $includedTax = new Tax(),
         /** Seller (BG-X-90) */
         public Party $seller = new Party(),
-        /** Ship-to party (BG-X-7) */
+        /** Deliver to (BG-X-7) */
         public Party $shipTo = new Party(),
         /** Ultimate ship-to party (BG-X-10) */
         public Party $ultimateShipTo = new Party(),

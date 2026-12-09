@@ -15,9 +15,9 @@ namespace Dealerweb\EInvoice\Model;
 final class ItemInstance extends Element
 {
     public function __construct(
-        /** Batch number (BT-X-306) */
+        /** Batch identifier (BT-X-306) */
         public ?string $batchId = null,
-        /** Serial number (BT-X-307) */
+        /** Serial identifier (BT-X-307) */
         public ?string $serialId = null,
     ) {}
 }

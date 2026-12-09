@@ -7,6 +7,70 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-09
+
+### Added
+
+- Croatian (`hr`) as fifth language: the names of every field (`Labels::name('BT-1', 'hr')` gives "Broj računa") and
+  of the code values - every code named in French, countries, currencies and languages from Unicode CLDR -, and the
+  rendering in Croatian (`new HtmlRenderer('hr')`, `new PdfRenderer('hr')`, `$invoice->toPdf($profile, 'hr')`) with
+  Croatian numbers and dates: 1.234,50, 19 %, 15. 11. 2024. The terms are those of the Croatian specification of
+  EN 16931 (Specifikacija osnovne uporabe eRačuna s proširenjima), of the Porezna uprava and of the banks.
+
+### Changed
+
+- The names of fields and codes in German, English and French follow one rule, as those in Dutch and Croatian: the
+  words of the tax law for what an invoice must state, the words of the banks for the SEPA direct debit, and the
+  national guide to EN 16931 for every other field and code - in German XRechnung (KoSIT) and the technical appendix
+  of ZUGFeRD, in English the names of EN 16931-1 and of Factur-X, in French those of Factur-X and of the standard
+  XP Z12-012. Many names change, among them German "Ausstellungsdatum", "Steuersatz", "Kontaktstelle",
+  "Abrechnungsdatum der Umsatzsteuer", "Fälliger Betrag" and the VAT category AE "Steuerschuldnerschaft des
+  Leistungsempfängers"; English "Invoice issue date", "VAT point date", "Payment due date", "Remittance information",
+  "Supporting document", "Deliver to"; French "Montant HT", "Courriel", "Référence unique de mandat (RUM)", document
+  type 389 "Facture (autofacturation)". `Labels::name()` and `CodeLists::name()` return the new names; identifiers and
+  codes stay as they are.
+- The names of the document types 82, 204 and 420 carry no explanation in brackets any more: the rendering showed it
+  as a mark below the heading.
+- The address scheme 0246 (ICD and EAS) has its proper name in every language: "German Electronic Business Address
+  (GEBA)".
+- The exemption reasons VATEX-EU-F, -I and -J are named in German, French, Dutch and Croatian by the mention the
+  margin scheme requires on an invoice, the scheme their descriptions name: "Gebrauchtgegenstände/Sonderregelung",
+  "Régime particulier - Biens d’occasion", "Bijzondere regeling - gebruikte goederen", "Posebni postupak
+  oporezivanja marže - rabljena dobra" and so on. Their English names, which speak of an intra-Community acquisition,
+  stay as the code list has them. Dutch VATEX-EU-D reads as the Belastingdienst writes it: "Bijzondere regeling
+  reisbureaus".
+- The rendering uses the same terms, with the short forms invoices print where the space is narrow (French "P.U. HT",
+  "Montant HT"), and:
+  - marks a document the customer issues (self-billing) below its heading in every language ("Self-billing",
+    "Autofacturation"), also where the name of its code does not say it; the buyer's item number is then the
+    customer's ("Buyer's item no.", "Kunden-Art.-Nr.") instead of "your";
+  - shows a late payment penalty, written into the payment terms like the cash discount of an XRechnung (`#VERZUG#`),
+    with the payment terms, its amount as a penalty ("Verzugszuschlag", "pénalité"), no longer as a payment discount;
+  - joins a label and its value with the colon of the language: French puts a no-break space before it and before a
+    semicolon, and writes the apostrophe ’;
+  - calls the row of the delivery party "Deliver to" ("Lieferanschrift", "Livré à") and its values under further
+    information "Delivery";
+  - says on a booking aid (MINIMUM, BASIC WL) that it is no valid e-invoice in Germany;
+  - leaves out a reason of exemption that only repeats the name of the VAT category ("O: Nicht steuerbar").
+- The rendering writes a unit after a number in the form that number takes in the language, by the plural rules and
+  the unit forms of Unicode CLDR: "1 Stunde", "3 Stunden", "20 pieces", "1,5 heure", "1 stuk" and "3 stuks", Croatian
+  "21 komad", "3 komada", "5 komada"; in German and Croatian in the case of its sentence ("innerhalb von 2 Monaten",
+  "u roku od 1 mjeseca", "za 21 bocu"). Units CLDR does not name have forms of the package ("20 Flaschen",
+  "4 cartons"). `CodeLists::name()` keeps giving the name of a unit in the singular; the names of a few units change
+  with the forms: French "kilovarheure (kvarh)" in one word, Dutch "stukweek", "meterweek" and "vierkantemeterweek".
+
+### Fixed
+
+- The name of an attribute of an element that two fields share follows its own field: the scheme of the seller's tax
+  number (BT-32-0) was named as that of the VAT identifier, the currency of the VAT total in accounting currency
+  (BT-111-0) as that of the VAT total - ten attributes in all.
+- VATEX-FR-AE is the French reverse charge (2 of article 283 of the CGI), not an exemption (German, Dutch).
+- A cash discount or a late payment penalty of ZUGFeRD EXTENDED is rendered with the parts it has - each of them is
+  optional: a penalty without a period or without a percentage and a discount without a percentage read as a sentence
+  in every language ("Verzug: 5 %", "Escompte pour paiement sous 14 jours"), no longer as "Verzug: 5 % nach" with
+  nothing after it or "d’escompte pour paiement sous 14 jours". Their further values, such as the reference date,
+  stand without the name of the term ("Bezugsdatum" instead of "Skonto › Bezugsdatum").
+
 ## [1.4.0] - 2026-12-08
 
 ### Added
@@ -228,7 +292,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/dealerweb/einvoice/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/dealerweb/einvoice/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/dealerweb/einvoice/compare/v1.2.3...v1.3.0
 [1.2.3]: https://github.com/dealerweb/einvoice/compare/v1.2.2...v1.2.3

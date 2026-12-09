@@ -2,7 +2,7 @@
 
 // Texts of the rendered invoice (HtmlRenderer, PdfRenderer) in Dutch. Own wording, MIT.
 // Placeholders in braces are replaced by Texts::get(). Names of codes come from the code lists,
-// names of fields without an own text from the Factur-X field list (Labels).
+// names of fields without an own text from Labels (fields-nl.php).
 // The document is a letter from the issuer to the addressee: "Uw" refers to the addressee.
 // The terms are those of fields-nl.php: the Belastingdienst for what it requires on an invoice
 // (btw-identificatienummer, eenheidsprijs), the banks for the SEPA direct debit (machtigingskenmerk, incassant-ID), the
@@ -12,7 +12,10 @@
 // "Uw btw-id" (the Belastingdienst's short form) in the information block, references by the name of their document
 // as in the names of the fields (Ontvangstbewijs, Verzendadvies, Pakbon, Aanbesteding, Factuurobject; the guide adds
 // "-nummer"). A period of one day is the factuurperiode of that day: the leverdatum of the Belastingdienst is the
-// delivery date, which can stand next to it.
+// delivery date, which can stand next to it. The item number of the buyer is "Uw art.nr.", "Art.nr. afnemer" where
+// the afnemer issues the document itself (self-billing: the addressee is the leverancier).
+//
+// lines.per_case and payment.period_case are empty: Dutch has no grammatical case for the unit after a number.
 
 return [
     'title.invoice' => 'Factuur',
@@ -20,8 +23,11 @@ return [
     'title.number' => '{title} nr. {number}',
 
     'banner.test' => 'Testdocument - geen geldige factuur',
-    'banner.booking_aid' => 'Boekingshulp (profiel {profile}): bevat geen factuurregels; in Duitsland is dit geen factuur in de zin van de btw-wetgeving.',
+    'banner.booking_aid' => 'Boekingshulp (profiel {profile}): het document bevat geen factuurregels en is in Duitsland geen geldige e-factuur.',
     'badge.credit_note' => 'Creditnota',
+    'badge.self_billed' => 'uitgereikt door afnemer',
+    'label.colon' => '{label}:',
+    'label.semicolon' => '; ',
     'hint.no_preceding' => 'De oorspronkelijke factuur is niet vermeld in de gestructureerde gegevens.',
 
     'section.seller' => 'Leverancier',
@@ -29,7 +35,8 @@ return [
     'section.invoicee' => 'Factuurontvanger',
     'section.payee' => 'Begunstigde',
     'section.tax_representative' => 'Fiscaal vertegenwoordiger van de leverancier',
-    'section.delivery' => 'Afleveradres',
+    'section.delivery' => 'Levering',
+    'section.deliver_to' => 'Afleveradres',
     'section.contact' => 'Uw contactpersoon',
     'section.document_allowances' => 'Kortingen en toeslagen op de factuur',
     'section.vat' => 'Btw',
@@ -87,8 +94,10 @@ return [
     'lines.vat' => 'Btw',
     'lines.amount' => 'Bedrag',
     'lines.per' => 'per {quantity}',
+    'lines.per_case' => '',
     'lines.item_seller_id' => 'Art.nr.',
     'lines.item_buyer_id' => 'Uw art.nr.',
+    'lines.customer_item_id' => 'Art.nr. afnemer',
     'lines.item_standard_id' => 'Standaardidentificatie',
     'lines.order_line' => 'Orderregel',
     'lines.period' => 'Periode',
@@ -142,12 +151,16 @@ return [
     'payment.discount' => 'Betalingskorting',
     'payment.discount_text' => '{percent} betalingskorting bij betaling binnen {period}',
     'payment.discount_only' => '{percent} betalingskorting',
+    'payment.discount_period' => 'Betalingskorting bij betaling binnen {period}',
     'payment.discount_base' => 'grondslag {amount}',
     'payment.discount_amount' => 'korting {amount}',
     'payment.net_text' => 'Te betalen binnen {period} zonder aftrek',
     'payment.late_text' => 'Te late betaling: {percent} na {period}',
-    'payment.day' => '{count} dag',
-    'payment.days' => '{count} dagen',
+    'payment.late_percent' => 'Te late betaling: {percent}',
+    'payment.late_period' => 'Te late betaling na {period}',
+    'payment.late' => 'Te late betaling',
+    'payment.late_amount' => 'boete {amount}',
+    'payment.period_case' => '',
 
     'attachments.reference' => 'Documentnummer',
     'attachments.description' => 'Omschrijving',

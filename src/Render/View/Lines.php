@@ -272,7 +272,7 @@ final class Lines extends Section
         // The buyer's item identifier only where it is not the one of the seller in the article column.
         $buyerItem = $this->value($item['Item_Buyers_identifier'] ?? null);
         if (! $this->sameText($buyerItem, $this->value($item['Item_Sellers_identifier'] ?? null))) {
-            $this->addInline($identifiers, $this->texts->get('lines.item_buyer_id'), $buyerItem);
+            $this->addInline($identifiers, $this->texts->get($this->buyerItemKey()), $buyerItem);
         }
         foreach ($this->leaves($item['Item_standard_identifier'] ?? null) as $identifier) {
             [$label, $value] = $this->schemed('lines.item_standard_id', (string) $this->value($identifier), $this->attribute($identifier, 'scheme_identifier'), CodeList::IdentifierScheme);
@@ -382,7 +382,7 @@ final class Lines extends Section
 
         $quantity = $this->value($line['Invoiced_quantity'] ?? null);
         $amount = $this->value($line['Invoice_line_net_amount'] ?? null);
-        $unit = $this->unitName($this->value($line['Invoiced_quantity_unit_of_measure_code'] ?? null));
+        $unit = $this->value($line['Invoiced_quantity_unit_of_measure_code'] ?? null);
 
         $blocks = [];
         foreach ([['item-name', $name], ['item-text', $description], ['item-text muted', $note],
@@ -404,7 +404,7 @@ final class Lines extends Section
             'position' => $position,
             'article' => $this->value($item['Item_Sellers_identifier'] ?? null),
             'parts' => TextLayout::itemParts($blocks),
-            'quantity' => $quantity === null ? null : trim($this->format->quantity($quantity) . ' ' . $unit),
+            'quantity' => $quantity === null ? null : trim($this->format->quantity($quantity) . ' ' . $this->unitName($unit, $quantity)),
             'price' => $netPrice === null ? null : $this->format->amount($netPrice),
             'priceBasis' => $this->priceBasis($price),
             'vat' => $vats === [] ? null : implode(', ', $vats),
@@ -464,9 +464,18 @@ final class Lines extends Section
             return null;
         }
 
-        $unit = $this->unitName($this->value($price['Item_price_base_quantity_unit_of_measure'] ?? null));
+        $unit = $this->unitName($this->value($price['Item_price_base_quantity_unit_of_measure'] ?? null), $basis, $this->texts->get('lines.per_case'));
 
         return $this->texts->get('lines.per', ['quantity' => trim($this->format->quantity($basis) . ' ' . $unit)]);
+    }
+
+    /**
+     * The text of the buyer's item identifier: "your" in a letter to the buyer, the customer's where the buyer issues
+     * the document itself (self-billing) and writes to the seller.
+     */
+    private function buyerItemKey(): string
+    {
+        return $this->invoice->isSelfBilled() ? 'lines.customer_item_id' : 'lines.item_buyer_id';
     }
 
     private function classification(mixed $node): ?string
@@ -500,8 +509,10 @@ final class Lines extends Section
             : $this->texts->get('lines.percent_of', ['percent' => $this->format->percent($percent), 'base' => $this->format->amount($base)]));
         $value = $amount === null ? null : $this->format->amount($allowance ? Decimal::negate($amount) : $amount);
 
-        return $this->texts->get($labelKey) . ($reason !== null ? ' (' . $reason . ')' : '') . ': '
-            . implode(' = ', array_filter([$calculation, $value], static fn(?string $part): bool => $part !== null));
+        return $this->labelled(
+            $this->texts->get($labelKey) . ($reason !== null ? ' (' . $reason . ')' : ''),
+            implode(' = ', array_filter([$calculation, $value], static fn(?string $part): bool => $part !== null)),
+        );
     }
 
     /**
@@ -520,7 +531,7 @@ final class Lines extends Section
             }
 
             foreach ($this->extraRows($group, $skip) as [$label, $value]) {
-                $details[] = $label . ': ' . $value;
+                $details[] = $this->labelled($label, $value);
             }
         }
 
@@ -575,13 +586,13 @@ final class Lines extends Section
         $quantity = null;
         if (isset($fields['quantity'][0])) {
             $unit = $fields['quantity'][0]->attributes['unitCode'] ?? null;
-            $quantity = trim($this->format->quantity($fields['quantity'][0]->value) . ' ' . $this->unitName($unit));
+            $quantity = trim($this->format->quantity($fields['quantity'][0]->value) . ' ' . $this->unitName($unit, $fields['quantity'][0]->value));
         }
 
         $name = isset($fields['name'][0]) ? $this->clean($fields['name'][0]->value) : null;
 
         $identifiers = [];
-        foreach (['seller_id' => 'lines.item_seller_id', 'buyer_id' => 'lines.item_buyer_id'] as $role => $key) {
+        foreach (['seller_id' => 'lines.item_seller_id', 'buyer_id' => $this->buyerItemKey()] as $role => $key) {
             foreach ($fields[$role] ?? [] as $value) {
                 $this->addInline($identifiers, $this->texts->get($key), $this->clean($value->value));
             }
@@ -604,6 +615,6 @@ final class Lines extends Section
         $text = trim(implode(' ', array_filter([$quantity, $name])));
         $additions = array_filter([$description, $identifiers === [] ? null : implode(' · ', $identifiers)]);
 
-        return $this->texts->get('lines.included') . ': ' . $text . ($additions === [] ? '' : ' (' . implode('; ', $additions) . ')');
+        return $this->labelled($this->texts->get('lines.included'), $text . ($additions === [] ? '' : ' (' . implode($this->texts->get('label.semicolon'), $additions) . ')'));
     }
 }

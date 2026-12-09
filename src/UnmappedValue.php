@@ -34,8 +34,8 @@ final readonly class UnmappedValue implements JsonSerializable
     ) {}
 
     /**
-     * Name of the field (de, en, fr, nl) where it has an id - e.g. "Lieferung › Lieferschein › Nummer" (Labels::name()) -,
-     * otherwise a readable form of the element names ("Contact › Telefax").
+     * Name of the field (de, en, fr, nl, hr) where it has an id - e.g. "Lieferung › Lieferschein › Nummer"
+     * (Labels::name()) -, otherwise a readable form of the element names ("Contact › Telefax").
      *
      * @param int $skip element names down to the element the value is shown in, e.g. 3 for the seller's block of a CII
      *                  document (1 for "AccountingSupplierParty" in UBL): the name leaves out what that element already

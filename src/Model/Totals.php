@@ -21,13 +21,13 @@ final class Totals extends Element
         public string|int|float|null $allowanceAmount = null,
         /** Sum of charges (BT-108) */
         public string|int|float|null $chargeAmount = null,
-        /** Net amount (BT-109) */
+        /** Amount without VAT (BT-109) */
         public string|int|float|null $netAmount = null,
         /** VAT amount (BT-110) */
         public string|int|float|null $vatAmount = null,
-        /** VAT amount in VAT currency (BT-111) */
+        /** VAT amount in accounting currency (BT-111) */
         public string|int|float|null $vatAmountInVatCurrency = null,
-        /** Gross amount (BT-112) */
+        /** Amount with VAT (BT-112) */
         public string|int|float|null $grossAmount = null,
         /** Paid amount (BT-113) */
         public string|int|float|null $paidAmount = null,

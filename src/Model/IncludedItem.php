@@ -25,9 +25,9 @@ final class IncludedItem extends Element
         /** Identifier (BT-X-308) */
         public ?string $id = null,
         public array $identifiers = [],
-        /** Seller item number (BT-X-16) */
+        /** Seller's item identifier (BT-X-16) */
         public ?string $sellerItemId = null,
-        /** Buyer item number (BT-X-17) */
+        /** Buyer's item identifier (BT-X-17) */
         public ?string $buyerItemId = null,
         /** Industry item identifier (BT-X-309) */
         public ?string $industryItemId = null,

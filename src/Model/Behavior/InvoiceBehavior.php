@@ -145,7 +145,7 @@ trait InvoiceBehavior
      * in CII - the syntax such a PDF holds; a profile of ZUGFeRD / Factur-X, EN 16931 or XRechnung (Peppol BIS has no
      * PDF).
      *
-     * @param string $language de, en, fr or nl - of the rendered invoice
+     * @param string $language de, en, fr, nl or hr - of the rendered invoice
      * @param string|null $pdf your own PDF of the invoice to carry the XML instead of the rendered one; it has to meet
      *                         PDF/A-3 itself (fonts embedded, no JavaScript)
      * @throws InvalidArgumentException a value has no place in the profile, a profile without PDF, an unknown language

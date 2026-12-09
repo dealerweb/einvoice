@@ -17,7 +17,7 @@ final class Project extends Element
     protected const PRIMARY = 'id';
 
     public function __construct(
-        /** Identifier (BT-11) */
+        /** Reference (BT-11) */
         public ?string $id = null,
         /** Name (BT-11-0) */
         public ?string $name = null,

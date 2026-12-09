@@ -25,7 +25,7 @@ use InvalidArgumentException;
 final class PdfRenderer
 {
     /**
-     * @param string $language de, en, fr or nl (Labels::LANGUAGES)
+     * @param string $language de, en, fr, nl or hr (Labels::LANGUAGES)
      * @throws InvalidArgumentException for any other language
      */
     public function __construct(private readonly string $language = 'en')
