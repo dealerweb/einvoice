@@ -74,11 +74,12 @@ final class Rules
     }
 
     /**
-     * A value as a message quotes it: its first 60 characters - a message does not repeat a whole text or file.
+     * A value as a message quotes it: its first 60 characters - a message does not repeat a whole text or file -, or
+     * as many as given (a specification identifier, whose version is at its end).
      */
-    public static function excerpt(string $value): string
+    public static function excerpt(string $value, int $length = self::EXCERPT): string
     {
-        return mb_strlen($value) > self::EXCERPT ? mb_substr($value, 0, self::EXCERPT) . '…' : $value;
+        return mb_strlen($value) > $length ? mb_substr($value, 0, $length) . '…' : $value;
     }
 
     /**

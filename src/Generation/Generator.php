@@ -24,9 +24,10 @@ use InvalidArgumentException;
 
 /**
  * Generates an electronic invoice: in CII ZUGFeRD / Factur-X in the profiles MINIMUM to EXTENDED, XRechnung or Peppol
- * BIS Billing 3.0, in UBL EN 16931, XRechnung with its extension or Peppol BIS Billing 3.0 - as XML, and in CII also as
- * ZUGFeRD / Factur-X PDF (PDF/A-3 with the XML embedded). Invoice::toXml() and Invoice::toPdf() use it; here the
- * invoice may also be given by the ids of the fields, and the validator may be left out.
+ * BIS Billing 3.0, in UBL EN 16931, XRechnung with its extension, Peppol BIS Billing 3.0 or CIUS-RO of RO e-Factura -
+ * as XML, and in CII also as ZUGFeRD / Factur-X PDF (PDF/A-3 with the XML embedded). Invoice::toXml() and
+ * Invoice::toPdf() use it; here the invoice may also be given by the ids of the fields, and the validator may be left
+ * out.
  *
  * The invoice is given as model (Invoice, or an array with the names of the model) or by the ids of the fields - the
  * business terms and groups of EN 16931 and the extensions of Factur-X, nested in their groups or not (Fields). The
@@ -48,11 +49,15 @@ final class Generator
         'PEPPOL' => 'PEPPOL',
     ];
 
-    /** The part of the UBL trees each profile may use - the extension of XRechnung belongs to XRechnung only. */
+    /**
+     * The part of the UBL trees each profile may use - the extension of XRechnung belongs to XRechnung only, CIUS-RO has
+     * the fields of EN 16931.
+     */
     private const UBL = [
         'CORE' => 'CORE',
         'XRECHNUNG' => 'XRECHNUNG',
         'PEPPOL' => 'PEPPOL',
+        'CIUS-RO' => 'CORE',
     ];
 
     /** The specification identifier of an XRechnung that uses the extension (sub lines, third party payments). */
@@ -79,16 +84,16 @@ final class Generator
     /**
      * @param bool $validate check the invoice with the validator before returning it
      * @param Syntax|null $syntax the syntax to write: CII for the profiles of ZUGFeRD / Factur-X and for XRechnung
-     *                            unless given, UBL for Profile::Core and Profile::Peppol (both syntaxes). Either UBL
-     *                            syntax means UBL - a credit note (type code 381 ...) is written as UBL CreditNote, any
-     *                            other invoice as UBL Invoice. EN 16931 itself is the same in both: Profile::En16931 in
-     *                            UBL is Profile::Core, Profile::Core in CII is Profile::En16931 (the profile of
-     *                            ZUGFeRD / Factur-X of that name).
-     * @throws InvalidArgumentException a profile of ZUGFeRD / Factur-X other than EN 16931 in UBL
+     *                            unless given, UBL for Profile::Core and Profile::Peppol (both syntaxes) and for
+     *                            Profile::CiusRo (UBL only). Either UBL syntax means UBL - a credit note (type code
+     *                            381 ...) is written as UBL CreditNote, any other invoice as UBL Invoice. EN 16931
+     *                            itself is the same in both: Profile::En16931 in UBL is Profile::Core, Profile::Core in
+     *                            CII is Profile::En16931 (the profile of ZUGFeRD / Factur-X of that name).
+     * @throws InvalidArgumentException a profile of ZUGFeRD / Factur-X other than EN 16931 in UBL, CIUS-RO in CII
      */
     public function __construct(Profile $profile, private readonly bool $validate = true, ?Syntax $syntax = null)
     {
-        $this->ubl = $syntax === null ? in_array($profile, [Profile::Core, Profile::Peppol], true) : $syntax !== Syntax::Cii;
+        $this->ubl = $syntax === null ? in_array($profile, [Profile::Core, Profile::Peppol, Profile::CiusRo], true) : $syntax !== Syntax::Cii;
         $this->profile = match (true) {
             $this->ubl && $profile === Profile::En16931 => Profile::Core,
             ! $this->ubl && $profile === Profile::Core => Profile::En16931,
@@ -96,7 +101,7 @@ final class Generator
         };
         $this->tree = match (true) {
             $this->ubl => self::UBL[$this->profile->value] ?? throw new InvalidArgumentException("{$profile->label()} is written in CII only."),
-            default => self::CII[$this->profile->value] ?? throw new InvalidArgumentException("{$profile->label()} has no CII."),
+            default => self::CII[$this->profile->value] ?? throw new InvalidArgumentException("{$profile->label()} is written in UBL only."),
         };
     }
 
@@ -127,8 +132,9 @@ final class Generator
      * given (Invoice::calculate()), and a message names the path of a value ("lines.2.unit").
      *
      * BT-24 is set from the profile unless the invoice gives it - an XRechnung may name an extension of XRechnung, no
-     * other specification; an XRechnung in UBL that uses the extension (sub lines, third party payments) names it. The
-     * identifier of another profile (of a read invoice) is replaced by the one of this.
+     * other specification, an invoice of Peppol a specification of Peppol, one of CIUS-RO that of CIUS-RO only; an
+     * XRechnung in UBL that uses the extension (sub lines, third party payments) names it. The identifier of another
+     * profile (of a read invoice) is replaced by the one of this.
      *
      * @param Invoice|array<string, mixed> $invoice the model, an array with its names or the fields by their ids
      * @throws InvalidArgumentException a field is unknown, not part of the profile or in the wrong place, occurs too
@@ -234,7 +240,7 @@ final class Generator
             $invoice->specification = null;
         }
         $tree = $this->treeFor(is_scalar($invoice->typeCode) ? (string) $invoice->typeCode : null);
-        $writer = new FieldWriter($tree, $this->tree);
+        $writer = new FieldWriter($tree, $this->tree, $this->profile->value);
         $fields = $writer->write($invoice);
         try {
             return $this->fieldsXml($fields, $tree, $identify);
@@ -269,18 +275,22 @@ final class Generator
             $own = $this->profile->identifier();
             if ($identifier === null) {
                 $fields['BT-24'] = $this->ubl && $this->profile === Profile::XRechnung && self::usesExtension($fields) ? self::XRECHNUNG_EXTENSION : $own;
-            } elseif (in_array($this->profile, [Profile::XRechnung, Profile::Peppol], true) && (! is_string($identifier) || ($identifier !== $own && ! str_starts_with($identifier, $own . '#')))) {
-                // The rules of FeRD check the identifier of their profiles, those of XRechnung only warn (BR-DE-21).
-                throw new InvalidArgumentException(($this->profile === Profile::XRechnung
-                    ? "BT-24: an XRechnung names XRechnung ($own) or an extension of it, not "
-                    : "BT-24: a Peppol invoice names Peppol BIS Billing 3.0 ($own) or a specification of it, not ") . var_export(is_string($identifier) ? Rules::excerpt($identifier) : $identifier, true) . '.');
+            } elseif (in_array($this->profile, [Profile::XRechnung, Profile::Peppol, Profile::CiusRo], true) && (! is_string($identifier) || ($identifier !== $own && ($this->profile === Profile::CiusRo || ! str_starts_with($identifier, $own . '#'))))) {
+                // The rules of FeRD check the identifier of their profiles, those of XRechnung only warn (BR-DE-21);
+                // those of CIUS-RO accept their own only (BR-RO-001). The identifier given is quoted whole: where it
+                // differs, often only its version does, at its end.
+                throw new InvalidArgumentException(match ($this->profile) {
+                    Profile::XRechnung => "BT-24: an XRechnung names XRechnung ($own) or an extension of it, not ",
+                    Profile::Peppol => "BT-24: a Peppol invoice names Peppol BIS Billing 3.0 ($own) or a specification of it, not ",
+                    default => "BT-24: an invoice of RO e-Factura names CIUS-RO ($own), not ",
+                } . var_export(is_string($identifier) ? Rules::excerpt($identifier, 200) : $identifier, true) . " - leave it out and the generator writes the profile's own.");
             }
             if ($this->profile === Profile::Peppol && self::given($fields, 'BT-23') === null) {
                 $fields['BT-23'] = self::PEPPOL_PROCESS;
             }
         }
 
-        $document = (new TreeWriter($tree, $this->tree))->write(Fields::nodes($tree, $fields));
+        $document = (new TreeWriter($tree, $this->tree, $this->profile->value))->write(Fields::nodes($tree, $fields));
         $xml = (string) $document->saveXML();
 
         if ($this->validate) {

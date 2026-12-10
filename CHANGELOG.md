@@ -7,6 +7,32 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-10
+
+### Added
+
+- `Profile::CiusRo`: an invoice or credit note of RO e-Factura, the system of electronic invoices of Romania, written
+  in UBL with the identifier of CIUS-RO 1.0.1 (`$invoice->toXml(Profile::CiusRo)`) and checked as the validator of
+  the Romanian Ministry of Finance checks it - the rules of CIUS-RO and of EN 16931 in the version of the ministry,
+  then the fiscal codes of seller and buyer by their check digits. In the fields of EN 16931; CII and PDF are
+  refused, as the ministry publishes no rules for them. `Validator::validate($xml, Profile::CiusRo)` checks a UBL
+  document with these rules, one with another identifier with a note. The example `examples/create/ro-efactura.php`
+  shows what RO e-Factura asks for beyond EN 16931: the county of an address in Romania, the sector of Bucharest as
+  city, fiscal codes whose check digits are right.
+
+### Changed
+
+- The report of an invoice of RO e-Factura names the profile CIUS-RO (`Report::profile()` is `Profile::CiusRo`, was
+  `Profile::Core`).
+- A message of the generator about a field outside the profile or too many items names the profile written, for
+  CIUS-RO "CIUS-RO".
+- The specification identifier of CIUS-RO 1.0.1, given to another profile, is replaced by the identifier of that
+  profile, like the identifiers of the other profiles of the package - so a read invoice of RO e-Factura can be
+  written as XRechnung, Peppol or ZUGFeRD / Factur-X. With `Profile::Core` 1.6.1 kept it and checked the invoice
+  against EN 16931 alone; an invoice of RO e-Factura is written with `Profile::CiusRo`.
+- The message about a specification identifier a profile does not take (XRechnung, Peppol, CIUS-RO) quotes the
+  identifier given whole, where its version differs, and says that without it the generator writes the profile's own.
+
 ## [1.6.1] - 2026-12-10
 
 ### Fixed
@@ -357,7 +383,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/dealerweb/einvoice/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/dealerweb/einvoice/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/dealerweb/einvoice/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/dealerweb/einvoice/compare/v1.4.0...v1.5.0

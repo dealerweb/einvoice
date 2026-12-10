@@ -16,10 +16,10 @@ the KoSIT validator does, the rules of Peppol BIS Billing 3.0 in an own implemen
 official ones, and the rules of RO e-Factura, Romania's system, as the validator of the Romanian Ministry of Finance
 applies them.
 And it writes them: CII documents of every ZUGFeRD / Factur-X profile, of XRechnung and of Peppol BIS Billing
-3.0, UBL invoices and credit notes of EN 16931, XRechnung and Peppol BIS Billing 3.0, checked by the validator - as
-XML, CII also as ZUGFeRD / Factur-X PDF (PDF/A-3 with the XML embedded). One class stands for the invoice, read or
-built: `Invoice`, with every field of EN 16931, of the XRechnung extension and of ZUGFeRD / Factur-X EXTENDED under a
-readable name - `$invoice->buyer->address->city`.
+3.0, UBL invoices and credit notes of EN 16931, XRechnung, Peppol BIS Billing 3.0 and RO e-Factura (CIUS-RO),
+checked by the validator - as XML, CII also as ZUGFeRD / Factur-X PDF (PDF/A-3 with the XML embedded). One class
+stands for the invoice, read or built: `Invoice`, with every field of EN 16931, of the XRechnung extension and of
+ZUGFeRD / Factur-X EXTENDED under a readable name - `$invoice->buyer->address->city`.
 Pure PHP (8.2+), no Java, no XSLT processor.
 
 Only the XML is the original invoice - anything rendered from it is a reading aid.
@@ -141,6 +141,7 @@ format has a script of its own in [`examples/create/`](examples/create/):
 | EN 16931 without a national specification, in UBL (in CII it is ZUGFeRD / Factur-X EN 16931) | `$invoice->toXml(Profile::Core)` |
 | Peppol BIS Billing 3.0 in UBL - with electronic addresses of Peppol (see the example) | `$invoice->toXml(Profile::Peppol)` |
 | Peppol BIS Billing 3.0 in CII | `$invoice->toXml(Profile::Peppol, Syntax::Cii)` |
+| RO e-Factura of Romania (CIUS-RO), in UBL only - with the county of a Romanian address and the fiscal codes of seller and buyer (see the example) | `$invoice->toXml(Profile::CiusRo)` |
 
 Each call writes only what its profile holds: nothing is left out silently, a value the profile has no place for stops
 it with the path of the value and the profiles that have it
@@ -232,8 +233,9 @@ $invoice = Invoice::fromArray([                    // the same as array, with th
   copy - the invoice stays as built). Given values stay, the validator checks them. Decimals are exact, amounts
   rounded to two decimals half away from zero.
 - **Checked:** the invoice written is checked by the validator in its profile - one that does not meet it is not
-  returned (`InvalidInvoice`, see Errors); Peppol BIS Billing 3.0 with the rules of the release in force on the day
-  (see Checking an invoice). ZUGFeRD / Factur-X EN 16931 has to pass as well the scenario EN16931 (CII)
+  returned (`InvalidInvoice`, see Errors); Peppol BIS Billing 3.0 with the rules of the release in force on the day,
+  CIUS-RO as the validator of the Romanian Ministry of Finance checks it (see Checking an invoice). ZUGFeRD /
+  Factur-X EN 16931 has to pass as well the scenario EN16931 (CII)
   of the KoSIT validator - the CII schema D16B and the rules of CEN -, with which a recipient may check its XML on its
   own; the report of a refusal there says so. Before that, an unknown property, a value of the wrong kind (a number that
   is no decimal, an item of a list that is no object of its class - also in a list filled by assignment), a field
@@ -255,6 +257,7 @@ $invoice = Invoice::fromArray([                    // the same as array, with th
   | `XRechnung` | the CII schema D16B of the KoSIT validator (unless `syntax` is given) | UBL 2.1, with the extension (sub lines, third party payments) |
   | `Core` | EN 16931 in CII, as `En16931` | UBL 2.1 (unless `syntax` is given) |
   | `Peppol` | the CII schema D16B of the KoSIT validator (if `syntax` is given) | UBL 2.1 (unless `syntax` is given) |
+  | `CiusRo` | none: the rules of RO e-Factura are published for UBL only | UBL 2.1, the fields of EN 16931 |
 
   EN 16931 itself is the same invoice in both syntaxes: `En16931` is the name of its profile in ZUGFeRD / Factur-X,
   `Core` the name the validator gives the rules of CEN alone - either writes it, in the syntax given. In UBL a credit
@@ -262,8 +265,9 @@ $invoice = Invoice::fromArray([                    // the same as array, with th
   Invoice - `Syntax::UblInvoice` and `Syntax::UblCreditNote` both mean UBL. `toPdf()` writes CII, the syntax of a
   ZUGFeRD / Factur-X PDF.
 - **Added when written:** the specification identifier (BT-24) of the profile unless the invoice gives one (the
-  extension of XRechnung), the business process of Peppol (`urn:fdc:peppol.eu:2017:poacc:billing:01:1.0`) unless
-  given, what the specification fixes (the indicator of allowances and charges, the scheme `VA` or `FC` of a tax
+  extension of XRechnung; the identifier of another profile of the package, as a read invoice has it, is replaced),
+  the business process of Peppol (`urn:fdc:peppol.eu:2017:poacc:billing:01:1.0`) unless given, what the specification
+  fixes (the indicator of allowances and charges, the scheme `VA` or `FC` of a tax
   registration, the tax type `VAT`, the date format `102`, the currency of the VAT total), the empty containers the
   schema requires and the order of the schema. An identifier with a scheme becomes a GlobalID, an account number that
   is no IBAN a ProprietaryID. In UBL: the tax scheme `VAT` (`FC` for the tax number), the currency of every amount,
@@ -403,7 +407,7 @@ The rules come from the specification identifier (BT-24):
 | EN 16931 as XML of its own, UBL or CII | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) |
 | Peppol BIS Billing 3.0 (UBL or CII): every identifier that begins with the one of Peppol (below) | `Peppol` | UBL 2.1 / CII D16B | the release of Peppol BIS Billing 3.0 in force on the day of the check, or the one given: the package's own implementation of its rules, with the rules of EN 16931 (CEN) in the version of the release (see below) |
 | Factur-X EXTENDED-CTC-FR of the French e-invoicing reform (UBL or CII) | `Core` / `Extended` | UBL 2.1 / FeRD schema EXTENDED | the rules of FNFE-MPE for the profile and the French rules BR-FR (see below) |
-| RO e-Factura of Romania (CIUS-RO, UBL): every identifier that begins with the one of CIUS-RO (below) | `Core` | UBL 2.1 | the rules of CIUS-RO and of EN 16931 in the version of the Romanian Ministry of Finance and the check of the identifiers of seller and buyer, as its validator applies them (see below) |
+| RO e-Factura of Romania (CIUS-RO, UBL): every identifier that begins with the one of CIUS-RO (below) | `CiusRo` | UBL 2.1 | the rules of CIUS-RO and of EN 16931 in the version of the Romanian Ministry of Finance and the check of the identifiers of seller and buyer, as its validator applies them (see below) |
 | another specification based on EN 16931 (Peppol BIS Self-Billing, another CIUS, XRechnung 2.x) | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) - the report notes that the own rules of the specification are not included |
 | anything else | - | - | none: rejected (`NO_SCENARIO`), as by the KoSIT validator |
 
@@ -436,19 +440,22 @@ warning of the rules of EN 16931; a check that cannot be evaluated - an element 
 is left out, and the others go on; only when the rules find nothing, the identifiers of seller and buyer are checked
 by their check digits - the fiscal code of a company (CUI), the personal numeric code (CNP), the tax number of a
 foreigner (NIF) - in the file read again as that validator reads it for this check (without every XML declaration on
-one line), and one finding is reported (`ERRIdentif`), the one of the buyer before the one of the seller. The
+one line), and one finding is reported (`ERRIdentif`), the one of the buyer before the one of the seller - a party
+needs one of these codes, as VAT identifier (`RO` and the code) or legal registration identifier: a buyer abroad with
+its foreign VAT identifier alone is refused ("nu a fost identificat cui cumparator"). The
 messages are those of the ministry: English for the rules of EN 16931, Romanian with an English translation for those
 of CIUS-RO, Romanian for the identifiers. The rule BR-RO-001 judges the rest of the identifier: CIUS-RO 1.0.1. A note
 with the subject code BAR adds no French rules to such an invoice - the validator of the ministry has none -, only
 `new Validator(frenchRules: true)` does. The ministry publishes no rules for CII: a CII invoice of RO e-Factura is
 checked against EN 16931, and the report notes that the own rules of its specification are not included.
+`$invoice->toXml(Profile::CiusRo)` writes an invoice of RO e-Factura (see Creating an invoice).
 
 A given profile decides instead - `Profile::Core` checks a CII document like the KoSIT validator's scenario
-"EN16931 (CII)", `Profile::XRechnung` and `Profile::Peppol` a document with another identifier with the rules of
-the profile and a note. The levels follow KoSIT's report: flag or role `fatal`/`error` is an error, `warning`/`warn`
-a warning, `information`/`info` an information, anything else an error. When the schema fails, the rules are not
-applied; a rule set that cannot be applied to the document gives a `PROCESSING_ERROR` - both as in the KoSIT
-validator.
+"EN16931 (CII)", `Profile::XRechnung`, `Profile::Peppol` and `Profile::CiusRo` (UBL only) a document with another
+identifier with the rules of the profile and a note. The levels follow KoSIT's report: flag or role `fatal`/`error`
+is an error, `warning`/`warn` a warning, `information`/`info` an information, anything else an error. When the
+schema fails, the rules are not applied; a rule set that cannot be applied to the document gives a
+`PROCESSING_ERROR` - both as in the KoSIT validator.
 
 The verdicts are those of the official tools: the rules are the official Schematron stylesheets (EN 16931 1.3.16 of
 CEN and XRechnung 3.0.2 of the KoSIT validator configuration of 2026-08-31, EN 16931 1.3.16 of CEN and 1.3.17 with the

@@ -35,13 +35,19 @@ final class FieldWriter
 
     private readonly Mapping $mapping;
 
+    /** The profile as the messages name it. */
+    private readonly string $profileName;
+
     /**
-     * @param string $profile the profile of the tree: MINIMUM, BASIC WL, BASIC, EN16931, EXTENDED or XRECHNUNG in CII;
-     *                        CORE, XRECHNUNG or PEPPOL in UBL
+     * @param string $profile the part of the tree written in: MINIMUM, BASIC WL, BASIC, EN16931, EXTENDED, XRECHNUNG or
+     *                        PEPPOL in CII; CORE, XRECHNUNG or PEPPOL in UBL
+     * @param string|null $name the profile as the messages name it, where it writes in the part of another (CIUS-RO
+     *                          in CORE)
      */
-    public function __construct(private readonly Tree $tree, private readonly string $profile)
+    public function __construct(private readonly Tree $tree, private readonly string $profile, ?string $name = null)
     {
         $this->mapping = Mapping::of($tree);
+        $this->profileName = $name ?? $profile;
     }
 
     /**
@@ -385,7 +391,7 @@ final class FieldWriter
     private function check(string $id, string $path): void
     {
         if (! in_array($this->profile, $this->tree->node($id)['profiles'], true)) {
-            throw new InvalidArgumentException("$path ($id) is not a part of the profile {$this->profile}. {$this->tree->inProfiles($id)}");
+            throw new InvalidArgumentException("$path ($id) is not a part of the profile {$this->profileName}. {$this->tree->inProfiles($id)}");
         }
     }
 
@@ -396,11 +402,11 @@ final class FieldWriter
     {
         $row = $this->tree->node($node);
         if (! in_array($this->profile, $row['profiles'], true)) {
-            throw new InvalidArgumentException("$path ($node) is not a part of the profile {$this->profile}. {$this->tree->inProfiles($node)}");
+            throw new InvalidArgumentException("$path ($node) is not a part of the profile {$this->profileName}. {$this->tree->inProfiles($node)}");
         }
         $max = $row['maxima'][$this->profile] ?? $row['max'];
         if ($max > 0 && $count > $max) {
-            throw new InvalidArgumentException("$path: at most $max in the profile {$this->profile}, $count given.");
+            throw new InvalidArgumentException("$path: at most $max in the profile {$this->profileName}, $count given.");
         }
     }
 
@@ -425,7 +431,7 @@ final class FieldWriter
             }
         }
         if ($capacity > 0 && $count > $capacity) {
-            throw new InvalidArgumentException("$path: at most $capacity in the profile {$this->profile}, $count given.");
+            throw new InvalidArgumentException("$path: at most $capacity in the profile {$this->profileName}, $count given.");
         }
     }
 

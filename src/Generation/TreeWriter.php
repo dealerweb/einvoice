@@ -29,13 +29,19 @@ final class TreeWriter
     /** @var array<string, string> values of the currency nodes (BT-5, BT-6) */
     private array $currencies = [];
 
+    /** The profile as the messages name it. */
+    private readonly string $profileName;
+
     /**
-     * @param string $profile the profile of the tree: MINIMUM, BASIC WL, BASIC, EN16931, EXTENDED or XRECHNUNG in CII;
-     *                        CORE, XRECHNUNG or PEPPOL in UBL
+     * @param string $profile the part of the tree written in: MINIMUM, BASIC WL, BASIC, EN16931, EXTENDED, XRECHNUNG or
+     *                        PEPPOL in CII; CORE, XRECHNUNG or PEPPOL in UBL
+     * @param string|null $name the profile as the messages name it, where it writes in the part of another (CIUS-RO
+     *                          in CORE)
      */
-    public function __construct(private readonly Tree $tree, private readonly string $profile)
+    public function __construct(private readonly Tree $tree, private readonly string $profile, ?string $name = null)
     {
         $this->document = new DOMDocument('1.0', 'UTF-8');
+        $this->profileName = $name ?? $profile;
     }
 
     /**
@@ -75,18 +81,18 @@ final class TreeWriter
                 throw new InvalidArgumentException($this->label($node) . ' is not a part of ' . ($parent ?? 'the document') . '.');
             }
             if (! in_array($this->profile, $row['profiles'], true)) {
-                throw new InvalidArgumentException($this->label($node) . " is not a part of the profile {$this->profile}. " . $this->tree->inProfiles($node->id));
+                throw new InvalidArgumentException($this->label($node) . " is not a part of the profile {$this->profileName}. " . $this->tree->inProfiles($node->id));
             }
             $counts[$node->id] = ($counts[$node->id] ?? 0) + 1;
             $max = $row['maxima'][$this->profile] ?? $row['max'];
             if ($max > 0 && $counts[$node->id] > $max) {
-                throw new InvalidArgumentException($this->label($node) . " may occur at most $max time(s) in the profile {$this->profile}.");
+                throw new InvalidArgumentException($this->label($node) . " may occur at most $max time(s) in the profile {$this->profileName}.");
             }
             if (isset($row['occurs'][$this->profile])) {
                 $shared[$row['name']][] = $node->given ?? $node->id;
                 $occurs = $row['occurs'][$this->profile];
                 if ($occurs > 0 && count($shared[$row['name']]) > $occurs) {
-                    throw new InvalidArgumentException("{$row['name']} may occur at most $occurs time(s) in the profile {$this->profile}, given for " . implode(', ', array_unique($shared[$row['name']])) . '.');
+                    throw new InvalidArgumentException("{$row['name']} may occur at most $occurs time(s) in the profile {$this->profileName}, given for " . implode(', ', array_unique($shared[$row['name']])) . '.');
                 }
             }
             if ($node->value !== null && $node->children !== [] && ! $this->onlyAttributes($node->children)) {

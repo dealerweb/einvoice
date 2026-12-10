@@ -6,8 +6,9 @@ namespace Dealerweb\EInvoice;
 
 /**
  * The rules an invoice is checked against: the profiles of ZUGFeRD / Factur-X (rules of FeRD, CII only), XRechnung
- * (rules of CEN and KoSIT), EN 16931 itself (rules of CEN) and Peppol BIS Billing 3.0 (rules of CEN in the version of
- * a release of Peppol and the rules of Peppol of that release as this package implements them).
+ * (rules of CEN and KoSIT), EN 16931 itself (rules of CEN), Peppol BIS Billing 3.0 (rules of CEN in the version of a
+ * release of Peppol and the rules of Peppol of that release as this package implements them) and CIUS-RO of RO
+ * e-Factura (rules of the Romanian Ministry of Finance, UBL only).
  */
 enum Profile: string
 {
@@ -41,7 +42,15 @@ enum Profile: string
     case Peppol = 'PEPPOL';
 
     /**
-     * Readable name, e.g. "ZUGFeRD / Factur-X EXTENDED", "XRechnung", "EN 16931".
+     * CIUS-RO, UBL: the national specification of RO e-Factura, the system of electronic invoices of Romania, checked as
+     * the validator of the Romanian Ministry of Finance checks it - with the rules of CIUS-RO and of EN 16931 in the
+     * version of the ministry, and the identifiers of seller and buyer by their check digits. The ministry publishes no
+     * rules for CII.
+     */
+    case CiusRo = 'CIUS-RO';
+
+    /**
+     * Readable name, e.g. "ZUGFeRD / Factur-X EXTENDED", "XRechnung", "EN 16931", "CIUS-RO (RO e-Factura)".
      */
     public function label(): string
     {
@@ -49,13 +58,15 @@ enum Profile: string
             self::XRechnung => 'XRechnung',
             self::Core => 'EN 16931',
             self::Peppol => 'Peppol BIS Billing 3.0',
+            self::CiusRo => 'CIUS-RO (RO e-Factura)',
             self::En16931 => 'ZUGFeRD / Factur-X EN 16931',
             default => 'ZUGFeRD / Factur-X ' . $this->value,
         };
     }
 
     /**
-     * The specification identifier (BT-24) a document of this profile carries - for XRechnung the one of version 3.0.
+     * The specification identifier (BT-24) a document of this profile carries - for XRechnung the one of version 3.0,
+     * for CIUS-RO the one of version 1.0.1, the only one its rules (BR-RO-001) accept.
      */
     public function identifier(): string
     {
@@ -67,6 +78,7 @@ enum Profile: string
             self::Extended => 'urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended',
             self::XRechnung => 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0',
             self::Peppol => 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0',
+            self::CiusRo => 'urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:CIUS-RO:1.0.1',
         };
     }
 
@@ -75,7 +87,7 @@ enum Profile: string
      */
     public function isFacturX(): bool
     {
-        return ! in_array($this, [self::XRechnung, self::Core, self::Peppol], true);
+        return ! in_array($this, [self::XRechnung, self::Core, self::Peppol, self::CiusRo], true);
     }
 
     /**

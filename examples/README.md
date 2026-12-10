@@ -29,6 +29,7 @@ together.
 | `create/credit-note.php` | a credit note - a UBL CreditNote, and an XRechnung in CII |
 | `create/peppol-ubl.php` | Peppol BIS Billing 3.0 in UBL |
 | `create/peppol-cii.php` | Peppol BIS Billing 3.0 in CII |
+| `create/ro-efactura.php` | RO e-Factura of Romania (CIUS-RO) in UBL - with the county of a Romanian address and the fiscal codes (CUI) |
 | `create/from-an-array.php` | an invoice from an array with the names of the model - and as JSON |
 | `create/by-field-ids.php` | an invoice by the ids of the fields (BT-1, BG-4 ...), without the validator, and the PDF of its XML |
 
@@ -74,6 +75,7 @@ together.
 | `input/credit-note-ubl.xml` | a credit note, UBL CreditNote |
 | `input/peppol-ubl.xml` | Peppol BIS Billing 3.0 in UBL |
 | `input/peppol-cii.xml` | Peppol BIS Billing 3.0 in CII |
+| `input/ro-efactura.xml` | RO e-Factura of Romania (CIUS-RO) in UBL |
 | `input/invalid-xrechnung.xml` | an XRechnung without the name of the seller - invalid on purpose |
 
 The invoice files are written by the scripts in `create/` and `attachments/` themselves.

@@ -121,15 +121,15 @@ trait InvoiceBehavior
     }
 
     /**
-     * The invoice as XML of a profile: ZUGFeRD / Factur-X (MINIMUM to EXTENDED), XRechnung, EN 16931 or Peppol BIS
-     * Billing 3.0 - completed (calculate(), with a copy) and checked by the validator: an invoice that does not meet
-     * its profile is not returned; ZUGFeRD / Factur-X EN 16931 has to pass as well the scenario EN16931 (CII) of the
-     * KoSIT validator, with which a recipient may check its XML. For more options (the fields by their ids, no
-     * validation) see Generator.
+     * The invoice as XML of a profile: ZUGFeRD / Factur-X (MINIMUM to EXTENDED), XRechnung, EN 16931, Peppol BIS
+     * Billing 3.0 or CIUS-RO of RO e-Factura - completed (calculate(), with a copy) and checked by the validator: an
+     * invoice that does not meet its profile is not returned; ZUGFeRD / Factur-X EN 16931 has to pass as well the
+     * scenario EN16931 (CII) of the KoSIT validator, with which a recipient may check its XML. For more options (the
+     * fields by their ids, no validation) see Generator.
      *
      * @param Syntax|null $syntax CII or UBL (Syntax::UblInvoice - a credit note is written as UBL CreditNote by its
      *                            type) where the profile has both; by default CII for ZUGFeRD / Factur-X and
-     *                            XRechnung, UBL for Peppol
+     *                            XRechnung, UBL for Peppol; CIUS-RO is UBL only
      * @throws InvalidArgumentException a value has no place in the profile or the syntax, or is of the wrong kind - the
      *                                  message names its path
      * @throws InvalidInvoice the validator rejects the invoice (report())
@@ -142,8 +142,8 @@ trait InvoiceBehavior
     /**
      * The invoice as ZUGFeRD / Factur-X PDF - a PDF/A-3 with the XML embedded, which a person reads and a program
      * processes: the invoice rendered in the language given, or your own PDF of it. Written and checked as by toXml(),
-     * in CII - the syntax such a PDF holds; a profile of ZUGFeRD / Factur-X, EN 16931 or XRechnung (Peppol BIS has no
-     * PDF).
+     * in CII - the syntax such a PDF holds; a profile of ZUGFeRD / Factur-X, EN 16931 or XRechnung (Peppol BIS and
+     * CIUS-RO have no PDF).
      *
      * @param string $language de, en, fr, nl, hr or ro - of the rendered invoice
      * @param string|null $pdf your own PDF of the invoice to carry the XML instead of the rendered one; it has to meet

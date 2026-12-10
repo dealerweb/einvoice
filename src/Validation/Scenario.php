@@ -81,9 +81,10 @@ final readonly class Scenario
      * after those of its scenario, as the French validation applies them; the profile EXTENDED-CTC-FR itself is
      * checked with the rules of FNFE-MPE for it, in place of those of EN 16931 or Factur-X EXTENDED. An invoice of RO
      * e-Factura in UBL - its identifier begins with the one of CIUS-RO, whose rule BR-RO-001 judges the rest - gets
-     * the rules of the Romanian Ministry of Finance as its validator applies them, the French rules only with the
-     * option frenchRules: a note with the subject code BAR does not add them, the validator of the ministry has none
-     * (a CII invoice of RO e-Factura gets EN 16931 with a note: the ministry publishes no rules for CII).
+     * the rules of the Romanian Ministry of Finance as its validator applies them (the profile CIUS-RO), the French
+     * rules only with the option frenchRules: a note with the subject code BAR does not add them, the validator of the
+     * ministry has none (a CII invoice of RO e-Factura gets EN 16931 with a note: the ministry publishes no rules for
+     * CII).
      *
      * @param string $identifier the specification identifier as the document writes it, whitespace included
      * @param bool $hybrid the XML comes from a ZUGFeRD / Factur-X PDF
@@ -189,8 +190,12 @@ final readonly class Scenario
         if ($profile === Profile::Core) {
             return self::core($syntax);
         }
+        if ($profile === Profile::CiusRo && $syntax === Syntax::Cii) {
+            return "The profile {$profile->label()} needs a UBL document, this one is CII.";
+        }
 
-        // XRechnung and Peppol: the scenario of the profile its identifier names, else the first for the root element
+        // XRechnung, Peppol and CIUS-RO: the scenario of the profile its identifier names, else the first for the root
+        // element
         $first = null;
         foreach (self::listed() as $scenario) {
             if ($scenario['profile'] !== $profile->value || $scenario['root'] !== self::name($document->documentElement)) {
@@ -291,19 +296,19 @@ final readonly class Scenario
     }
 
     /**
+     * Whether a scenario is one of RO e-Factura: its profile is CIUS-RO.
+     */
+    private static function isRomanian(self $scenario): bool
+    {
+        return $scenario->profile === Profile::CiusRo;
+    }
+
+    /**
      * Whether the document is an invoice of the French e-invoicing reform: it names the profile EXTENDED-CTC-FR (BT-24)
      * or gives its processing in a note with the subject code BAR (BT-21, BR-FR-20). The note is found as the rules BR-FR
      * find it: in CII a note of the document with that subject code, in UBL "#BAR#" in the notes of the invoice joined
      * by "#".
      */
-    /**
-     * Whether a scenario is one of RO e-Factura.
-     */
-    private static function isRomanian(self $scenario): bool
-    {
-        return in_array($scenario->name, array_column(self::table()['romania']['scenarios'], 'name'), true);
-    }
-
     private static function isFrench(DOMDocument $document, Syntax $syntax, Specification $specification): bool
     {
         $root = $document->documentElement;
