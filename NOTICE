@@ -129,6 +129,23 @@ of the validator of the ministry as this package implements it - its own work un
 Release and files: resources/romania/SOURCE.md.
 
 
+NLCIUS - Nederlandse Peppol Autoriteit
+======================================
+
+resources/compiled/validation/nlcius-ubl-<release>.php, nlcius-gaccount-<release>.php and
+nlcius-cii-<release>.php: compiled from the rules of NLCIUS, the Dutch specification of EN 16931,
+published by the Nederlandse Peppol Autoriteit (https://github.com/peppolautoriteit-nl/validation,
+releases 2026-05-21 and 2026-11-27) with the rules of EN 16931 of CEN/TC 434 in the version they
+apply. The rules of the Nederlandse Peppol Autoriteit are under the MIT License
+(resources/netherlands/LICENSE, Copyright (c) 2017 Stichting Simplerinvoicing); the rules of
+CEN/TC 434 and the rules of NLCIUS-CII are under the European Union Public Licence 1.2
+(resources/netherlands/LICENSE-EUPL-1.2), as the header of their files says - beside its copy of
+the rules of CEN/TC 434 the repository has the text of the Apache License 2.0
+(resources/netherlands/LICENSE-CenPC434.txt).
+
+Releases and files: resources/netherlands/SOURCE.md.
+
+
 EN 16931 code lists
 ===================
 

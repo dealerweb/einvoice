@@ -5,9 +5,10 @@ Generated from `resources/model/mapping.php` - do not edit.
 Every field of EN 16931, of the XRechnung extension and of ZUGFeRD / Factur-X EXTENDED has a place in the model:
 `$invoice->buyer->address->city` stands for BT-52. For each object the tables give the property, its value, the id
 of the Factur-X field list, its name, how often it may occur, the profiles in CII (M MINIMUM, W BASIC WL,
-B BASIC, E EN 16931, X EXTENDED, R XRechnung, P Peppol BIS) and in UBL (C EN 16931 and CIUS-RO, R XRechnung,
-P Peppol BIS; empty: no place in UBL). `name[]` is a list. The invoice is `Dealerweb\EInvoice\Invoice`, its parts
-are classes of `Dealerweb\EInvoice\Model`; how to read, build and write it: README.md, section "Usage".
+B BASIC, E EN 16931, X EXTENDED, R XRechnung, P Peppol BIS and NLCIUS) and in UBL (C EN 16931, CIUS-RO and
+NLCIUS, R XRechnung, P Peppol BIS; empty: no place in UBL). `name[]` is a list. The invoice is
+`Dealerweb\EInvoice\Invoice`, its parts are classes of `Dealerweb\EInvoice\Model`; how to read, build and write it:
+[Reading an invoice](guide/reading.md), [Creating an invoice](guide/creating.md).
 
 Coverage: 866 fields and 160 groups, 0 missing, 0 unknown, 0 misplaced.
 
@@ -27,7 +28,7 @@ Coverage: 866 fields and 160 groups, 0 missing, 0 unknown, 0 misplaced.
   generator with its path (`buyer.roleCode (BT-X-544) is not a part of the profile XRECHNUNG.`,
   `lines.0.typeCode has no place in UBL.`).
 - **Reading:** the model comes from every invoice read, CII or UBL; what a format does not have stays empty, what
-  the model has no place for is named by `Model\Reader::unread()`.
+  the model has no place for is named by `$invoice->unread()`.
 - **Not a field of the model** is what the generator sets itself: the currency of an amount, the format of a date,
   the GlobalID of an identifier with a scheme (else the ID), the ProprietaryID of an account that is no IBAN, the
   fixed values of the field list; in UBL also the tax scheme, the document type codes and `NA` where UBL requires a

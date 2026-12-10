@@ -1,6 +1,6 @@
 {
     "name": "dealerweb/einvoice",
-    "description": "E-invoicing in pure PHP: read, validate, visualize and create XRechnung, ZUGFeRD / Factur-X and Peppol BIS invoices (EN 16931, UBL and CII) - with the verdicts of the official validators, no Java needed.",
+    "description": "E-invoicing in pure PHP: read, validate, visualize and create XRechnung, ZUGFeRD / Factur-X, Peppol BIS, RO e-Factura and NLCIUS invoices (EN 16931, UBL and CII) - with the verdicts of the official validators, no Java needed.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -15,6 +15,11 @@
         "factur-x",
         "en16931",
         "peppol",
+        "e-factura",
+        "efactura",
+        "cius-ro",
+        "nlcius",
+        "si-ubl",
         "ubl",
         "cii",
         "validator",

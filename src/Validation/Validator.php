@@ -32,7 +32,9 @@ use RuntimeException;
  * ZUGFeRD / Factur-X, for Peppol BIS Billing 3.0 the rules of EN 16931 in the version of its release and the rules of
  * Peppol in an implementation of the package - those of the release in force on the day of the check, or of the one
  * asked for -, for RO e-Factura (CIUS-RO, UBL) the rules of the Romanian Ministry of Finance as its validator applies
- * them, with its identifier check in an implementation of the package.
+ * them, with its identifier check in an implementation of the package, for NLCIUS (SI-UBL 2.0 and NLCIUS-CII) the
+ * rules of the Nederlandse Peppol Autoriteit with those of EN 16931 in its version - those of the release in effect on
+ * the day of the check, or of the one asked for.
  *
  *  1. The XML: well-formed, no DOCTYPE, a UBL Invoice, UBL CreditNote or CII document.
  *  2. The profile: as given, or from the specification identifier (BT-24) - see Scenario::select().
@@ -81,16 +83,32 @@ final class Validator
      *                                   "3.1.0" to try a coming release before it is mandatory - by default the one
      *                                   in force on the day of the check (in the time zone of PHP), as in the Peppol
      *                                   network: each release is mandatory from a day of its own
+     * @param string|null $nlciusRelease the release of the rules of NLCIUS of the Nederlandse Peppol Autoriteit to
+     *                                   check Dutch invoices against, e.g. "2026-11-27" to try a coming release before
+     *                                   it is in effect - by default the one in effect on the day of the check (in the
+     *                                   time zone of PHP)
      *
      * @throws InvalidArgumentException a release the package does not have
      */
-    public function __construct(private readonly bool $frenchRules = false, private readonly ?string $peppolRelease = null)
+    public function __construct(private readonly bool $frenchRules = false, private readonly ?string $peppolRelease = null, private readonly ?string $nlciusRelease = null)
     {
-        $releases = Scenario::peppolReleases();
-        if ($peppolRelease !== null && ! isset($releases[$peppolRelease])) {
-            $known = array_map(static fn(string $release, string $from): string => "$release (mandatory from $from)", array_keys($releases), $releases);
+        self::knownRelease(Scenario::PEPPOL, $peppolRelease, 'Peppol BIS Billing 3.0', 'mandatory');
+        self::knownRelease(Scenario::NETHERLANDS, $nlciusRelease, 'the rules of NLCIUS', 'in effect');
+    }
 
-            throw new InvalidArgumentException('The package has no release "' . Rules::excerpt($peppolRelease) . '" of Peppol BIS Billing 3.0, it has ' . implode(' and ', $known) . '.');
+    /**
+     * @param string $rules what the releases are of, for the message
+     * @param string $applies how a release applies from its day, for the message
+     *
+     * @throws InvalidArgumentException a release the package does not have
+     */
+    private static function knownRelease(string $family, ?string $release, string $rules, string $applies): void
+    {
+        $releases = Scenario::releases($family);
+        if ($release !== null && ! isset($releases[$release])) {
+            $known = array_map(static fn(string $name, string $from): string => "$name ($applies from $from)", array_keys($releases), $releases);
+
+            throw new InvalidArgumentException('The package has no release "' . Rules::excerpt($release) . "\" of $rules, it has " . implode(' and ', $known) . '.');
         }
     }
 
@@ -209,7 +227,10 @@ final class Validator
 
     private function scenario(DOMDocument $document, Syntax $syntax, Specification $specification, ?Profile $profile, string $identifier, bool $hybrid): Scenario|string
     {
-        return Scenario::select($document, $syntax, $specification, $profile, $identifier, $hybrid, $this->frenchRules, $this->peppolRelease ?? Scenario::peppolReleaseOn(Clock::today()));
+        return Scenario::select($document, $syntax, $specification, $profile, $identifier, $hybrid, $this->frenchRules, [
+            Scenario::PEPPOL => $this->peppolRelease ?? Scenario::releaseOn(Scenario::PEPPOL, Clock::today()),
+            Scenario::NETHERLANDS => $this->nlciusRelease ?? Scenario::releaseOn(Scenario::NETHERLANDS, Clock::today()),
+        ]);
     }
 
     /**

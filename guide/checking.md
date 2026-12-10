@@ -1,0 +1,210 @@
+# Checking an invoice
+
+[dealerweb/einvoice](../README.md) · [Reading](reading.md) · [Creating](creating.md) · **Checking** ·
+[Showing](showing.md) · [Errors](errors.md) · [How it works](how-it-works.md)
+
+```php
+use Dealerweb\EInvoice\Profile;
+use Dealerweb\EInvoice\Validation\Severity;
+use Dealerweb\EInvoice\Validation\Validator;
+
+$report = (new Validator())->validateFile('invoice.xml');   // or a ZUGFeRD / Factur-X PDF - the file tells which
+$report = (new Validator())->validate($xml);                // XML - or the content of a PDF - as string
+$report = (new Validator())->validate($xml, Profile::Core); // against a given profile instead of the one named in BT-24
+$report = (new Validator(frenchRules: true))->validate($xml); // with the French rules BR-FR for every invoice (below)
+$report = (new Validator(peppolRelease: '3.1.0'))->validate($xml); // Peppol BIS with a release given instead of the one in force (below)
+$report = (new Validator(nlciusRelease: '2026-11-27'))->validate($xml); // NLCIUS likewise (below)
+
+$report->isValid();        // meets its profile: no message is an error (the KoSIT validator's "accept")
+$report->isEInvoice();     // valid and an invoice in the sense of EN 16931 - ZUGFeRD MINIMUM and BASIC WL are not
+$report->profile();        // Profile::XRechnung, Profile::Extended, ... - null when no rules apply
+$report->scenario();       // e.g. "EN16931 XRechnung (UBL Invoice)", "ZUGFeRD / Factur-X EXTENDED (Factur-X 1.09.2)"
+$report->ruleSets();       // e.g. ["en16931-ubl", "xrechnung-ubl"] - empty when the schema already failed
+
+foreach ($report->errors() as $message) {   // also warnings(), messages(Severity::Information), messages()
+    $message->code;        // rule id ("BR-CO-10") - or SCHEMA, NOT_WELL_FORMED, NO_SCENARIO, PROCESSING_ERROR, ...
+    $message->text;        // the text of the rule or of the error
+    $message->source;      // "schema", "document" or the rule set, e.g. "xrechnung-ubl"
+    $message->location;    // XPath of the node a rule fired on
+    $message->line;        // line of a schema error
+}
+$report->notes();          // e.g. that the own rules of another CIUS are not included, or what was checked of a PDF
+$report->toArray();        // everything as nested arrays, e.g. for JSON
+```
+
+Of a ZUGFeRD / Factur-X PDF the XML it carries is checked (`validatePdf()`, or `validate()` and `validateFile()`,
+which see that it is a PDF), not the PDF itself - PDF/A-3 and the embedding are the job of a PDF validator such as
+veraPDF, and the report says so in its notes. A PDF that cannot be read or carries no invoice is reported
+(`INVALID_PDF`, `NO_INVOICE`).
+
+## Which rules apply
+
+The rules come from the specification identifier (BT-24):
+
+| Document | Profile | Schema | Rules |
+|---|---|---|---|
+| XRechnung 3.0, its extension and CVD (UBL or CII) | `XRechnung` | UBL 2.1 / CII D16B | EN 16931 (CEN) and XRechnung (KoSIT), with the message levels of KoSIT's scenario |
+| ZUGFeRD 2.x / Factur-X MINIMUM, BASIC WL, BASIC, EXTENDED (CII) | `Minimum` ... `Extended` | FeRD schema of the profile | FeRD rules of the profile |
+| ZUGFeRD / Factur-X EN 16931: EN 16931 (`urn:cen.eu:en16931:2017`) in the XML of a ZUGFeRD / Factur-X PDF | `En16931` | FeRD schema EN16931 | FeRD rules EN16931 |
+| EN 16931 as XML of its own, UBL or CII | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) |
+| Peppol BIS Billing 3.0 (UBL or CII): every identifier that begins with the one of Peppol | `Peppol` | UBL 2.1 / CII D16B | the release of Peppol BIS Billing 3.0 in force on the day of the check, or the one given: the package's own implementation of its rules, with the rules of EN 16931 (CEN) in the version of the release ([below](#peppol-bis-billing-30)) |
+| Factur-X EXTENDED-CTC-FR of the French e-invoicing reform (UBL or CII) | `Core` / `Extended` | UBL 2.1 / FeRD schema EXTENDED | the rules of FNFE-MPE for the profile and the French rules BR-FR ([below](#the-french-e-invoicing-reform)) |
+| RO e-Factura of Romania (CIUS-RO, UBL): every identifier that begins with the one of CIUS-RO | `CiusRo` | UBL 2.1 | the rules of CIUS-RO and of EN 16931 in the version of the Romanian Ministry of Finance and the check of the identifiers of seller and buyer, as its validator applies them ([below](#ro-e-factura-romania)) |
+| NLCIUS of the Netherlands (UBL, SI-UBL 2.0): every identifier that begins with the one of NLCIUS, whitespace around it aside - with the rules of its extension G-account where it begins with the identifier of that | `NlCius` | UBL 2.1 | the rules of SI-UBL 2.0 (or G-account) of the Nederlandse Peppol Autoriteit with the rules of EN 16931 in their version, of the release in effect on the day of the check or the one given ([below](#nlcius-netherlands)) |
+| NLCIUS of the Netherlands (CII, NLCIUS-CII): the identifier of NLCIUS or of its extension G-account, whitespace around it aside | `NlCius` | CII D16B | the rules of NLCIUS-CII of the Nederlandse Peppol Autoriteit with the rules of EN 16931 in their version, likewise |
+| another specification based on EN 16931 (Peppol BIS Self-Billing, another CIUS, XRechnung 2.x) | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) - the report notes that the own rules of the specification are not included |
+| anything else | - | - | none: rejected (`NO_SCENARIO`), as by the KoSIT validator |
+
+Factur-X is the PDF with its XML (BR-HYBRID-01 of the Factur-X specification). An XML of its own with the plain
+identifier of EN 16931 is therefore an invoice of EN 16931, checked like the KoSIT validator's scenario
+"EN16931 (CII)"; the narrower rules of ZUGFeRD / Factur-X EN 16931 - the same identifier, but for example without the
+VAT category B (split payment) - apply to the XML of a ZUGFeRD / Factur-X PDF, or with `Profile::En16931`.
+
+A given profile decides instead - `Profile::Core` checks a CII document like the KoSIT validator's scenario
+"EN16931 (CII)", `Profile::XRechnung`, `Profile::Peppol`, `Profile::CiusRo` (UBL only) and `Profile::NlCius` a
+document with another identifier with the rules of the profile and a note. The rules of NLCIUS refuse a UBL document
+with another identifier for it (SI-V20-INV-R000) and check its rest only if the identifier names NLCIUS; with
+`Profile::NlCius` a CII document with another identifier gets no scenario - beyond those of EN 16931, the rules of
+NLCIUS-CII apply to their two identifiers only.
+
+The levels follow KoSIT's report: flag or role `fatal`/`error` is an error, `warning`/`warn` a warning,
+`information`/`info` an information, anything else an error. When the schema fails, the rules are not applied; a
+rule set that cannot be applied to the document gives a `PROCESSING_ERROR` - both as in the KoSIT validator.
+
+## Peppol BIS Billing 3.0
+
+- **An own implementation:** the rules of Peppol BIS Billing 3.0 are the package's own implementation of the
+  specification, not the validation artefacts of OpenPeppol - with the rule identifiers, flags and verdicts of its
+  releases 3.0.21 and 3.1.0, in UBL and in CII: in all unit tests and examples of each release (3.0.21: 707 in UBL,
+  351 in CII; 3.1.0: 744 and 360) and in every document of the tests they find what the official rules of the release
+  find, at the same nodes.
+- **The release of the day:** a document is checked with the release in force on the day of the check, as in the
+  Peppol network - 3.0.21 until 2027-02-21, 3.1.0 from 2027-02-22, the day in the time zone of PHP -, or with the
+  release given, e.g. to try the coming one before it is mandatory (`new Validator(peppolRelease: '3.1.0')`); the
+  scenario names the release ("Peppol BIS Billing 3.0 (UBL Invoice, release 3.1.0)").
+- **With the rules of EN 16931 of the release,** compiled from its own files, as in the Peppol network: 3.0.21
+  release 1.3.16 of CEN as CEN publishes it, 3.1.0 release 1.3.17 of CEN with the corrections of OpenPeppol. Every
+  other document keeps release 1.3.16 as the KoSIT validator applies it - the two differ in one warning in CII: CEN
+  defines the test of CII-SR-282 twice, the KoSIT validator checks whether there is a tax representative of the
+  Buyer, CEN's own files whether the one of the Seller has an identifier. Like the official rules, the version of
+  3.1.0 refuses the Greek prefix EL of a VAT identifier (BR-CO-09), which the rules of Peppol require for a Greek
+  Seller (GR-R-003).
+- **Every identifier that begins with the one of Peppol BIS Billing 3.0:** their rule PEPPOL-EN16931-R004 judges the
+  rest as the Peppol network does - it accepts a specification of Peppol (`...billing:3.0#compliant#...`) and
+  rejects a version appended (`...billing:3.0::2.1`): an appended version is no way past the rules of Peppol to those
+  of EN 16931 alone.
+
+## The French e-invoicing reform
+
+The French e-invoicing reform (standard AFNOR XP Z12-012) has rules of its own, published by FNFE-MPE (release
+1.4.0.04): the French rules BR-FR, checked after those of the profile - an invoice number of at most 35 characters,
+the notes PMT, PMD and AAB, the SIREN of the seller and more -, and for the profile EXTENDED-CTC-FR rules that take
+the place of those of EN 16931 or Factur-X EXTENDED. An invoice that declares the reform - the profile EXTENDED-CTC-FR,
+or a note with the subject code BAR (in UBL `#BAR#` in its notes) - is checked with them, the scenario says so (e.g.
+"EN16931 (UBL Invoice) + French rules BR-FR (FNFE-MPE 1.4.0.04)"). An invoice without such a note does not show
+whether it falls under the reform - the standard itself says there is no simple rule -, so
+`new Validator(frenchRules: true)` applies the French rules to every invoice, as a platform of the reform does.
+
+## RO e-Factura (Romania)
+
+RO e-Factura, the national system of electronic invoices of Romania, has rules of its own, published by the Romanian
+Ministry of Finance for UBL (release 1.0.9): the national specification CIUS-RO and the rules of EN 16931 in the
+version of the ministry. An invoice whose identifier begins with the one of CIUS-RO
+(`urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:`) is checked with them and gets the answer of the
+validator of the ministry (ROeFacturaValidator 1.3.0); the scenario says so ("CIUS-RO (UBL Invoice, RO e-Factura
+1.0.9)"), and the rule BR-RO-001 judges the rest of the identifier: CIUS-RO 1.0.1.
+
+- **Read as that validator reads it:** the file as UTF-8 text, whatever its XML declaration names - one it cannot
+  read so is rejected (`ENCODING`: not UTF-8, a byte order mark, UTF-16) -, with the parser of Java, which reads a
+  processing instruction whose target has a colon (the KoSIT validator refuses it).
+- **Applied as ph-schematron applies the rules,** the Schematron processor of that validator: every rule to every
+  element its context names, as ph-schematron reads the context, on the document without comments - so some rules of
+  EN 16931 do not check the lines of a credit note, which their context names after those of an invoice. Every
+  finding is an error, also a warning of the rules of EN 16931; a check that cannot be evaluated - an element
+  repeated where the rule expects one - is left out, and the others go on.
+- **The identifiers of seller and buyer,** only when the rules find nothing: checked by their check digits - the
+  fiscal code of a company (CUI), the personal numeric code (CNP), the tax number of a foreigner (NIF) - in the file
+  read again as that validator reads it for this check (without every XML declaration on one line); one finding is
+  reported (`ERRIdentif`), the one of the buyer before the one of the seller. A party needs one of these codes, as
+  VAT identifier (`RO` and the code) or legal registration identifier: a buyer abroad with its foreign VAT identifier
+  alone is refused ("nu a fost identificat cui cumparator").
+- **The messages are those of the ministry:** English for the rules of EN 16931, Romanian with an English translation
+  for those of CIUS-RO, Romanian for the identifiers.
+- A note with the subject code BAR adds no French rules - the validator of the ministry has none -, only
+  `new Validator(frenchRules: true)` does. The ministry publishes no rules for CII: a CII invoice of RO e-Factura is
+  checked against EN 16931, and the report notes that the own rules of its specification are not included.
+  `$invoice->toXml(Profile::CiusRo)` writes an invoice of RO e-Factura ([Creating an invoice](creating.md)).
+
+## NLCIUS (Netherlands)
+
+NLCIUS, the Dutch specification of EN 16931 - in UBL called SI-UBL 2.0, in CII NLCIUS-CII -, has rules of its own,
+published by the Nederlandse Peppol Autoriteit (NPa) with the rules of EN 16931 in the version they apply.
+
+- **The release of the day:** each release is in effect from a day of its own - 2026-05-21 (SI-UBL 2.0.3.13,
+  NLCIUS-CII 1.0.3.13, with release 1.3.16 of the rules of EN 16931) since 2026-08-17, 2026-11-27 (2.0.3.14 and
+  1.0.3.14, with release 1.3.17) from 2027-02-22. A document is checked with the release in effect on the day of the
+  check, the day in the time zone of PHP, or with the release given (`new Validator(nlciusRelease: '2026-11-27')`);
+  the scenario names the version ("NLCIUS (UBL Invoice, SI-UBL 2.0.3.14)").
+- **Which documents:** the identifier is read as the rules read it - whitespace around it does not matter. In UBL
+  the rules apply to every identifier that begins with the one of NLCIUS
+  (`urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0`) - they check no more of it, a version appended
+  passes, and the rules themselves apply to every identifier that contains it -, the rules of its extension
+  G-account, for an invoice paid in part to a G-account, to every one that begins with the identifier of G-account
+  (`...nlcius:v1.0#conformant#urn:fdc:nen.nl:gaccount:v1.0`); in CII to these two identifiers alone, the ones the
+  rules of NLCIUS-CII apply to - a CII document with another one is checked against EN 16931, with a note.
+- **What NLCIUS asks for,** mostly of a seller in the Netherlands: its number of the Chamber of Commerce (KVK,
+  scheme `0106`) or its organisation identification number (OIN, `0190`) as legal registration identifier, a buyer in
+  the Netherlands as well; a buyer reference or an order reference; a means of payment where an amount is due, of
+  the codes 30, 48, 49, 57, 58 and 59; the street, city and postcode of its address and of the address of a buyer or
+  tax representative in the Netherlands; the type code 380, 381, 384 or 389, a corrected invoice (384) names the
+  invoice it corrects, and a credit note (381) is a UBL CreditNote; of every seller, an order line reference only
+  beside an order reference. The rules of NLCIUS-CII read three of these otherwise, as their official stylesheet
+  does: they check the number of a seller only where the seller names a legal organisation (BR-NL-1), every buyer
+  names its number, also one abroad (BR-NL-10), and the type code is one of the four whatever the country of the
+  seller (BR-NL-7). Some fields of EN 16931 are not recommended and give a warning (a country subdivision, the name of
+  the payment account, the reason code of an allowance or charge, a VAT currency, ...).
+- **New in the release of 2026-11-27:** warnings on the format of the KVK number (8 digits), of the number of a
+  branch in the register of the KVK (scheme `0217`, 12 digits), of the OIN (20 digits) and of the Dutch VAT
+  identifier (`NL`, 9 digits, `B`, 2 digits); its version of the rules of EN 16931 - release 1.3.17 as CEN publishes
+  it - refuses the Greek prefix EL of a VAT identifier (BR-CO-09) and in CII swaps the rules of IGIC and IPSI
+  (BR-IG, BR-IP), as the official stylesheets do.
+- **As in the official stylesheets,** some rules never fire, because a rule before them in the same pattern has
+  their context: in UBL BR-NL-34 - a charge gets the warning of BR-NL-32 on the reason code of an allowance -, in CII
+  BR-NL-9 (the invoice a corrected invoice refers to) and BR-NL-31 (the warning on the BIC of a SEPA payment). The
+  rules of G-account check a UBL invoice, not a credit note; NLCIUS-CII has no rules of G-account.
+- A note with the subject code BAR adds no French rules - the rules of NLCIUS have none -, only
+  `new Validator(frenchRules: true)` does. `$invoice->toXml(Profile::NlCius)` writes an invoice of NLCIUS in UBL, with
+  `Syntax::Cii` in CII ([Creating an invoice](creating.md)); the extension G-account is checked, not written - the
+  model has no place for its fields (two payment instructions with their amounts).
+
+## The verdicts of the official tools
+
+The rules are the official Schematron stylesheets - EN 16931 1.3.16 of CEN and XRechnung 3.0.2 of the KoSIT
+validator configuration of 2026-08-31, EN 16931 1.3.16 of CEN and 1.3.17 with the corrections of OpenPeppol from the
+releases 3.0.21 and 3.1.0 of Peppol BIS Billing 3.0, ZUGFeRD 2.5.2 / Factur-X 1.09.2 of FeRD, the French rules
+1.4.0.04 of FNFE-MPE, the rules 1.0.9 of RO e-Factura of the Romanian Ministry of Finance, the rules of NLCIUS of the
+releases of 2026-05-21 and 2026-11-27 of the Nederlandse Peppol Autoriteit with the rules of EN 16931 1.3.16 and
+1.3.17 they bring -, compiled from Saxon's execution plan and executed with Saxon's rules of evaluation, down to its
+errors and its comparisons of `-0` and `NaN`. The XML is read as the XML parser of Java reads it, the parser of the
+official tools, and libxml checks the schemas with the verdict of Xerces where the two differ (decimals of more than
+24 digits; the values of anyURI, date, time and dateTime; `xsi:type`; the locations of `xsi:schemaLocation`, which
+libxml does not check).
+
+This is proven for 3,192 documents (the official samples, the unit tests of CEN, the test documents of the
+Nederlandse Peppol Autoriteit and variants made to fire every rule): every finding equals Saxon's, every schema
+verdict Xerces', every report the KoSIT validator's; checked with the rules of RO e-Factura, each of the 1,056 UBL
+documents among them gets the answer of the validator of the Romanian Ministry of Finance; the reading of XML and the
+values of the schemas are held to the parser and the schema validator of Java (138 documents, each made for one of its
+rules, and 15,968 values).
+
+Saxon evaluates a variable eagerly once it has needed its value twenty times - in earlier documents or earlier in the
+same one - and may then stop at an error in a value the rule does not need; the validator evaluates it only when it
+is needed, as Saxon does at first, and gives the findings. Two things depend on the server, as they do with the
+official tools: a date without timezone is compared in the implicit timezone - Saxon takes the one of the JVM, the
+validator the one of PHP (`date.timezone`) -, and where the regular expression library gives up on a text (hundreds
+of thousands of characters), the rule set is reported as not applied (`PROCESSING_ERROR`) instead of deciding the
+rule. Where an official rule is wrong, the validator is wrong with it: it gives the verdict of the official tools.
+
+A validation takes from a few to a few hundred milliseconds for usual invoices; large ones take about 3 ms per line
+(1,000 lines of XRechnung about 3 s, 1,200 lines of ZUGFeRD EXTENDED about 6 s). The memory needed is about 40 to 60
+times the size of the XML.

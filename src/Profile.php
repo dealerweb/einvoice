@@ -7,8 +7,9 @@ namespace Dealerweb\EInvoice;
 /**
  * The rules an invoice is checked against: the profiles of ZUGFeRD / Factur-X (rules of FeRD, CII only), XRechnung
  * (rules of CEN and KoSIT), EN 16931 itself (rules of CEN), Peppol BIS Billing 3.0 (rules of CEN in the version of a
- * release of Peppol and the rules of Peppol of that release as this package implements them) and CIUS-RO of RO
- * e-Factura (rules of the Romanian Ministry of Finance, UBL only).
+ * release of Peppol and the rules of Peppol of that release as this package implements them), CIUS-RO of RO
+ * e-Factura (rules of the Romanian Ministry of Finance, UBL only) and NLCIUS of the Netherlands (rules of the
+ * Nederlandse Peppol Autoriteit of a release, with those of CEN in its version).
  */
 enum Profile: string
 {
@@ -50,7 +51,15 @@ enum Profile: string
     case CiusRo = 'CIUS-RO';
 
     /**
-     * Readable name, e.g. "ZUGFeRD / Factur-X EXTENDED", "XRechnung", "EN 16931", "CIUS-RO (RO e-Factura)".
+     * NLCIUS, UBL (SI-UBL 2.0) or CII (NLCIUS-CII): the Dutch specification (CIUS) of EN 16931, checked against the
+     * rules of the Nederlandse Peppol Autoriteit of a release - those of NLCIUS and those of EN 16931 in the version
+     * the release brings with it. The release is the one in effect on the day of the check, or the one the validator
+     * is given.
+     */
+    case NlCius = 'NLCIUS';
+
+    /**
+     * Readable name, e.g. "ZUGFeRD / Factur-X EXTENDED", "XRechnung", "EN 16931", "CIUS-RO (RO e-Factura)", "NLCIUS".
      */
     public function label(): string
     {
@@ -59,6 +68,7 @@ enum Profile: string
             self::Core => 'EN 16931',
             self::Peppol => 'Peppol BIS Billing 3.0',
             self::CiusRo => 'CIUS-RO (RO e-Factura)',
+            self::NlCius => 'NLCIUS',
             self::En16931 => 'ZUGFeRD / Factur-X EN 16931',
             default => 'ZUGFeRD / Factur-X ' . $this->value,
         };
@@ -79,6 +89,7 @@ enum Profile: string
             self::XRechnung => 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0',
             self::Peppol => 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0',
             self::CiusRo => 'urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:CIUS-RO:1.0.1',
+            self::NlCius => 'urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0',
         };
     }
 
@@ -87,7 +98,7 @@ enum Profile: string
      */
     public function isFacturX(): bool
     {
-        return ! in_array($this, [self::XRechnung, self::Core, self::Peppol, self::CiusRo], true);
+        return ! in_array($this, [self::XRechnung, self::Core, self::Peppol, self::CiusRo, self::NlCius], true);
     }
 
     /**

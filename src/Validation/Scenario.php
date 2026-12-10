@@ -15,13 +15,20 @@ use LogicException;
 /**
  * What a document is checked against: the XML schema, the rule sets and the levels of their messages - one of the
  * scenarios of the KoSIT configuration, one of Peppol BIS Billing 3.0 with the rule sets of one of its releases, one of
- * RO e-Factura or a ZUGFeRD / Factur-X profile (resources/compiled/validation/scenarios.php), for an invoice of the
- * French e-invoicing reform with the French rules BR-FR added.
+ * RO e-Factura, one of NLCIUS with the rule sets of one of its releases or a ZUGFeRD / Factur-X profile
+ * (resources/compiled/validation/scenarios.php), for an invoice of the French e-invoicing reform with the French rules
+ * BR-FR added.
  *
  * @internal
  */
 final readonly class Scenario
 {
+    /** The rules of Peppol BIS Billing 3.0, which come in releases, each mandatory from a day of its own. */
+    public const PEPPOL = 'peppol';
+
+    /** The rules of NLCIUS of the Nederlandse Peppol Autoriteit, which come in releases, each in effect from a day. */
+    public const NETHERLANDS = 'netherlands';
+
     private const RSM = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100';
 
     private const RAM = 'urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100';
@@ -84,21 +91,26 @@ final readonly class Scenario
      * the rules of the Romanian Ministry of Finance as its validator applies them (the profile CIUS-RO), the French
      * rules only with the option frenchRules: a note with the subject code BAR does not add them, the validator of the
      * ministry has none (a CII invoice of RO e-Factura gets EN 16931 with a note: the ministry publishes no rules for
-     * CII).
+     * CII). An invoice of NLCIUS gets the rules of the Nederlandse Peppol Autoriteit of a release, its identifier
+     * read as they read it, with normalize-space() - whitespace around it does not matter: in UBL (SI-UBL 2.0) every
+     * identifier that begins with the one of NLCIUS - its rules check no more of it -, with the rules of the G-account
+     * extension where it begins with the identifier of that; in CII (NLCIUS-CII) the two identifiers only, the ones
+     * its rules apply to. A note with the subject code BAR adds no French rules to it either - the rules of NLCIUS have
+     * none -, only the option frenchRules does.
      *
      * @param string $identifier the specification identifier as the document writes it, whitespace included
      * @param bool $hybrid the XML comes from a ZUGFeRD / Factur-X PDF
      * @param bool $frenchRules the French rules BR-FR apply whatever the document declares (Validator's option)
-     * @param string $peppolRelease the release of Peppol BIS Billing 3.0 whose rule sets a scenario of Peppol applies
-     *                              (one of peppolReleases())
+     * @param array<string, string> $releases family of rules (PEPPOL, NETHERLANDS) => the release whose rule sets its
+     *                                        scenarios apply (one of releases())
      *
      * @return self|string the scenario, or why there is none
      */
-    public static function select(DOMDocument $document, Syntax $syntax, Specification $specification, ?Profile $profile, string $identifier, bool $hybrid, bool $frenchRules, string $peppolRelease): self|string
+    public static function select(DOMDocument $document, Syntax $syntax, Specification $specification, ?Profile $profile, string $identifier, bool $hybrid, bool $frenchRules, array $releases): self|string
     {
         $french = $frenchRules || self::isFrench($document, $syntax, $specification);
-        $scenario = self::base($document, $syntax, $specification, $profile, $identifier, $hybrid, $french, $peppolRelease);
-        if ($scenario instanceof self && ! $frenchRules && self::isRomanian($scenario)) {
+        $scenario = self::base($document, $syntax, $specification, $profile, $identifier, $hybrid, $french, $releases);
+        if ($scenario instanceof self && ! $frenchRules && self::ignoresBar($scenario)) {
             return $scenario;
         }
 
@@ -106,41 +118,49 @@ final readonly class Scenario
     }
 
     /**
-     * The releases of Peppol BIS Billing 3.0 the package has, oldest first: release => the day it is mandatory from
-     * (YYYY-MM-DD).
+     * The releases of a family of rules (PEPPOL, NETHERLANDS) the package has, oldest first: release => the day it
+     * applies from (YYYY-MM-DD) - a release of Peppol BIS Billing 3.0 is mandatory from it, one of NLCIUS in effect.
      *
      * @return array<string, string>
      */
-    public static function peppolReleases(): array
+    public static function releases(string $family): array
     {
-        return array_map(static fn(array $release): string => $release['from'], self::table()['peppol']['releases']);
+        $releases = match ($family) {
+            self::PEPPOL => self::table()['peppol']['releases'],
+            self::NETHERLANDS => self::table()['netherlands']['releases'],
+            default => throw new LogicException("No rules in releases named $family."),
+        };
+
+        return array_map(static fn(array $release): string => $release['from'], $releases);
     }
 
     /**
-     * The release of Peppol BIS Billing 3.0 in force on a day (YYYY-MM-DD): the newest one mandatory from that day or
+     * The release of a family of rules in force on a day (YYYY-MM-DD): the newest one that applies from that day or
      * earlier - before the day of the first one, the first.
      */
-    public static function peppolReleaseOn(string $day): string
+    public static function releaseOn(string $family, string $day): string
     {
         $inForce = null;
-        foreach (self::peppolReleases() as $release => $from) {
+        foreach (self::releases($family) as $release => $from) {
             if ($inForce === null || $from <= $day) {
                 $inForce = (string) $release;
             }
         }
 
-        return $inForce ?? throw new LogicException('No release of Peppol BIS Billing 3.0 in scenarios.php.');
+        return $inForce ?? throw new LogicException("No release of $family in scenarios.php.");
     }
 
     /**
      * The scenario of select() without the French rules - its note on another specification names them if they follow.
      *
+     * @param array<string, string> $releases
+     *
      * @return self|string
      */
-    private static function base(DOMDocument $document, Syntax $syntax, Specification $specification, ?Profile $profile, string $identifier, bool $hybrid, bool $french, string $peppolRelease): self|string
+    private static function base(DOMDocument $document, Syntax $syntax, Specification $specification, ?Profile $profile, string $identifier, bool $hybrid, bool $french, array $releases): self|string
     {
         if ($profile !== null) {
-            return self::forProfile($document, $syntax, $specification, $profile, $peppolRelease);
+            return self::forProfile($document, $syntax, $specification, $profile, $releases);
         }
         // in CII whatever surrounds the identifier, as FeRD's rules, in UBL only without whitespace, as KoSIT compares
         if ($specification->profile === 'EXTENDED-CTC-FR' && ($syntax === Syntax::Cii || $identifier === $specification->identifier)) {
@@ -153,7 +173,7 @@ final readonly class Scenario
                 continue;
             }
             if (self::matches($document, $scenario)) {
-                return self::fromTable($scenario, $peppolRelease);
+                return self::fromTable($scenario, $releases);
             }
         }
 
@@ -180,9 +200,11 @@ final readonly class Scenario
     }
 
     /**
+     * @param array<string, string> $releases
+     *
      * @return self|string
      */
-    private static function forProfile(DOMDocument $document, Syntax $syntax, Specification $specification, Profile $profile, string $peppolRelease): self|string
+    private static function forProfile(DOMDocument $document, Syntax $syntax, Specification $specification, Profile $profile, array $releases): self|string
     {
         if ($profile->isFacturX()) {
             return $syntax === Syntax::Cii ? self::ferd($profile) : "The profile {$profile->label()} needs a CII document, this one is UBL.";
@@ -194,24 +216,31 @@ final readonly class Scenario
             return "The profile {$profile->label()} needs a UBL document, this one is CII.";
         }
 
-        // XRechnung, Peppol and CIUS-RO: the scenario of the profile its identifier names, else the first for the root
-        // element
+        // XRechnung, Peppol, CIUS-RO and NLCIUS: the scenario of the profile its identifier names, else the one for the
+        // root element that the profile's own identifier selects (not that of an extension of it)
         $first = null;
         foreach (self::listed() as $scenario) {
             if ($scenario['profile'] !== $profile->value || $scenario['root'] !== self::name($document->documentElement)) {
                 continue;
             }
             if (self::matches($document, $scenario)) {
-                return self::fromTable($scenario, $peppolRelease);
+                return self::fromTable($scenario, $releases);
             }
-            $first ??= $scenario;
+            if (self::identifies($scenario, $profile->identifier())) {
+                $first ??= $scenario;
+            }
         }
         if ($first === null) {
             return "No {$profile->label()} rules for {$syntax->value}.";
         }
+        if ($profile === Profile::NlCius && $syntax === Syntax::Cii) {
+            // to another identifier, the rules of NLCIUS-CII apply only those of EN 16931 in them - Profile::Core
+            // checks with these
+            return 'The rules of NLCIUS check a CII document only if its specification identifier (BT-24) is the one of NLCIUS or of its extension G-account.';
+        }
         $version = $profile === Profile::XRechnung ? 'XRechnung 3.0' : $profile->label();
 
-        return self::fromTable($first, $peppolRelease)->withNotes([
+        return self::fromTable($first, $releases)->withNotes([
             "The specification identifier (BT-24) is not the one of $version - checked with the rules of {$profile->label()} as requested.",
         ]);
     }
@@ -296,11 +325,13 @@ final readonly class Scenario
     }
 
     /**
-     * Whether a scenario is one of RO e-Factura: its profile is CIUS-RO.
+     * Whether a note with the subject code BAR leaves out the French rules: in the scenarios of RO e-Factura and of
+     * NLCIUS (their profiles) - the validator of the Romanian ministry and the rules of the Nederlandse Peppol
+     * Autoriteit have none -, the option frenchRules adds them.
      */
-    private static function isRomanian(self $scenario): bool
+    private static function ignoresBar(self $scenario): bool
     {
-        return $scenario->profile === Profile::CiusRo;
+        return in_array($scenario->profile, [Profile::CiusRo, Profile::NlCius], true);
     }
 
     /**
@@ -352,24 +383,35 @@ final readonly class Scenario
     }
 
     /**
-     * A scenario of the table - one of Peppol with the rule sets of the release for its syntax and the release in its
-     * name, one of RO e-Factura with the way its validator applies the rule sets.
+     * A scenario of the table - one of a family of rules in releases (Peppol, NLCIUS) with the rule sets of the release
+     * for its set ("syntax") and the release ("{release}") or the version of the set ("{version}") in its name, one of
+     * RO e-Factura with the way its validator applies the rule sets.
      *
      * @param array<string, mixed> $scenario
+     * @param array<string, string> $releases family of rules => release
      */
-    private static function fromTable(array $scenario, string $peppolRelease = ''): self
+    private static function fromTable(array $scenario, array $releases = []): self
     {
-        if (! isset($scenario['syntax'])) {
+        if (! isset($scenario['family'])) {
             return new self($scenario['name'], Profile::from($scenario['profile']), $scenario['schema'], $scenario['rules'], $scenario['levels'], [], $scenario['findingsAreErrors'] ?? [], $scenario['onlyWithoutFindings'] ?? [], $scenario['utf8WithoutBom'] ?? false, $scenario['phSchematron'] ?? [], $scenario['reread'] ?? [], $scenario['colonInPiTargets'] ?? false);
         }
-        $release = self::table()['peppol']['releases'][$peppolRelease] ?? throw new LogicException("No release $peppolRelease of Peppol BIS Billing 3.0 in scenarios.php.");
-        $ruleSets = match ($scenario['syntax']) {
-            'ubl' => $release['ubl'],
-            'cii' => $release['cii'],
-            default => throw new LogicException('A scenario of Peppol in scenarios.php without the syntax ubl or cii.'),
-        };
+        $family = (string) $scenario['family'];
+        $set = (string) $scenario['syntax'];
+        $release = $releases[$family] ?? throw new LogicException("No release of $family for the scenario {$scenario['name']}.");
+        $rules = match ($family) {
+            self::PEPPOL => self::table()['peppol']['releases'][$release] ?? null,
+            self::NETHERLANDS => self::table()['netherlands']['releases'][$release] ?? null,
+            default => null,
+        } ?? throw new LogicException("No release $release of $family in scenarios.php.");
+        $ruleSets = match ($set) {
+            'ubl' => $rules['ubl'],
+            'cii' => $rules['cii'],
+            'gaccount' => $rules['gaccount'] ?? null,
+            default => null,
+        } ?? throw new LogicException("No set $set in release $release of $family in scenarios.php.");
+        $version = isset($rules['versions']) ? $rules['versions'][$set] ?? '' : '';
 
-        return new self(str_replace('{release}', $peppolRelease, $scenario['name']), Profile::from($scenario['profile']), $scenario['schema'], $ruleSets, $scenario['levels']);
+        return new self(strtr($scenario['name'], ['{release}' => $release, '{version}' => $version]), Profile::from($scenario['profile']), $scenario['schema'], $ruleSets, $scenario['levels']);
     }
 
     private static function partly(Specification $specification, string $checked, bool $french): string
@@ -380,9 +422,22 @@ final readonly class Scenario
     }
 
     /**
-     * The match of KoSIT's scenarios, the same for those of Peppol and RO e-Factura: the root element, the element
-     * path below it and the identifier compared with the string value of an element or with one of its text nodes -
-     * for Peppol and RO e-Factura with the beginning of the string value, which has no whitespace around it.
+     * Whether a scenario selects a document that names this identifier as its comparison reads it - for a given
+     * profile, the scenario its own identifier selects (not the one of an extension of it).
+     *
+     * @param array<string, mixed> $scenario
+     */
+    private static function identifies(array $scenario, string $identifier): bool
+    {
+        return in_array($scenario['compare'], ['prefix', 'normalized-prefix'], true) ? str_starts_with($identifier, (string) $scenario['identifier']) : $identifier === $scenario['identifier'];
+    }
+
+    /**
+     * The match of KoSIT's scenarios, the same for those of Peppol, RO e-Factura and NLCIUS: the root element, the
+     * element path below it and the identifier compared with the string value of an element or with one of its text
+     * nodes - for Peppol and RO e-Factura with the beginning of the string value, which has no whitespace around it,
+     * for NLCIUS as its rules read the identifier: with normalize-space() of the string value, in UBL its beginning,
+     * in CII itself.
      *
      * @param array<string, mixed> $scenario
      */
@@ -405,6 +460,13 @@ final readonly class Scenario
             $elements = $next;
         }
         foreach ($elements as $element) {
+            if ($scenario['compare'] === 'normalized-prefix' || $scenario['compare'] === 'normalized') {
+                $value = self::normalizeSpace($element->textContent);
+                if ($scenario['compare'] === 'normalized' ? $value === $scenario['identifier'] : str_starts_with($value, $scenario['identifier'])) {
+                    return true;
+                }
+                continue;
+            }
             if ($scenario['compare'] === 'prefix') {
                 $value = $element->textContent;
                 if ($value === trim($value) && str_starts_with($value, $scenario['identifier'])) {
@@ -428,24 +490,32 @@ final readonly class Scenario
         return false;
     }
 
+    /**
+     * normalize-space() of XPath: no whitespace (space, tab, CR, LF) at either end, one space for every run of it.
+     */
+    private static function normalizeSpace(string $value): string
+    {
+        return trim(preg_replace('/[ \t\r\n]+/', ' ', $value) ?? $value, ' ');
+    }
+
     private static function name(?DOMElement $element): string
     {
         return $element === null ? '' : '{' . ($element->namespaceURI ?? '') . '}' . $element->localName;
     }
 
     /**
-     * The scenarios selected by the specification identifier: KoSIT's in their order, then those of Peppol and of RO
-     * e-Factura.
+     * The scenarios selected by the specification identifier: KoSIT's in their order, then those of Peppol, of RO
+     * e-Factura and of NLCIUS.
      *
      * @return list<array<string, mixed>>
      */
     private static function listed(): array
     {
-        return [...self::table()['kosit'], ...self::table()['peppol']['scenarios'], ...self::table()['romania']['scenarios']];
+        return [...self::table()['kosit'], ...self::table()['peppol']['scenarios'], ...self::table()['romania']['scenarios'], ...self::table()['netherlands']['scenarios']];
     }
 
     /**
-     * @return array{kosit: list<array<string, mixed>>, peppol: array{releases: array<string, array{from: string, ubl: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}, ferd: array<string, array{version: string, schema: string, rules: list<string>}>, france: array{version: string, ubl: string, cii: string, extended: array{ubl: string, cii: string}}, romania: array{version: string, scenarios: list<array<string, mixed>>}}
+     * @return array{kosit: list<array<string, mixed>>, peppol: array{releases: array<string, array{from: string, ubl: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}, ferd: array<string, array{version: string, schema: string, rules: list<string>}>, france: array{version: string, ubl: string, cii: string, extended: array{ubl: string, cii: string}}, romania: array{version: string, scenarios: list<array<string, mixed>>}, netherlands: array{releases: array<string, array{from: string, versions: array{ubl: string, gaccount: string, cii: string}, ubl: list<string>, gaccount: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}}
      */
     private static function table(): array
     {

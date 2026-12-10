@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Dealerweb\EInvoice\Validation;
 
 /**
- * The day of a check, in the time zone of PHP - it decides which release of Peppol BIS Billing 3.0 is in force
- * (Scenario::peppolReleaseOn()). Tests fix the moment it is taken from, to check as on a day to come.
+ * The day of a check, in the time zone of PHP - it decides which release of Peppol BIS Billing 3.0 and of the rules of
+ * NLCIUS is in force (Scenario::releaseOn()). Tests fix the moment it is taken from, to check as on a day to come.
  *
  * @internal
  */

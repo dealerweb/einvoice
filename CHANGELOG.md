@@ -7,6 +7,41 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-10
+
+### Added
+
+- NLCIUS, the Dutch specification of EN 16931: the validator checks with the rules of the Nederlandse Peppol
+  Autoriteit - SI-UBL 2.0 and its extension G-account in UBL, NLCIUS-CII in CII, each with the rules of EN 16931 in
+  the version it applies - a UBL invoice or credit note whose specification identifier begins with the one of NLCIUS
+  (with the rules of G-account where it begins with the identifier of G-account) and a CII invoice with one of these
+  two identifiers, the identifier read as these rules read it: whitespace around it does not matter. The package has
+  the releases 2026-05-21 (in effect since 2026-08-17, with the rules of EN 16931 1.3.16) and 2026-11-27 (in effect
+  from 2027-02-22, with 1.3.17) and checks with the one in effect on the day of the check, or with the one given:
+  `new Validator(nlciusRelease: '2026-11-27')`. The scenario names the version ("NLCIUS (UBL Invoice, SI-UBL
+  2.0.3.14)"). A note with the subject code BAR adds no French rules to an invoice of NLCIUS - the rules of NLCIUS have
+  none -, only `frenchRules: true` does, as with RO e-Factura.
+- `Profile::NlCius`: `$invoice->toXml(Profile::NlCius)` writes an invoice or credit note of NLCIUS in UBL, with
+  `Syntax::Cii` in CII, in the fields of EN 16931, checked with these rules; a PDF and the extension G-account, whose
+  fields the model does not have, are refused. `Validator::validate($xml, Profile::NlCius)` checks a UBL document with
+  another identifier with the rules of NLCIUS and a note - they refuse it for its identifier (SI-V20-INV-R000) and
+  check its rest only if the identifier names NLCIUS -; a CII document with another identifier gets no scenario:
+  beyond those of EN 16931, the rules of NLCIUS-CII apply to their two identifiers only. The example
+  `examples/create/nlcius.php` shows what NLCIUS asks for beyond EN 16931: the numbers of the Chamber of Commerce (KVK)
+  of seller and buyer, a buyer or order reference, the street, city and postcode of a Dutch address, a means of
+  payment of the codes 30, 48, 49, 57, 58 or 59.
+
+### Changed
+
+- The specification identifier of NLCIUS, given to another profile, is replaced by the identifier of that profile,
+  like the identifiers of the other profiles of the package. Until 1.7.0 `Profile::XRechnung`, `Profile::Peppol` and
+  `Profile::CiusRo` refused it; `Profile::Core` kept it in UBL and checked the invoice against EN 16931 alone; in CII
+  `Profile::Core` and the profiles of ZUGFeRD / Factur-X kept it, and the rules of FeRD, which take the identifiers of
+  their profile only, refused the invoice.
+- The documentation: the README is a short overview - what the package does, the formats with their calls, a quick
+  start -, the details are on pages of their own in `guide/`: reading, creating, checking and showing an invoice, the
+  errors and how it works. The description of the package names RO e-Factura and NLCIUS.
+
 ## [1.7.0] - 2026-12-10
 
 ### Added
@@ -383,7 +418,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/dealerweb/einvoice/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/dealerweb/einvoice/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/dealerweb/einvoice/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/dealerweb/einvoice/compare/v1.5.0...v1.6.0
