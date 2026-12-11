@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Dealerweb\EInvoice\Render\View;
 
 use Dealerweb\EInvoice\CodeList;
+use Dealerweb\EInvoice\Generation\Codec;
 use Dealerweb\EInvoice\Labels;
 use Dealerweb\EInvoice\Render\Decimal;
 use Dealerweb\EInvoice\Rules;
+use Dealerweb\EInvoice\Syntax;
 use Dealerweb\EInvoice\UnmappedValue;
 
 /**
@@ -565,7 +567,20 @@ final class Lines extends Section
                 }
             }
 
-            $notes[] = $this->codedText($text, $codes[ExtendedFields::LINE_NOTE_CONTENT_CODE] ?? null, $codes[ExtendedFields::LINE_NOTE_SUBJECT_CODE] ?? null);
+            $subject = $codes[ExtendedFields::LINE_NOTE_SUBJECT_CODE] ?? null;
+            // In UBL, EXTENDED-CTC-FR gives the subject code of a line note in its text (#AAI#text): read as the model
+            // reads it (Codec, the text as the document gives it), in a document of that profile read from UBL only -
+            // the preview of a built invoice holds the codes of the model as their element.
+            if ($subject === null && ! $this->invoice->isBuilt() && $this->invoice->syntax() !== Syntax::Cii && $this->invoice->specification()->profile === 'EXTENDED-CTC-FR') {
+                $raw = is_array($leaf) ? ($leaf['value'] ?? null) : $leaf;
+                $parts = Codec::decode('note', is_string($raw) ? $raw : $text);
+                if (isset($parts['#code'])) {
+                    $subject = $parts['#code'];
+                    $text = $this->clean($parts['#text']);
+                }
+            }
+
+            $notes[] = $this->codedText($text, $codes[ExtendedFields::LINE_NOTE_CONTENT_CODE] ?? null, $subject);
         }
 
         return [$notes === [] ? null : implode("\n", $notes), array_values($extras)];

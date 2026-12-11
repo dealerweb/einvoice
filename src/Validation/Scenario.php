@@ -86,7 +86,9 @@ final readonly class Scenario
      * alone. An invoice of the French e-invoicing reform - it names the profile EXTENDED-CTC-FR or gives its
      * processing in a note with the subject code BAR (BR-FR-20) - gets the French rules BR-FR of FNFE-MPE as well,
      * after those of its scenario, as the French validation applies them; the profile EXTENDED-CTC-FR itself is
-     * checked with the rules of FNFE-MPE for it, in place of those of EN 16931 or Factur-X EXTENDED. An invoice of RO
+     * checked with the rules of FNFE-MPE for it, in place of those of EN 16931 or Factur-X EXTENDED, and with the
+     * French rules always - also where it is given and the document names another specification (with a note: the
+     * rules of EXTENDED-CTC-FR check that the identifier is there, not which one it is). An invoice of RO
      * e-Factura in UBL - its identifier begins with the one of CIUS-RO, whose rule BR-RO-001 judges the rest - gets
      * the rules of the Romanian Ministry of Finance as its validator applies them (the profile CIUS-RO), the French
      * rules only with the option frenchRules: a note with the subject code BAR does not add them, the validator of the
@@ -108,7 +110,7 @@ final readonly class Scenario
      */
     public static function select(DOMDocument $document, Syntax $syntax, Specification $specification, ?Profile $profile, string $identifier, bool $hybrid, bool $frenchRules, array $releases): self|string
     {
-        $french = $frenchRules || self::isFrench($document, $syntax, $specification);
+        $french = $frenchRules || $profile === Profile::ExtendedCtcFr || self::isFrench($document, $syntax, $specification);
         $scenario = self::base($document, $syntax, $specification, $profile, $identifier, $hybrid, $french, $releases);
         if ($scenario instanceof self && ! $frenchRules && self::ignoresBar($scenario)) {
             return $scenario;
@@ -215,6 +217,12 @@ final readonly class Scenario
         if ($profile === Profile::CiusRo && $syntax === Syntax::Cii) {
             return "The profile {$profile->label()} needs a UBL document, this one is CII.";
         }
+        if ($profile === Profile::ExtendedCtcFr) {
+            // its rules check that the document has an identifier, not which one
+            return $specification->profile === 'EXTENDED-CTC-FR'
+                ? self::extendedCtcFr($syntax)
+                : self::extendedCtcFr($syntax)->withNotes(['The specification identifier (BT-24) is not the one of EXTENDED-CTC-FR - checked with the rules of EXTENDED-CTC-FR as requested.']);
+        }
 
         // XRechnung, Peppol, CIUS-RO and NLCIUS: the scenario of the profile its identifier names, else the one for the
         // root element that the profile's own identifier selects (not that of an extension of it)
@@ -276,7 +284,9 @@ final readonly class Scenario
             return null;
         }
 
-        return Profile::tryFrom((string) $specification->profile);
+        $profile = Profile::tryFrom((string) $specification->profile);
+
+        return $profile?->isFacturX() === true ? $profile : null;
     }
 
     private static function ferd(Profile $profile): self
@@ -300,7 +310,7 @@ final readonly class Scenario
             Syntax::Cii => 'CII',
         };
 
-        return new self("EXTENDED-CTC-FR ($label)", $base->profile, $base->schema, [self::table()['france']['extended'][$syntax === Syntax::Cii ? 'cii' : 'ubl']]);
+        return new self("EXTENDED-CTC-FR ($label)", Profile::ExtendedCtcFr, $base->schema, [self::table()['france']['extended'][$syntax === Syntax::Cii ? 'cii' : 'ubl']]);
     }
 
     /**

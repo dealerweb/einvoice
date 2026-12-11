@@ -68,7 +68,9 @@ Union Public Licence (EUPL), quoted in resources/france/SOURCE.md.
 resources/compiled/validation/france-ubl.php, france-cii.php, extended-ctc-fr-ubl.php and
 extended-ctc-fr-cii.php are compiled from the Schematron rules of the French e-invoicing reform
 (standard AFNOR XP Z12-012) and of its profile EXTENDED-CTC-FR in the repository
-https://github.com/fnfempe/France_RFE, release v1.4.0.04.
+https://github.com/fnfempe/France_RFE, release v1.4.0.04. The fields of EXTENDED-CTC-FR in
+resources/compiled/cii-tree.php and their places in resources/compiled/ubl-invoice-tree.php and
+ubl-creditnote-tree.php follow Annex A of the standard (version 1.4) of the same release.
 
 Release and files: resources/france/SOURCE.md.
 

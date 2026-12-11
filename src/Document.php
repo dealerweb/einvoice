@@ -25,6 +25,9 @@ use JsonException;
  */
 final class Document
 {
+    /** Written from an invoice of the model (of()), not read from a document. */
+    private bool $built = false;
+
     /**
      * @param list<UnmappedValue> $unmapped
      */
@@ -71,7 +74,20 @@ final class Document
      */
     public static function of(Invoice $invoice): self
     {
-        return self::fromXml($invoice->sourceXml() ?? Generator::preview($invoice));
+        $source = $invoice->sourceXml();
+        $document = self::fromXml($source ?? Generator::preview($invoice));
+        $document->built = $source === null;
+
+        return $document;
+    }
+
+    /**
+     * Whether the document is the preview of an invoice of the model (of()), not one read: it holds what the model
+     * holds, in the syntax the preview chose, whatever specification identifier (BT-24) it names.
+     */
+    public function isBuilt(): bool
+    {
+        return $this->built;
     }
 
     public function syntax(): Syntax

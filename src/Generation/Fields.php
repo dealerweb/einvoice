@@ -357,7 +357,8 @@ final class Fields
      *    EN 16931 and the elements of CII do not always nest alike - the remittance information (BT-83) of the payment
      *    instructions (BG-16) is an element of the settlement, not of the payment means.
      *  - A single value whose element lies in a repeating element (the VAT point date BT-7 in ram:ApplicableTradeTax)
-     *    goes into its first instance - placed after all other fields, so that the instances given (BG-23) exist.
+     *    goes into its first instance - placed after all other fields, so that the instances given (BG-23) exist. So does
+     *    a list of an element that repeats itself there (the identifiers of the payer in the payment means of UBL).
      *  - A list for a field that repeats in EN 16931 but occurs once below this group in the syntax (the credit transfer
      *    accounts BG-17 of the payment instructions BG-16) gives an instance of this group per item, each with the
      *    fields EN 16931 has in the group itself (the payment means code).
@@ -390,7 +391,7 @@ final class Fields
                 $id = $this->resolve($key, $item);
                 $target = $this->target($contexts, $id);
                 $job = [$contexts, $target, $id, $item, $many];
-                if (! $many && $this->attaches($contexts[$target][1], $id)) {
+                if ((! $many || $this->repeats($id)) && $this->attaches($contexts[$target][1], $id)) {
                     $this->deferred[] = $job;
                 } else {
                     $this->placeItem(...$job);

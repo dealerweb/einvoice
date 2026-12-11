@@ -24,10 +24,13 @@ has a script of its own in [`examples/create/`](../examples/create/) (NLCIUS in 
 | RO e-Factura of Romania (CIUS-RO), in UBL only - with the county of a Romanian address and the fiscal codes of seller and buyer ([example](../examples/create/ro-efactura.php)) | `$invoice->toXml(Profile::CiusRo)` |
 | NLCIUS of the Netherlands in UBL (SI-UBL 2.0) - with the numbers of the Chamber of Commerce (KVK) of seller and buyer ([example](../examples/create/nlcius.php)) | `$invoice->toXml(Profile::NlCius)` |
 | NLCIUS of the Netherlands in CII (NLCIUS-CII) | `$invoice->toXml(Profile::NlCius, Syntax::Cii)` |
+| EXTENDED-CTC-FR of the French e-invoicing reform in CII - with the framework of invoicing, the SIREN of the seller and the notes the reform asks for ([example](../examples/create/extended-ctc-fr.php)) | `$invoice->toXml(Profile::ExtendedCtcFr)` |
+| EXTENDED-CTC-FR in UBL | `$invoice->toXml(Profile::ExtendedCtcFr, Syntax::UblInvoice)` |
+| Another profile for the French reform (EN 16931, ZUGFeRD / Factur-X), checked with the French rules BR-FR as well - as an invoice with a note of the subject code BAR is anyway | `$invoice->toXml(Profile::Core, frenchRules: true)` |
 
 Each call writes only what its profile holds: nothing is left out silently, a value the profile has no place for stops
 it with the path of the value and the profiles that have it
-(`seller.contact.name (BT-41) is not a part of the profile BASIC. It is in EN16931, EXTENDED, XRECHNUNG and PEPPOL.`).
+(`seller.contact.name (BT-41) is not a part of the profile BASIC. It is in EN16931, EXTENDED, XRECHNUNG, PEPPOL and EXTENDED-CTC-FR.`).
 And each call checks the invoice by the official rules of its profile and throws `InvalidInvoice` instead of returning
 an invalid document ([Errors](errors.md)). A credit note is the same invoice with a credit note type code
 (`InvoiceTypeCode::CREDIT_NOTE`, 381), written in UBL as UBL CreditNote. MINIMUM and BASIC WL (`Profile::Minimum`,
@@ -115,7 +118,21 @@ $invoice = Invoice::fromArray([                    // the same as array, with th
   the price discount of a line from its gross and net price (or the gross price from the discount), the VAT breakdown
   per category and rate, the totals and the amount due (`$invoice->calculate()`; `toXml()` and `toPdf()` do it with a
   copy - the invoice stays as built). Given values stay, the validator checks them. Decimals are exact, amounts
-  rounded to two decimals half away from zero.
+  rounded to two decimals half away from zero. Only the lines without a subtype or of the subtype `DETAIL` (BT-X-8)
+  count: a group line sums lines of its own, an information line counts for nothing. Written in EXTENDED, a VAT
+  category only such lines have gets an entry of nothing in the VAT breakdown, as the rules of FeRD ask (for B, Split
+  payment, they ask for none and take one); written in EXTENDED-CTC-FR, such an entry is left out, a given one as
+  well, as its rules ask; `calculate()` adds none. A given entry without amounts of a category and rate only such
+  lines have gets amounts of nothing where the calculation is complete (in EXTENDED-CTC-FR one of a category nothing
+  that counts has is left out). In EXTENDED the logistics service charges count as charges of the document (one
+  without its amount or VAT category is left to the validator); a further VAT of a line (`additionalTaxes`) counts
+  with the net amount of the line in the entry of its category and rate that the rest of the invoice or the breakdown
+  given has, and in one of its own where these have none of its category - one without a category in none. The rules
+  of FeRD also count a line or a logistics service charge in an entry where one of its VATs has the category and
+  another the rate; where that makes a difference, they refuse the invoice (BR-FXEXT-S08b). A VAT breakdown given
+  gets the entries of what counts that it lacks where the invoice has lines and the calculation is complete - for a
+  further VAT only as said. An entry calculated takes the text and the code of its exemption reason together, from
+  the first of its items that gives one.
 
 ## What some formats ask for
 
@@ -140,19 +157,29 @@ Beyond EN 16931 (which rules check them, and how: [Checking an invoice](checking
   otherwise, as its official stylesheet does: it checks the number of the seller only where the seller names a legal
   organisation (BR-NL-1), every buyer names its number, also one abroad (BR-NL-10), and every invoice has one of these
   types, whatever the country of its seller (BR-NL-7).
+- **The French e-invoicing reform** asks, among others, for an invoice number of at most 35 characters (BR-FR-01),
+  the notes on the recovery costs, the late payment penalties and the early payment discount or its absence (subject
+  codes `PMT`, `PMD` and `AAB`, BR-FR-05), a framework of invoicing as business process (BT-23: `B1` goods, `S1`
+  services, `M1` both ..., BR-FR-08), the SIREN of the seller as legal registration identifier (scheme `0002`,
+  BR-FR-10) and an electronic address of the buyer (BR-FR-12). EXTENDED-CTC-FR has the fields of Factur-X EXTENDED
+  that Annex A of the standard XP Z12-012 lists (profile F in [`MODEL.md`](../MODEL.md)), in UBL at the places the
+  annex gives them; the total with VAT of a line has none in UBL yet.
 
 ## Checked and added
 
 - **Checked:** the invoice written is checked by the validator in its profile - one that does not meet it is not
   returned (`InvalidInvoice`, see [Errors](errors.md)); Peppol BIS Billing 3.0 and NLCIUS with the rules of the
-  release in force on the day, CIUS-RO as the validator of the Romanian Ministry of Finance checks it
+  release in force on the day, CIUS-RO as the validator of the Romanian Ministry of Finance checks it,
+  EXTENDED-CTC-FR - and an invoice of another profile given `frenchRules: true` - with the French rules BR-FR
   ([Checking an invoice](checking.md)). ZUGFeRD /
   Factur-X EN 16931 has to pass as well the scenario EN16931 (CII) of the KoSIT validator - the CII schema D16B and
   the rules of CEN -, with which a recipient may check its XML on its own; the report of a refusal there says so.
   Before that, an unknown property, a value of the wrong kind (a number that is no decimal, an item of a list that is
   no object of its class - also in a list filled by assignment), a field outside the profile, more items than the
   profile allows, a field the syntax has no place for (the sub lines of the XRechnung extension in CII, the
-  extensions of ZUGFeRD / Factur-X in UBL) stop it with the path of the value
+  extensions of ZUGFeRD / Factur-X in UBL), two values for one element (the reason code of an allowance or charge and
+  the code of a tax other than VAT, BT-105 and BT-177, which CII and UBL hold in one element) stop it with the path of
+  the value
   (`seller.roleCode (BT-X-543) is not a part of the profile XRECHNUNG. It is in EXTENDED.`,
   `lines.0.typeCode has no place in UBL.`,
   `lines.0: array is no Line - give an object of the model, or build the invoice with fromArray().`).
@@ -170,12 +197,19 @@ Beyond EN 16931 (which rules check them, and how: [Checking an invoice](checking
   the schema. An identifier with a scheme becomes a GlobalID, an account number that is no IBAN a ProprietaryID. In
   UBL: the tax scheme `VAT` (`FC` for the tax number), the currency of every amount, the document type code `130` of
   an invoiced object, the order reference `NA` beside a sales order reference and the card network `NA` - which UBL
-  requires and EN 16931 has no field for -, the specification identifier of the XRechnung extension for an XRechnung
-  with content of the extension (sub lines, third party payments).
-- **UBL in its own way:** the subject code of a note is written as `#AAI#text`; a credit note has its due date in its
-  payment means (UBL 2.1 CreditNote has no due date of its own) and its project reference as a document reference of
-  type `50`; the department of a contact becomes its name where no person is named (a department next to a person
-  has no place); the gross price shares the base quantity of the net price (a different one has no place).
+  requires and EN 16931 has no field for -, in EXTENDED-CTC-FR the order line `NA` beside a line of a sales order, the
+  specification identifier of the XRechnung extension for an XRechnung with content of the extension (sub lines,
+  third party payments).
+- **UBL in its own way:** the subject code of a note is written as `#AAI#text` - in the form of the codes of UNTDID
+  4451, a capital letter and two capital letters or digits (`AAI`, `GS7`); another would be read back as part of the
+  text and is refused; a credit note has its due date in its payment means (UBL 2.1 CreditNote has no due date of its
+  own) and its project reference as a document reference of type `50`; the department of a contact becomes its name
+  where no person is named (a department next to a person has no place); the gross price shares the base quantity of
+  the net price (a different one has no place). In EXTENDED-CTC-FR, as Annex A of XP Z12-012 places them: the subject
+  code of a line note as `#AAI#text`, the seller of a line as the manufacturer of its item, the parent line of a line
+  as a billing reference to the invoice itself, the VAT point date code of a line in the period of the line - which
+  then needs its start or end date (BR-CO-20); what EXTENDED repeats and UBL has once (a second contact, further
+  payment terms) has no place.
 
 ## Profiles and syntaxes
 
@@ -189,6 +223,7 @@ The second argument of `toXml()` chooses the syntax, where a profile has both:
 | `Peppol` | the CII schema D16B of the KoSIT validator (if `syntax` is given) | UBL 2.1 (unless `syntax` is given) |
 | `CiusRo` | none: the rules of RO e-Factura are published for UBL only | UBL 2.1, the fields of EN 16931 |
 | `NlCius` | the CII schema D16B of the KoSIT validator (if `syntax` is given) | UBL 2.1 (unless `syntax` is given), the fields of EN 16931 |
+| `ExtendedCtcFr` | the schema of FeRD for EXTENDED, the fields of EXTENDED-CTC-FR (unless `syntax` is given) | UBL 2.1, the places of Annex A of XP Z12-012 (if `syntax` is given) |
 
 EN 16931 itself is the same invoice in both syntaxes: `En16931` is the name of its profile in ZUGFeRD / Factur-X,
 `Core` the name the validator gives the rules of CEN alone - either writes it, in the syntax given. In UBL a credit
@@ -214,7 +249,7 @@ given (the layout of `PdfRenderer`, see [Showing an invoice](showing.md)):
   DejaVu Sans (Latin, Greek, Cyrillic): Chinese, Japanese or Korean characters and emoji it cannot show, and the PDF
   then misses PDF/A.
 - Encrypted and signed PDFs are refused - writing the invoice into a signed PDF would break the signature. Peppol BIS
-  Billing 3.0 and NLCIUS are XML only, RO e-Factura is UBL.
+  Billing 3.0, NLCIUS and EXTENDED-CTC-FR are XML only, RO e-Factura is UBL.
 
 Checked with veraPDF (PDF/A) and Mustang (PDF/A and the embedded invoice): the invoice of every profile and the 61
 PDFs of the FeRD examples with their XML written into them pass both.

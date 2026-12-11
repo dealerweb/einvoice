@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Dealerweb\EInvoice\Model;
 
 use DateTimeInterface;
+use Dealerweb\EInvoice\Generation\Codec;
 use Dealerweb\EInvoice\Generation\Fields;
 use Dealerweb\EInvoice\Generation\Tree;
 use Dealerweb\EInvoice\Invoice;
+use Dealerweb\EInvoice\Rules;
 use InvalidArgumentException;
 
 /**
@@ -43,8 +45,11 @@ final class FieldWriter
      *                        PEPPOL in CII; CORE, XRECHNUNG or PEPPOL in UBL
      * @param string|null $name the profile as the messages name it, where it writes in the part of another (CIUS-RO
      *                          in CORE)
+     * @param bool $preview written to be shown (Generator::preview()): the VAT breakdown as the invoice gives it, with
+     *                      no entry the rules of a profile ask for or refuse; a subject code of a note goes into its
+     *                      text as it is
      */
-    public function __construct(private readonly Tree $tree, private readonly string $profile, ?string $name = null)
+    public function __construct(private readonly Tree $tree, private readonly string $profile, ?string $name = null, private readonly bool $preview = false)
     {
         $this->mapping = Mapping::of($tree);
         $this->profileName = $name ?? $profile;
@@ -61,7 +66,14 @@ final class FieldWriter
     {
         $invoice->checkItems();
         $invoice = clone $invoice;
-        Calculator::complete($invoice);
+        // The rules of Factur-X EXTENDED ask the VAT breakdown for the category of every line, those of EXTENDED-CTC-FR
+        // for the categories of what counts only (Calculator::complete()).
+        Calculator::complete($invoice, match (true) {
+            $this->preview => null,
+            $this->profile === 'EXTENDED' => Calculator::EVERY_CATEGORY,
+            $this->profile === 'EXTENDED-CTC-FR' => Calculator::COUNTED_CATEGORIES,
+            default => null,
+        });
         foreach ($invoice->lines as $line) {
             $this->prices($line);
         }
@@ -379,10 +391,18 @@ final class FieldWriter
             throw new InvalidArgumentException("$path: " . get_debug_type($value) . ' is no value.');
         }
         try {
-            return Fields::text($this->tree, $id, $value);
+            $text = Fields::text($this->tree, $id, $value);
         } catch (InvalidArgumentException $e) {
             throw new InvalidArgumentException($path . substr($e->getMessage(), strlen($id)), 0, $e);
         }
+        // A subject code written into the text of a note (UBL: #AAI#text) is read back as such only in the form of the
+        // codes of UNTDID 4451 (Codec::decode()) - refused here with its path, the TreeWriter refuses it by its id.
+        $row = $this->tree->node($id);
+        if (! $this->preview && ($row['virtual'] ?? false) && $row['name'] === '#code' && $text !== '' && preg_match('/^' . Codec::CODE . '\z/', $text) !== 1) {
+            throw new InvalidArgumentException("$path ($id): \"" . Rules::excerpt($text) . '" does not look like a subject code of UNTDID 4451 (AAI, GS7) - it is written into the text (#AAI#text) and would not be read back as a code.');
+        }
+
+        return $text;
     }
 
     /**

@@ -48,7 +48,7 @@ The rules come from the specification identifier (BT-24):
 | ZUGFeRD / Factur-X EN 16931: EN 16931 (`urn:cen.eu:en16931:2017`) in the XML of a ZUGFeRD / Factur-X PDF | `En16931` | FeRD schema EN16931 | FeRD rules EN16931 |
 | EN 16931 as XML of its own, UBL or CII | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) |
 | Peppol BIS Billing 3.0 (UBL or CII): every identifier that begins with the one of Peppol | `Peppol` | UBL 2.1 / CII D16B | the release of Peppol BIS Billing 3.0 in force on the day of the check, or the one given: the package's own implementation of its rules, with the rules of EN 16931 (CEN) in the version of the release ([below](#peppol-bis-billing-30)) |
-| Factur-X EXTENDED-CTC-FR of the French e-invoicing reform (UBL or CII) | `Core` / `Extended` | UBL 2.1 / FeRD schema EXTENDED | the rules of FNFE-MPE for the profile and the French rules BR-FR ([below](#the-french-e-invoicing-reform)) |
+| Factur-X EXTENDED-CTC-FR of the French e-invoicing reform (UBL or CII) | `ExtendedCtcFr` | UBL 2.1 / FeRD schema EXTENDED | the rules of FNFE-MPE for the profile and the French rules BR-FR ([below](#the-french-e-invoicing-reform)) |
 | RO e-Factura of Romania (CIUS-RO, UBL): every identifier that begins with the one of CIUS-RO | `CiusRo` | UBL 2.1 | the rules of CIUS-RO and of EN 16931 in the version of the Romanian Ministry of Finance and the check of the identifiers of seller and buyer, as its validator applies them ([below](#ro-e-factura-romania)) |
 | NLCIUS of the Netherlands (UBL, SI-UBL 2.0): every identifier that begins with the one of NLCIUS, whitespace around it aside - with the rules of its extension G-account where it begins with the identifier of that | `NlCius` | UBL 2.1 | the rules of SI-UBL 2.0 (or G-account) of the Nederlandse Peppol Autoriteit with the rules of EN 16931 in their version, of the release in effect on the day of the check or the one given ([below](#nlcius-netherlands)) |
 | NLCIUS of the Netherlands (CII, NLCIUS-CII): the identifier of NLCIUS or of its extension G-account, whitespace around it aside | `NlCius` | CII D16B | the rules of NLCIUS-CII of the Nederlandse Peppol Autoriteit with the rules of EN 16931 in their version, likewise |
@@ -61,8 +61,8 @@ identifier of EN 16931 is therefore an invoice of EN 16931, checked like the KoS
 VAT category B (split payment) - apply to the XML of a ZUGFeRD / Factur-X PDF, or with `Profile::En16931`.
 
 A given profile decides instead - `Profile::Core` checks a CII document like the KoSIT validator's scenario
-"EN16931 (CII)", `Profile::XRechnung`, `Profile::Peppol`, `Profile::CiusRo` (UBL only) and `Profile::NlCius` a
-document with another identifier with the rules of the profile and a note. The rules of NLCIUS refuse a UBL document
+"EN16931 (CII)", `Profile::XRechnung`, `Profile::Peppol`, `Profile::CiusRo` (UBL only), `Profile::NlCius` and
+`Profile::ExtendedCtcFr` a document with another identifier with the rules of the profile and a note. The rules of NLCIUS refuse a UBL document
 with another identifier for it (SI-V20-INV-R000) and check its rest only if the identifier names NLCIUS; with
 `Profile::NlCius` a CII document with another identifier gets no scenario - beyond those of EN 16931, the rules of
 NLCIUS-CII apply to their two identifiers only.
@@ -104,6 +104,9 @@ or a note with the subject code BAR (in UBL `#BAR#` in its notes) - is checked w
 "EN16931 (UBL Invoice) + French rules BR-FR (FNFE-MPE 1.4.0.04)"). An invoice without such a note does not show
 whether it falls under the reform - the standard itself says there is no simple rule -, so
 `new Validator(frenchRules: true)` applies the French rules to every invoice, as a platform of the reform does.
+`$invoice->toXml(Profile::ExtendedCtcFr)` writes an invoice of EXTENDED-CTC-FR, in CII or UBL;
+`toXml($profile, frenchRules: true)` checks an invoice of another profile with the French rules as well
+([Creating an invoice](creating.md)).
 
 ## RO e-Factura (Romania)
 

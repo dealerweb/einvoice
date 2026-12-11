@@ -36,6 +36,9 @@ final class NodeReader
     /** @var list<string> the values the model has no place for */
     private array $unread = [];
 
+    /** The profile the document names (BT-24), for the defaults that stand for no value in some profiles only. */
+    private ?string $profile = null;
+
     private readonly Mapping $mapping;
 
     public function __construct(private readonly Tree $tree)
@@ -45,10 +48,12 @@ final class NodeReader
 
     /**
      * @param list<Node> $nodes the children of the root element
+     * @param string|null $profile the profile the document names by its specification identifier (TreeReader::profile())
      */
-    public function read(array $nodes): Invoice
+    public function read(array $nodes, ?string $profile = null): Invoice
     {
         $this->unread = [];
+        $this->profile = $profile;
         $invoice = new Invoice();
         $this->children($invoice, $nodes, [], '');
         self::normalize($invoice);
@@ -85,37 +90,59 @@ final class NodeReader
                 $nodeChain[] = [$key, $counts[$key] - 1];
                 $nodePath .= "[{$counts[$key]}]";
             }
+            $placed = true;
             if ($node->value !== null && $this->tree->isLeaf($node->id) && ! isset($row['fixed']) && ! $this->derived($node->id)) {
-                $this->value($invoice, $node, $nodeChain, $nodePath);
+                $placed = $this->value($invoice, $node, $nodeChain, $nodePath);
             }
-            // The attributes of an element lie below it, in its instance.
-            $this->children($invoice, $node->children, $nodeChain, $nodePath);
+            if ($placed) {
+                // The attributes of an element lie below it, in its instance.
+                $this->children($invoice, $node->children, $nodeChain, $nodePath);
+                continue;
+            }
+            // The attributes of a value without a place describe that value: the scheme of a second identifier is
+            // not the one of the first.
+            foreach ($node->children as $child) {
+                $childRow = $this->tree->node($child->id);
+                if ($child->value !== null && ! isset($childRow['fixed']) && ! $this->derived($child->id) && ! $this->filledIn($child)) {
+                    $this->unread[] = "$nodePath/{$childRow['name']} = " . self::show($child->value);
+                }
+            }
         }
     }
 
     /**
-     * @param list<array{0: string, 1: int}> $chain
+     * What the writer fills in: a value the syntax requires without a field of the model, or the default that stands
+     * for no value - where it does in the profile of the document.
      */
-    private function value(Invoice $invoice, Node $node, array $chain, string $path): void
+    private function filledIn(Node $node): bool
     {
         $row = $this->tree->node($node->id);
+
+        return isset($row['default'])
+            && (($this->targets()[$this->tree->field($node->id)] ?? []) === [] || trim((string) $node->value) === $row['default'])
+            && in_array($this->profile, $row['defaultIn'] ?? [$this->profile], true);
+    }
+
+    /**
+     * @param list<array{0: string, 1: int}> $chain
+     *
+     * @return bool false where the value has no place in the model (unread() names it)
+     */
+    private function value(Invoice $invoice, Node $node, array $chain, string $path): bool
+    {
         $targets = $this->targets()[$this->tree->field($node->id)] ?? [];
-        if (isset($row['default']) && ($targets === [] || trim((string) $node->value) === $row['default'])) {
-            // What the writer fills in: a value the syntax requires without a field of the model, or the default that
-            // stands for no value.
-            return;
+        if ($this->filledIn($node)) {
+            return true;
         }
         $value = $this->text($node, $path);
         if ($value === null) {
-            return;
+            return true;
         }
         $duplicate = false;
         foreach ($targets as $target) {
             $indices = self::indices($target, $chain);
             if ($indices !== null) {
-                $this->set($invoice, $target, $indices, $value, $path);
-
-                return;
+                return $this->set($invoice, $target, $indices, $value, $path);
             }
             // Once in the model, repeated in the document: the same value again is no loss.
             $duplicate = $duplicate || self::holds($invoice, $target, self::indices($target, $chain, true), $value);
@@ -123,6 +150,8 @@ final class NodeReader
         if (! $duplicate) {
             $this->unread[] = "$path = " . self::show($value);
         }
+
+        return $duplicate;
     }
 
     /**
@@ -174,8 +203,10 @@ final class NodeReader
      *
      * @param Target $target
      * @param list<int> $indices
+     *
+     * @return bool false where the property holds another value already (unread() names it)
      */
-    private function set(Invoice $invoice, array $target, array $indices, mixed $value, string $path): void
+    private function set(Invoice $invoice, array $target, array $indices, mixed $value, string $path): bool
     {
         $object = $invoice;
         $next = 0;
@@ -203,14 +234,16 @@ final class NodeReader
             ksort($values);
             $object->$property = array_values($values);
 
-            return;
+            return true;
         }
         if ($object->$property !== null) {
             $this->unread[] = "$path = " . self::show($value) . ' (a second value)';
 
-            return;
+            return false;
         }
         $object->$property = $value;
+
+        return true;
     }
 
     /**

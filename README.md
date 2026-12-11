@@ -6,16 +6,17 @@
 [![License](https://img.shields.io/packagist/l/dealerweb/einvoice)](https://github.com/dealerweb/einvoice/blob/main/LICENSE)
 
 **E-invoicing in pure PHP** - validator, viewer and generator for the electronic invoices of EN 16931 (in Germany:
-E-Rechnung): XRechnung, ZUGFeRD / Factur-X, Peppol BIS Billing 3.0, RO e-Factura of Romania and NLCIUS of the
-Netherlands, in UBL and CII, as XML or as ZUGFeRD / Factur-X PDF. With the verdicts of the official validators - no
-Java, no XSLT processor.
+E-Rechnung): XRechnung, ZUGFeRD / Factur-X, Peppol BIS Billing 3.0, RO e-Factura of Romania, NLCIUS of the
+Netherlands and EXTENDED-CTC-FR of the French e-invoicing reform, in UBL and CII, as XML or as ZUGFeRD / Factur-X PDF.
+With the verdicts of the official validators - no Java, no XSLT processor.
 
 - **Read** an XML invoice or a ZUGFeRD / Factur-X PDF into one model, every field under a readable name:
   `$invoice->buyer->address->city`.
 - **Check** it with the rules of its format, with the verdicts of the official validators.
 - **Show** it as a readable PDF or HTML page in German, English, French, Dutch, Croatian or Romanian.
-- **Create** the XML of XRechnung, ZUGFeRD / Factur-X, EN 16931, Peppol BIS, RO e-Factura and NLCIUS and the
-  ZUGFeRD / Factur-X PDF (PDF/A-3), from your own PDF or without one - checked before it is returned.
+- **Create** the XML of XRechnung, ZUGFeRD / Factur-X, EN 16931, Peppol BIS, RO e-Factura, NLCIUS and
+  EXTENDED-CTC-FR and the ZUGFeRD / Factur-X PDF (PDF/A-3), from your own PDF or without one - checked before it is
+  returned.
 
 Only the XML is the original invoice - anything rendered from it is a reading aid. The online demo
 [www.dealerweb.de/einvoice](https://www.dealerweb.de/einvoice) checks an invoice - XML or ZUGFeRD / Factur-X PDF - with
@@ -33,7 +34,7 @@ Every format is read, checked and shown; the last column writes it.
 | Peppol BIS Billing 3.0 | UBL, CII | the rules of the release in force on the day - an own implementation with the verdicts of the official ones | `toXml(Profile::Peppol)` |
 | RO e-Factura of Romania (CIUS-RO) | UBL | the rules of the Romanian Ministry of Finance, as its validator applies them | `toXml(Profile::CiusRo)` |
 | NLCIUS of the Netherlands (SI-UBL 2.0, NLCIUS-CII) | UBL, CII | the rules of the Nederlandse Peppol Autoriteit of the release in effect on the day | `toXml(Profile::NlCius)` |
-| The French e-invoicing reform (EXTENDED-CTC-FR, the rules BR-FR) | UBL, CII | the rules of FNFE-MPE | - |
+| The French e-invoicing reform (EXTENDED-CTC-FR, the rules BR-FR) | UBL, CII | the rules of FNFE-MPE | `toXml(Profile::ExtendedCtcFr)` |
 | Another specification of EN 16931 (Peppol BIS Self-Billing, another CIUS) | UBL, CII | the rules of CEN | - |
 
 Every call, also of the other profiles of ZUGFeRD / Factur-X and of XRechnung in a PDF:

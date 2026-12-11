@@ -16,6 +16,12 @@ use InvalidArgumentException;
 final class Codec
 {
     /**
+     * A subject code as a note gives it in its text: the form of the codes of UNTDID 4451, a capital letter and two
+     * capital letters or digits (AAI, GS7).
+     */
+    public const CODE = '[A-Z][A-Z0-9]{2}';
+
+    /**
      * The text of an element from the values of its parts.
      *
      * @param array<string, string> $parts the values by the name of their part
@@ -36,7 +42,7 @@ final class Codec
     public static function decode(string $codec, string $text): array
     {
         return match ($codec) {
-            'note' => preg_match('/^#([A-Z]{3})#(.*)$/s', $text, $match) === 1 ? ['#code' => $match[1], '#text' => $match[2]] : ['#text' => $text],
+            'note' => preg_match('/^#(' . self::CODE . ')#(.*)$/s', $text, $match) === 1 ? ['#code' => $match[1], '#text' => $match[2]] : ['#text' => $text],
             default => throw new InvalidArgumentException("Unknown codec $codec."),
         };
     }

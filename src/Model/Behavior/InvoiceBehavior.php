@@ -122,39 +122,43 @@ trait InvoiceBehavior
 
     /**
      * The invoice as XML of a profile: ZUGFeRD / Factur-X (MINIMUM to EXTENDED), XRechnung, EN 16931, Peppol BIS
-     * Billing 3.0, CIUS-RO of RO e-Factura or NLCIUS - completed (calculate(), with a copy) and checked by the
-     * validator: an invoice that does not meet its profile is not returned; ZUGFeRD / Factur-X EN 16931 has to pass as
-     * well the scenario EN16931 (CII) of the KoSIT validator, with which a recipient may check its XML. For more
-     * options (the fields by their ids, no validation) see Generator.
+     * Billing 3.0, CIUS-RO of RO e-Factura, NLCIUS or EXTENDED-CTC-FR of the French e-invoicing reform - completed
+     * (calculate(), with a copy) and checked by the validator: an invoice that does not meet its profile is not
+     * returned; ZUGFeRD / Factur-X EN 16931 has to pass as well the scenario EN16931 (CII) of the KoSIT validator, with
+     * which a recipient may check its XML. For more options (the fields by their ids, no validation) see Generator.
      *
      * @param Syntax|null $syntax CII or UBL (Syntax::UblInvoice - a credit note is written as UBL CreditNote by its
-     *                            type) where the profile has both; by default CII for ZUGFeRD / Factur-X and
-     *                            XRechnung, UBL for Peppol and NLCIUS; CIUS-RO is UBL only
+     *                            type) where the profile has both; by default CII for ZUGFeRD / Factur-X, XRechnung
+     *                            and EXTENDED-CTC-FR, UBL for Peppol and NLCIUS; CIUS-RO is UBL only
+     * @param bool $frenchRules check with the French rules BR-FR as well - an invoice for the French e-invoicing reform
+     *                          in another profile than EXTENDED-CTC-FR, which has them anyway, that gives no note with
+     *                          the subject code BAR
      * @throws InvalidArgumentException a value has no place in the profile or the syntax, or is of the wrong kind - the
      *                                  message names its path
      * @throws InvalidInvoice the validator rejects the invoice (report())
      */
-    public function toXml(Profile $profile, ?Syntax $syntax = null): string
+    public function toXml(Profile $profile, ?Syntax $syntax = null, bool $frenchRules = false): string
     {
-        return (new Generator($profile, syntax: $syntax))->xml($this);
+        return (new Generator($profile, syntax: $syntax, frenchRules: $frenchRules))->xml($this);
     }
 
     /**
      * The invoice as ZUGFeRD / Factur-X PDF - a PDF/A-3 with the XML embedded, which a person reads and a program
      * processes: the invoice rendered in the language given, or your own PDF of it. Written and checked as by toXml(),
      * in CII - the syntax such a PDF holds; a profile of ZUGFeRD / Factur-X, EN 16931 or XRechnung (Peppol BIS,
-     * CIUS-RO and NLCIUS have no PDF).
+     * CIUS-RO, NLCIUS and EXTENDED-CTC-FR have no PDF).
      *
      * @param string $language de, en, fr, nl, hr or ro - of the rendered invoice
      * @param string|null $pdf your own PDF of the invoice to carry the XML instead of the rendered one; it has to meet
      *                         PDF/A-3 itself (fonts embedded, no JavaScript)
+     * @param bool $frenchRules check with the French rules BR-FR as well, as toXml()
      * @throws InvalidArgumentException a value has no place in the profile, a profile without PDF, an unknown language
      * @throws InvalidInvoice the validator rejects the invoice (report())
      * @throws InvalidPdf your PDF cannot be read, is encrypted or signed
      */
-    public function toPdf(Profile $profile, string $language = 'en', ?string $pdf = null): string
+    public function toPdf(Profile $profile, string $language = 'en', ?string $pdf = null, bool $frenchRules = false): string
     {
-        return (new Generator($profile, syntax: Syntax::Cii))->pdf($this, $pdf, $language);
+        return (new Generator($profile, syntax: Syntax::Cii, frenchRules: $frenchRules))->pdf($this, $pdf, $language);
     }
 
     /**

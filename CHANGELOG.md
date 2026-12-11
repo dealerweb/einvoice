@@ -7,6 +7,113 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-11
+
+### Added
+
+- `Profile::ExtendedCtcFr`, the profile EXTENDED-CTC-FR of the French e-invoicing reform (standard AFNOR XP Z12-012):
+  `$invoice->toXml(Profile::ExtendedCtcFr)` writes an invoice or credit note of the profile in CII, with
+  `Syntax::UblInvoice` in UBL, checked with the rules of FNFE-MPE for the profile and the French rules BR-FR. In CII
+  the profile has the fields of Factur-X EXTENDED that Annex A of the standard (version 1.4) lists - those of the
+  column EXTENDED-CTC-FR of the field list of Factur-X that the annex lists as well and some the annex adds, such as
+  the dates of the order, contract and despatch references and the exchange rate to the VAT currency -, in UBL the
+  places the annex gives
+  them: the invoicer and the invoicee, the agents of seller and buyer (`salesAgent`, `buyerAgent`), the payer of a
+  direct debit, the seller of a line as the manufacturer of its item, the parent line of a line as a billing
+  reference to the invoice itself, the subject code of a line note (`#AAI#text`), more invoiced object identifiers and
+  line notes. The total with VAT of a line has no place in UBL yet (the annex: a later version). XML only: a PDF is
+  refused. The example
+  `examples/create/extended-ctc-fr.php` shows what the reform asks for beyond EN 16931: the framework of invoicing,
+  the notes on recovery costs, late payment penalties and early payment discount, the SIREN of the seller, an
+  electronic address of the buyer.
+- `frenchRules: true` for `toXml()`, `toPdf()` and `Generator`: the invoice written is checked with the French rules
+  BR-FR as well, as `new Validator(frenchRules: true)` checks it - for an invoice of the French reform in another
+  profile that gives no note with the subject code BAR.
+- A UBL invoice that names EXTENDED-CTC-FR is read completely: the places of UBL that only the profile has are read
+  from such an invoice. In any other UBL invoice these elements stay in `unread()`, as before - but for a second value
+  of a field EN 16931 has once (under Changed).
+
+### Changed
+
+- `Report::profile()` of an invoice of EXTENDED-CTC-FR is `Profile::ExtendedCtcFr` (was `Profile::Extended` in CII,
+  `Profile::Core` in UBL). `Validator::validate($xml, Profile::ExtendedCtcFr)` checks a document with another
+  identifier with the rules of the profile and a note.
+- The specification identifier of EXTENDED-CTC-FR, given to another profile, is replaced by the identifier of that
+  profile, like the identifiers of the other profiles of the package. Until 1.8.0 `Profile::XRechnung`,
+  `Profile::Peppol`, `Profile::CiusRo` and `Profile::NlCius` refused it; `Profile::Core` kept it in UBL and checked the
+  invoice against EN 16931 and the French rules BR-FR; in CII `Profile::Core` and the profiles of ZUGFeRD / Factur-X
+  kept it, and the rules of FeRD, which take the identifiers of their profile only, refused the invoice.
+- The messages of the writer name EXTENDED-CTC-FR among the profiles that have a field
+  (`... It is in EN16931, EXTENDED, XRECHNUNG, PEPPOL and EXTENDED-CTC-FR.`). A value that has a place in UBL in
+  EXTENDED-CTC-FR only is refused in another profile as not a part of it
+  (`lines.0.vatExemptionReason (BT-X-96) is not a part of the profile CORE. It is in EXTENDED-CTC-FR.`), a second
+  invoiced object identifier or line note as one more than the profile allows
+  (`lines.0.additionalNotes: at most 1 in the profile CORE, 2 given.`) - until 1.8.0 both were
+  "... has no place in UBL.".
+- A second value of a field that EN 16931 has once and EXTENDED-CTC-FR repeats in UBL - an invoiced object identifier
+  (BT-18), an identifier of the buyer or the payee (BT-46, BT-60), an object identifier or a note of a line (BT-128,
+  BT-127) - is read into its list from any UBL invoice (`additionalInvoicedObjects`, `buyer->identifiers`,
+  `payee->identifiers`, `additionalObjectIdentifiers` and `additionalNotes` of the line), as from CII; until 1.8.0 it
+  stayed in `unread()`. Such an invoice breaks a rule of EN 16931 in UBL (UBL-SR-04, UBL-SR-16, UBL-SR-20, UBL-SR-52,
+  UBL-SR-34); written in a profile that has the field once, it is refused
+  (`buyer.identifiers: at most 1 in the profile CORE, 2 given.`), where 1.8.0 wrote the first value - with the scheme
+  of the second where only the second gave one (under Fixed).
+- A UBL invoice of EXTENDED-CTC-FR, read with this version, has its French data in the model: written in a profile
+  without them, it is refused with the first value that has no place there
+  (`lines.0.vatExemptionReason (BT-X-96) is not a part of the profile CORE. It is in EXTENDED-CTC-FR.`), where 1.8.0
+  left the data in `unread()` and wrote the rest; written as EXTENDED-CTC-FR, or as EXTENDED in CII, it keeps them.
+
+### Fixed
+
+- `calculate()` and the writer count only the lines without a subtype or of the subtype `DETAIL` (BT-X-8) towards the
+  sum of the line net amounts and the taxable amounts of the VAT breakdown, as the rules of Factur-X EXTENDED and
+  EXTENDED-CTC-FR count them (BR-FXEXT-CO-10, BR-FREXT-CO-10): a group line (`GROUP`) sums lines of its own, an
+  information line (`INFORMATION`) counts for nothing. Written in EXTENDED, a VAT category only such lines have gets
+  an entry of nothing in the VAT breakdown, with the exemption reason of the first of them that gives one, as the
+  rules of FeRD ask (BR-FXEXT-S-01 and its siblings of the other categories read every line; for B, Split payment,
+  they ask for none and take one); written in EXTENDED-CTC-FR, such an entry is left out, a given one as well (an
+  invoice read from EXTENDED), as the rules of FNFE-MPE ask (BR-FREXT-S-01 and its siblings); `calculate()` adds
+  none. A given entry without its amounts of a category and rate only such lines have gets amounts of nothing, where
+  the calculation is complete. Until 1.8.0 such lines were counted with their amounts - an invoice with a group line
+  of an amount whose totals were left to the calculation was refused (BR-FXEXT-CO-10, BR-FXEXT-S08b).
+- `calculate()` and the writer count the logistics service charges of EXTENDED (`logisticsServiceCharges`, BG-X-42)
+  as charges of the document - in the sum of charges (BT-108), the total without VAT and the VAT breakdown, as the
+  rules of FeRD do (BR-FXEXT-CO-12, BR-FXEXT-CO-13, BR-FXEXT-S08b); one without its amount or VAT category is left to
+  the validator, which names what it lacks. A further VAT of a line (`additionalTaxes`, EXTENDED) counts with the net
+  amount of the line in the entry of its category and rate that the rest of the invoice or the breakdown given has
+  (BR-FXEXT-S08b reads a line at each of its VAT), and in an entry of its own where these have none of its category
+  (BR-FXEXT-Z-01 and its siblings) - in no new entry of another rate of a category they have, whatever the order of
+  the lines; one without a category (EXTENDED has the category of a line tax 0..1) is in no entry. The rules of FeRD
+  also count a line or a logistics service charge in an entry where one of its VATs has the category and another the
+  rate (BR-FXEXT-S08b); where that makes a difference, they refuse the invoice. Until 1.8.0 both were left out: an
+  invoice with them whose totals were left to the calculation was refused where the rules count them, and the VAT
+  breakdown and totals of one the rules accepted without them can now differ. A breakdown given that lacks the
+  category and rate of a logistics service charge, or the category of a further VAT (in an invoice the rules accept,
+  only B, Split payment, for which no rule asks for an entry), gets an entry for it where the calculation is
+  complete, as for a line or a charge; where the totals are given too and that entry carries VAT, the validator
+  names the difference (BR-CO-14) - 1.8.0 wrote such an invoice as it was read.
+- An entry of the VAT breakdown that `calculate()` and the writer make takes the text and the code of its exemption
+  reason (BT-120, BT-121) together, from the first of its items that gives one; a VAT of a line or a tax of a
+  logistics service charge repeated with the same category and rate gives its reason where the first gives none.
+  Until 1.8.0 each came from the first item that gave it: an entry could pair the text of one line with the code of
+  another.
+- A subject code of a note that does not have the form of the codes of UNTDID 4451 - a capital letter and two
+  capital letters or digits (`AAI`, `GS7`) - is refused when an invoice is written in UBL: UBL holds the code in the
+  text of the note (`#AAI#text`), and only such a code is read back as a code - until 1.8.0 another became part of
+  the text. `GS7` is read back and shown as the code of its note; until 1.8.0 it stayed part of the text. In CII the
+  code has an element of its own. In an invoice of EXTENDED-CTC-FR read from UBL, the display shows a code that a
+  line note gives in its text (`#AAI#text`) by its name, read as the model reads it; until 1.8.0 it showed the text
+  as it is. In every other invoice, and in a built one, such a text stays text.
+- MODEL.md names no profile in CII for the type of a third party payment and EXTENDED only for its amount and
+  description: the XRechnung extension has them in UBL only. Until 1.8.0 it named XRechnung in CII as well.
+- A second value of a field that EN 16931 has once, read from a UBL invoice into `unread()`, keeps its attributes: a
+  scheme given to the second value only goes to `unread()` with it. Until 1.8.0 it became the scheme of the first
+  value (the legal registration identifiers of seller and buyer, BT-30 and BT-47, the identifier of the delivery
+  location, BT-71, and the identifiers of buyer and payee, BT-46 and BT-60, which are read into their lists now).
+- The validator is faster on large invoices, with no more memory: below an element with many children - the lines
+  of an invoice - the elements of a name are looked up once. The French rules BR-FR in UBL ask every line for an
+  element of the invoice - 4,000 lines took 21 s, now 1.8 s.
+
 ## [1.8.0] - 2026-12-10
 
 ### Added
@@ -418,7 +525,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/dealerweb/einvoice/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/dealerweb/einvoice/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/dealerweb/einvoice/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/dealerweb/einvoice/compare/v1.6.0...v1.6.1

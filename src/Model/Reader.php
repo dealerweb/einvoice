@@ -60,8 +60,12 @@ final class Reader
         $elements = new TreeReader($tree);
         $nodes = $elements->read($document);
         $reader = new NodeReader($tree);
-        $invoice = $reader->read($nodes);
-        $outside = $syntax === Syntax::Cii ? 'ZUGFeRD / Factur-X EXTENDED' : 'EN 16931 and the XRechnung extension in UBL';
+        $invoice = $reader->read($nodes, $elements->profile());
+        $outside = match (true) {
+            $syntax === Syntax::Cii => 'ZUGFeRD / Factur-X EXTENDED',
+            $elements->profile() === 'EXTENDED-CTC-FR' => 'EN 16931, the XRechnung extension and EXTENDED-CTC-FR in UBL',
+            default => 'EN 16931 and the XRechnung extension in UBL',
+        };
         $this->unread = [
             ...array_map(static fn(string $path): string => "$path - not an element of $outside", $elements->unknown()),
             ...$reader->unread(),

@@ -8,8 +8,9 @@ namespace Dealerweb\EInvoice;
  * The rules an invoice is checked against: the profiles of ZUGFeRD / Factur-X (rules of FeRD, CII only), XRechnung
  * (rules of CEN and KoSIT), EN 16931 itself (rules of CEN), Peppol BIS Billing 3.0 (rules of CEN in the version of a
  * release of Peppol and the rules of Peppol of that release as this package implements them), CIUS-RO of RO
- * e-Factura (rules of the Romanian Ministry of Finance, UBL only) and NLCIUS of the Netherlands (rules of the
- * Nederlandse Peppol Autoriteit of a release, with those of CEN in its version).
+ * e-Factura (rules of the Romanian Ministry of Finance, UBL only), NLCIUS of the Netherlands (rules of the
+ * Nederlandse Peppol Autoriteit of a release, with those of CEN in its version) and EXTENDED-CTC-FR of the French
+ * e-invoicing reform (rules of FNFE-MPE, with the French rules BR-FR).
  */
 enum Profile: string
 {
@@ -59,7 +60,16 @@ enum Profile: string
     case NlCius = 'NLCIUS';
 
     /**
-     * Readable name, e.g. "ZUGFeRD / Factur-X EXTENDED", "XRechnung", "EN 16931", "CIUS-RO (RO e-Factura)", "NLCIUS".
+     * EXTENDED-CTC-FR, UBL or CII: the profile of the French e-invoicing reform (standard XP Z12-012 of AFNOR) - the
+     * fields of Factur-X EXTENDED it keeps, with what Annex A of the standard adds, in CII and where the annex places
+     * them in UBL -, checked against the rules of FNFE-MPE for the profile and the French rules BR-FR, in CII with the
+     * schema of Factur-X EXTENDED.
+     */
+    case ExtendedCtcFr = 'EXTENDED-CTC-FR';
+
+    /**
+     * Readable name, e.g. "ZUGFeRD / Factur-X EXTENDED", "XRechnung", "EN 16931", "CIUS-RO (RO e-Factura)", "NLCIUS",
+     * "EXTENDED-CTC-FR (French e-invoicing reform)".
      */
     public function label(): string
     {
@@ -69,6 +79,7 @@ enum Profile: string
             self::Peppol => 'Peppol BIS Billing 3.0',
             self::CiusRo => 'CIUS-RO (RO e-Factura)',
             self::NlCius => 'NLCIUS',
+            self::ExtendedCtcFr => 'EXTENDED-CTC-FR (French e-invoicing reform)',
             self::En16931 => 'ZUGFeRD / Factur-X EN 16931',
             default => 'ZUGFeRD / Factur-X ' . $this->value,
         };
@@ -90,15 +101,17 @@ enum Profile: string
             self::Peppol => 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0',
             self::CiusRo => 'urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:CIUS-RO:1.0.1',
             self::NlCius => 'urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0',
+            self::ExtendedCtcFr => 'urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr',
         };
     }
 
     /**
-     * A profile of ZUGFeRD / Factur-X: its documents are CII, its rules come from FeRD.
+     * A profile of ZUGFeRD / Factur-X: its documents are CII, its rules come from FeRD. EXTENDED-CTC-FR is not: its
+     * rules come from FNFE-MPE, and it is UBL as well.
      */
     public function isFacturX(): bool
     {
-        return ! in_array($this, [self::XRechnung, self::Core, self::Peppol, self::CiusRo, self::NlCius], true);
+        return ! in_array($this, [self::XRechnung, self::Core, self::Peppol, self::CiusRo, self::NlCius, self::ExtendedCtcFr], true);
     }
 
     /**

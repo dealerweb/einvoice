@@ -27,3 +27,13 @@ All files are taken unchanged.
 | `BR-FR-Flux2-Schematron-CII.xslt` | `a8b79b153c782a2df5c9e31a521c877c8545c53f` |
 | `EXTENDED-CTC-FR-UBL.xslt` | `f1c69d1b6bdb1f508a16a54c421d472d1428dd75` |
 | `EXTENDED-CTC-FR-CII.xslt` | `b0ff86e7373553ff386a4ddd5e2348fb354a5a87` |
+
+## The fields of EXTENDED-CTC-FR
+
+Annex A of the standard XP Z12-012, version 1.4 (`FNFE_RFE_INVOICE/Z.notes_&_docs/XP_Z12_012_Annex/
+XP_Z12-012_Annexe_A_2026_V1.4_VF.xlsx` of the same release, sha1 `88c5e4b69077c49bfb9b93daaadcdc87eceb4e80`), lists
+the fields of the profile EXTENDED-CTC-FR with their places in CII and in UBL. In the package the fields of the
+profile in CII - the column EXTENDED-CTC-FR of the field list of Factur-X without the fields the annex does not list,
+and those the annex adds - make the part
+EXTENDED-CTC-FR of `resources/compiled/cii-tree.php`, their places in UBL the part EXTENDED-CTC-FR of
+`resources/compiled/ubl-invoice-tree.php` and `ubl-creditnote-tree.php`. The annex itself is not in the package.

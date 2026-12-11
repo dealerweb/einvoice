@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dealerweb\EInvoice\Generation;
 
 use Dealerweb\EInvoice\Rules;
+use Dealerweb\EInvoice\Specification;
 use DOMAttr;
 use DOMDocument;
 use DOMElement;
@@ -20,18 +21,39 @@ use InvalidArgumentException;
  *
  * Elements with the same name in the same place are told apart like the workbook does: by the fixed values in their
  * subtree (ChargeIndicator of allowances and charges, schemeID of tax registrations, TypeCode of additional documents,
- * listID of a non-VAT tax code) or by the currency of an amount (VAT total in invoice or in accounting currency - in UBL
- * the currency of the amount in the VAT total).
+ * listID of a non-VAT tax code; in UBL of EXTENDED-CTC-FR the number of the invoice itself in the billing reference
+ * that names the parent line of a line) or by the currency of an amount (VAT total in invoice or in accounting
+ * currency - in UBL the currency of the amount in the VAT total).
+ *
+ * A text of several fields is read as its fields (the note of UBL with its subject code), where it holds them in some
+ * profiles only as these in an invoice whose specification identifier names one of them (the subject code of a line
+ * note in EXTENDED-CTC-FR) - in any other the text is the one field.
+ *
+ * The places of UBL that Annex A of the French standard XP Z12-012 gives the fields of EXTENDED-CTC-FR are read in an
+ * invoice that names that profile only: the annex gives these elements their meaning for it (the manufacturer party
+ * of an item is the seller of a line there, a billing reference to the invoice itself names the parent line), in any
+ * other invoice they stay unknown, as EN 16931 does not know them.
  *
  * @internal
  */
 final class TreeReader
 {
+    /** The profiles whose own places are read in a document that names the profile only. */
+    private const NAMED_ONLY = ['EXTENDED-CTC-FR'];
+
     /** @var list<string> */
     private array $unknown = [];
 
     /** @var array<string, string> values of the currency nodes (BT-5 invoice currency, BT-6 accounting currency) */
     private array $currencies = [];
+
+    /** @var array<string, string> values of the fields a fixed value refers to ("{BT-1}"), as read */
+    private array $values = [];
+
+    /** The profile the specification identifier (BT-24) of the document names, as Specification reads it. */
+    private ?string $profile = null;
+
+    private ?DOMXPath $xpath = null;
 
     public function __construct(private readonly Tree $tree) {}
 
@@ -49,18 +71,42 @@ final class TreeReader
 
         $this->unknown = [];
         $this->currencies = [];
-        $xpath = new DOMXPath($document);
+        $this->values = [];
+        $this->xpath = new DOMXPath($document);
         foreach ($this->tree->declared() as $prefix) {
-            $xpath->registerNamespace($prefix, $this->tree->namespace($prefix));
+            $this->xpath->registerNamespace($prefix, $this->tree->namespace($prefix));
         }
         foreach (['BT-5', 'BT-6'] as $id) {
-            $value = $xpath->evaluate('string(/*/' . $this->tree->node($id)['path'] . ')');
-            if (is_string($value) && trim($value) !== '') {
-                $this->currencies[$id] = trim($value);
+            $value = $this->value($id);
+            if ($value !== '') {
+                $this->currencies[$id] = $value;
             }
         }
+        $this->profile = Specification::parse($this->value('BT-24'))->profile;
 
         return $this->children($root, null, '/' . $root->nodeName);
+    }
+
+    /**
+     * The value of a field of the document at its place, without whitespace around it - empty where it has none.
+     */
+    private function value(string $id): string
+    {
+        if (! isset($this->values[$id])) {
+            $value = $this->xpath?->evaluate('string(/*/' . $this->tree->node($id)['path'] . ')');
+            $this->values[$id] = is_string($value) ? trim($value) : '';
+        }
+
+        return $this->values[$id];
+    }
+
+    /**
+     * The profile the document read last names by its specification identifier (BT-24) - EXTENDED-CTC-FR, XRECHNUNG
+     * ..., null for none known.
+     */
+    public function profile(): ?string
+    {
+        return $this->profile;
     }
 
     /**
@@ -114,11 +160,16 @@ final class TreeReader
             $node->children = $this->children($childElement, $child, $childPath);
             if (! $this->hasElementChildren($childElement)) {
                 $codec = $this->tree->node($child)['codec'] ?? null;
+                $codecIn = $this->tree->node($child)['codecIn'] ?? null;
                 if ($codec === null) {
                     $node->value = $childElement->textContent;
                 } else {
-                    // A text of several fields: each part as the virtual child of its name.
-                    foreach (Codec::decode($codec, $childElement->textContent) as $part => $value) {
+                    // A text of several fields: each part as the virtual child of its name - in a profile without them
+                    // the text alone.
+                    $parts = $codecIn === null || in_array($this->profile, $codecIn, true)
+                        ? Codec::decode($codec, $childElement->textContent)
+                        : ['#text' => $childElement->textContent];
+                    foreach ($parts as $part => $value) {
                         $node->children[] = new Node($this->candidate($child, $part) ?? throw new InvalidArgumentException("$child has no part $part."), $value);
                     }
                 }
@@ -148,13 +199,19 @@ final class TreeReader
     }
 
     /**
-     * @return list<string> the child ids of a node with the given name
+     * @return list<string> the child ids of a node with the given name - those of a profile read in its documents only
+     *                      where the document names it
      */
     private function candidates(?string $id, string $name): array
     {
         return array_values(array_filter(
             $this->tree->children($id),
-            fn(string $child): bool => $this->tree->node($child)['name'] === $name
+            function (string $child) use ($name): bool {
+                $node = $this->tree->node($child);
+
+                return $node['name'] === $name
+                    && (array_diff($node['profiles'], self::NAMED_ONLY) !== [] || in_array($this->profile, $node['profiles'], true));
+            }
         ));
     }
 
@@ -212,7 +269,7 @@ final class TreeReader
 
     /**
      * Whether the subtree of an element holds the given fixed values (paths like "/ram:TypeCode" or
-     * "/ram:ID/@schemeID"; indicators compared as xs:boolean).
+     * "/ram:ID/@schemeID"; indicators compared as xs:boolean; "{BT-1}" is the value of that field of the document).
      *
      * @param array<string, string> $fixed
      */
@@ -239,6 +296,9 @@ final class TreeReader
                 }
                 $current = $next;
                 $actual = $current->textContent;
+            }
+            if (preg_match('/^\{(B[GT]-[\w-]+)\}$/', $expected, $reference) === 1) {
+                $expected = $this->value($reference[1]);
             }
             if ($actual === null || self::normalize($actual) !== self::normalize($expected)) {
                 return false;

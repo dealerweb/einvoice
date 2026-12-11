@@ -22,7 +22,7 @@ use InvalidArgumentException;
  *
  * @internal
  *
- * @phpstan-type TreeNode array{parent: string|null, name: string, path: string, type?: string, max: int, maxima?: array<string, int>, occurs?: array<string, int>, min?: int, profiles: list<string>, fixed?: string, default?: string, currency?: string, global?: string, proprietary?: string, order: int, required?: array<string, list<string>>, field?: string, codes?: array<string, string>, codec?: string, virtual?: bool, takes?: list<string>}
+ * @phpstan-type TreeNode array{parent: string|null, name: string, path: string, type?: string, max: int, maxima?: array<string, int>, occurs?: array<string, int>, min?: int, profiles: list<string>, fixed?: string, default?: string, defaultIn?: list<string>, currency?: string, global?: string, proprietary?: string, order: int, required?: array<string, list<string>>, field?: string, codes?: array<string, string>, codec?: string, codecIn?: list<string>, virtual?: bool, takes?: list<string>}
  * @phpstan-type TreeData array{source: array<string, string>, namespaces: array<string, string>, nodes: array<string, TreeNode>, children: array<string, list<string>>, root?: array{name: string, namespace: string}, declare?: list<string>, recursion?: array{node: string, depth: int}}
  */
 final class Tree

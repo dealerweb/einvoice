@@ -1929,8 +1929,12 @@ final class Evaluator
         switch ($axis) {
             case 'child':
                 if ($test[0] === self::KIND_ELEMENT && $test[2] !== null && $test[1] !== null) {
+                    $children = $tree->children[$id] ?? [];
+                    if (count($children) > Tree::FEW_CHILDREN) {
+                        return $tree->childrenNamed($node, $test[1], $test[2]);
+                    }
                     $result = [];
-                    foreach ($tree->children[$id] ?? [] as $child) {
+                    foreach ($children as $child) {
                         if ($child->nodeType === XML_ELEMENT_NODE && $child->localName === $test[2] && ($child->namespaceURI ?? '') === $test[1]) {
                             $result[] = $child;
                         }

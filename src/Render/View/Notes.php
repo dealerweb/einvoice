@@ -30,7 +30,7 @@ final class Notes extends Section
             $code = $this->value($note['Invoice_note_subject_code'] ?? null);
             $text = (string) $this->text($note['Invoice_note'] ?? null);
 
-            if ($code === null && preg_match('/^#([A-Za-z]{3})#(.*)$/s', $text, $match)) {
+            if ($code === null && preg_match('/^#([A-Za-z][A-Za-z0-9]{2})#(.*)$/s', $text, $match)) {
                 $code = strtoupper($match[1]);
                 $text = $this->clean($match[2]);
             }

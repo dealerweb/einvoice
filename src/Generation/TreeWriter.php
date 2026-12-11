@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dealerweb\EInvoice\Generation;
 
+use Dealerweb\EInvoice\Rules;
 use DOMDocument;
 use DOMElement;
 use InvalidArgumentException;
@@ -12,7 +13,8 @@ use InvalidArgumentException;
  * Writes nodes of a tree (Tree) as a document of a profile: every element in the order of the schema, values as given.
  * What the specification fixes is added where it is missing - the ChargeIndicator of an allowance or charge, the
  * schemeID of a tax registration, the TypeCode of an additional document, the format of a date, the currency of an
- * amount -, and so are the containers the profile's schema requires although they may be empty
+ * amount, in UBL of EXTENDED-CTC-FR the number of the invoice itself in the billing reference that names the parent line
+ * of a line -, and so are the containers the profile's schema requires although they may be empty
  * (ram:ApplicableHeaderTradeDelivery). A value of several fields (the note of UBL with its subject code) is written as
  * the one text of its element.
  *
@@ -29,16 +31,21 @@ final class TreeWriter
     /** @var array<string, string> values of the currency nodes (BT-5, BT-6) */
     private array $currencies = [];
 
+    /** @var array<string, string> the first value given for each field, for a fixed value that refers to it ("{BT-1}") */
+    private array $values = [];
+
     /** The profile as the messages name it. */
     private readonly string $profileName;
 
     /**
-     * @param string $profile the part of the tree written in: MINIMUM, BASIC WL, BASIC, EN16931, EXTENDED, XRECHNUNG or
-     *                        PEPPOL in CII; CORE, XRECHNUNG or PEPPOL in UBL
+     * @param string $profile the part of the tree written in: MINIMUM, BASIC WL, BASIC, EN16931, EXTENDED, XRECHNUNG,
+     *                        PEPPOL or EXTENDED-CTC-FR in CII; CORE, XRECHNUNG, PEPPOL or EXTENDED-CTC-FR in UBL
      * @param string|null $name the profile as the messages name it, where it writes in the part of another (CIUS-RO
      *                          in CORE)
+     * @param bool $preview written to be shown (Generator::preview()): a subject code a note would not give back as its
+     *                      code is written into its text all the same, as the invoice holds it
      */
-    public function __construct(private readonly Tree $tree, private readonly string $profile, ?string $name = null)
+    public function __construct(private readonly Tree $tree, private readonly string $profile, ?string $name = null, private readonly bool $preview = false)
     {
         $this->document = new DOMDocument('1.0', 'UTF-8');
         $this->profileName = $name ?? $profile;
@@ -60,7 +67,8 @@ final class TreeWriter
         $this->document->appendChild($element);
 
         $this->currencies = [];
-        $this->collectCurrencies($nodes);
+        $this->values = [];
+        $this->collectValues($nodes);
         $this->writeChildren($element, null, $nodes);
 
         return $this->document;
@@ -117,6 +125,11 @@ final class TreeWriter
             $row = $this->tree->node($node->id);
             $name = $row['name'];
             if ($row['virtual'] ?? false) {
+                // A code written into the text is read back as such only in the form of the subject codes of UNTDID
+                // 4451 (Codec::decode()); another would be read as part of the text.
+                if (! $this->preview && $name === '#code' && ($node->value ?? '') !== '' && preg_match('/^' . Codec::CODE . '\z/', (string) $node->value) !== 1) {
+                    throw new InvalidArgumentException("{$node->id}: \"" . Rules::excerpt((string) $node->value) . '" does not look like a subject code of UNTDID 4451 (AAI, GS7) - it is written into the text (#AAI#text) and would not be read back as a code.');
+                }
                 $parts[$name] = $node->value ?? '';
                 continue;
             }
@@ -164,8 +177,12 @@ final class TreeWriter
                 continue;
             }
 
-            if (isset($row['fixed']) || isset($row['default'])) {
-                $implied[] = new Node($id, $row['fixed'] ?? $row['default']);
+            if (isset($row['fixed']) || (isset($row['default']) && in_array($this->profile, $row['defaultIn'] ?? [$this->profile], true))) {
+                $value = $row['fixed'] ?? $row['default'];
+                if (preg_match('/^\{(B[GT]-[\w-]+)\}$/', $value, $reference) === 1) {
+                    $value = $this->values[$reference[1]] ?? '';
+                }
+                $implied[] = new Node($id, $value);
             } elseif ($row['name'] === '@currencyID' && isset($parentRow['currency'], $this->currencies[$parentRow['currency']])) {
                 $implied[] = new Node($id, $this->currencies[$parentRow['currency']]);
             } elseif (($row['min'] ?? 0) > 0 && ! isset($row['type']) && $this->structural($id)) {
@@ -240,15 +257,20 @@ final class TreeWriter
     }
 
     /**
+     * The currencies and the first value of each field given.
+     *
      * @param list<Node> $nodes
      */
-    private function collectCurrencies(array $nodes): void
+    private function collectValues(array $nodes): void
     {
         foreach ($nodes as $node) {
-            if (($node->id === 'BT-5' || $node->id === 'BT-6') && $node->value !== null) {
-                $this->currencies[$node->id] ??= trim($node->value);
+            if ($node->value !== null) {
+                $this->values[$node->id] ??= trim($node->value);
+                if ($node->id === 'BT-5' || $node->id === 'BT-6') {
+                    $this->currencies[$node->id] ??= trim($node->value);
+                }
             }
-            $this->collectCurrencies($node->children);
+            $this->collectValues($node->children);
         }
     }
 }

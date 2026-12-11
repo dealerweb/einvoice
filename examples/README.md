@@ -31,6 +31,7 @@ together.
 | `create/peppol-cii.php` | Peppol BIS Billing 3.0 in CII |
 | `create/ro-efactura.php` | RO e-Factura of Romania (CIUS-RO) in UBL - with the county of a Romanian address and the fiscal codes (CUI) |
 | `create/nlcius.php` | NLCIUS of the Netherlands (SI-UBL 2.0) in UBL - with the numbers of the Chamber of Commerce (KVK) |
+| `create/extended-ctc-fr.php` | EXTENDED-CTC-FR of the French e-invoicing reform in CII and UBL - with the framework of invoicing, the SIREN and the mandatory notes |
 | `create/from-an-array.php` | an invoice from an array with the names of the model - and as JSON |
 | `create/by-field-ids.php` | an invoice by the ids of the fields (BT-1, BG-4 ...), without the validator, and the PDF of its XML |
 
@@ -78,6 +79,8 @@ together.
 | `input/peppol-cii.xml` | Peppol BIS Billing 3.0 in CII |
 | `input/ro-efactura.xml` | RO e-Factura of Romania (CIUS-RO) in UBL |
 | `input/nlcius.xml` | NLCIUS of the Netherlands (SI-UBL 2.0) in UBL |
+| `input/extended-ctc-fr-cii.xml` | EXTENDED-CTC-FR of the French e-invoicing reform in CII |
+| `input/extended-ctc-fr-ubl.xml` | EXTENDED-CTC-FR of the French e-invoicing reform in UBL |
 | `input/invalid-xrechnung.xml` | an XRechnung without the name of the seller - invalid on purpose |
 
 The invoice files are written by the scripts in `create/` and `attachments/` themselves.
