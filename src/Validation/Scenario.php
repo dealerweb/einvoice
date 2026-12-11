@@ -15,9 +15,9 @@ use LogicException;
 /**
  * What a document is checked against: the XML schema, the rule sets and the levels of their messages - one of the
  * scenarios of the KoSIT configuration, one of Peppol BIS Billing 3.0 with the rule sets of one of its releases, one of
- * RO e-Factura, one of NLCIUS with the rule sets of one of its releases or a ZUGFeRD / Factur-X profile
- * (resources/compiled/validation/scenarios.php), for an invoice of the French e-invoicing reform with the French rules
- * BR-FR added.
+ * RO e-Factura, one of NLCIUS with the rule sets of one of its releases or a ZUGFeRD / Factur-X profile with the schema
+ * and rule set of one of its releases (resources/compiled/validation/scenarios.php), for an invoice of the French
+ * e-invoicing reform with the French rules BR-FR added.
  *
  * @internal
  */
@@ -28,6 +28,12 @@ final readonly class Scenario
 
     /** The rules of NLCIUS of the Nederlandse Peppol Autoriteit, which come in releases, each in effect from a day. */
     public const NETHERLANDS = 'netherlands';
+
+    /**
+     * The schemas and rules of ZUGFeRD / Factur-X of FeRD, which come in releases (named by their version of Factur-X),
+     * each applying from a day of its own.
+     */
+    public const FERD = 'ferd';
 
     private const RSM = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100';
 
@@ -103,8 +109,8 @@ final readonly class Scenario
      * @param string $identifier the specification identifier as the document writes it, whitespace included
      * @param bool $hybrid the XML comes from a ZUGFeRD / Factur-X PDF
      * @param bool $frenchRules the French rules BR-FR apply whatever the document declares (Validator's option)
-     * @param array<string, string> $releases family of rules (PEPPOL, NETHERLANDS) => the release whose rule sets its
-     *                                        scenarios apply (one of releases())
+     * @param array<string, string> $releases family of rules (PEPPOL, FERD, NETHERLANDS) => the release whose schemas
+     *                                        and rule sets its scenarios apply (one of releases())
      *
      * @return self|string the scenario, or why there is none
      */
@@ -120,7 +126,7 @@ final readonly class Scenario
     }
 
     /**
-     * The releases of a family of rules (PEPPOL, NETHERLANDS) the package has, oldest first: release => the day it
+     * The releases of a family of rules (PEPPOL, FERD, NETHERLANDS) the package has, oldest first: release => the day it
      * applies from (YYYY-MM-DD) - a release of Peppol BIS Billing 3.0 is mandatory from it, one of NLCIUS in effect.
      *
      * @return array<string, string>
@@ -129,6 +135,7 @@ final readonly class Scenario
     {
         $releases = match ($family) {
             self::PEPPOL => self::table()['peppol']['releases'],
+            self::FERD => self::table()['ferd']['releases'],
             self::NETHERLANDS => self::table()['netherlands']['releases'],
             default => throw new LogicException("No rules in releases named $family."),
         };
@@ -182,7 +189,7 @@ final readonly class Scenario
         if ($syntax === Syntax::Cii) {
             $ferd = self::ferdProfile($specification, $hybrid);
             if ($ferd !== null) {
-                return self::ferd($ferd);
+                return self::ferd($ferd, $releases);
             }
         }
 
@@ -209,7 +216,7 @@ final readonly class Scenario
     private static function forProfile(DOMDocument $document, Syntax $syntax, Specification $specification, Profile $profile, array $releases): self|string
     {
         if ($profile->isFacturX()) {
-            return $syntax === Syntax::Cii ? self::ferd($profile) : "The profile {$profile->label()} needs a CII document, this one is UBL.";
+            return $syntax === Syntax::Cii ? self::ferd($profile, $releases) : "The profile {$profile->label()} needs a CII document, this one is UBL.";
         }
         if ($profile === Profile::Core) {
             return self::core($syntax);
@@ -289,21 +296,32 @@ final readonly class Scenario
         return $profile?->isFacturX() === true ? $profile : null;
     }
 
-    private static function ferd(Profile $profile): self
+    /**
+     * The scenario of a profile of ZUGFeRD / Factur-X: its schema and rule set in the release of FERD.
+     *
+     * @param array<string, string> $releases
+     */
+    private static function ferd(Profile $profile, array $releases): self
     {
-        $ferd = self::table()['ferd'][$profile->value] ?? throw new LogicException("No FeRD scenario for {$profile->value} in scenarios.php.");
+        $release = $releases[self::FERD] ?? throw new LogicException("No release of ZUGFeRD / Factur-X for the profile {$profile->value}.");
+        $ferd = self::table()['ferd']['releases'][$release]['profiles'][$profile->value]
+            ?? throw new LogicException("No scenario of the profile {$profile->value} in release $release of ZUGFeRD / Factur-X in scenarios.php.");
 
-        return new self("{$profile->label()} (Factur-X {$ferd['version']})", $profile, $ferd['schema'], $ferd['rules']);
+        return new self("{$profile->label()} (Factur-X $release)", $profile, $ferd['schema'], $ferd['rules']);
     }
 
     /**
      * The profile EXTENDED-CTC-FR of the French e-invoicing reform: the XML schema of UBL 2.1, in CII that of ZUGFeRD /
      * Factur-X EXTENDED (FNFE-MPE names it for CII, EXTENDED-CTC-FR being a subset of it), and the rules of FNFE-MPE
-     * for the profile in place of those of EN 16931 or Factur-X EXTENDED.
+     * for the profile in place of those of EN 16931 or Factur-X EXTENDED. The schema of EXTENDED is the one of the
+     * release of Factur-X that the release of FNFE-MPE ships ("facturx" of the French rules in scenarios.php, Factur-X
+     * 1.09.2) - whatever release of FeRD applies on the day or is asked for: the profile is the reform's, a newer
+     * schema of FeRD is not its schema before FNFE-MPE names it (Factur-X 1.10.0 no longer requires the delivery of an
+     * invoice and the settlement of a line, the schema FNFE-MPE ships does).
      */
     private static function extendedCtcFr(Syntax $syntax): self
     {
-        $base = $syntax === Syntax::Cii ? self::ferd(Profile::Extended) : self::core($syntax);
+        $base = $syntax === Syntax::Cii ? self::ferd(Profile::Extended, [self::FERD => self::table()['france']['facturx']]) : self::core($syntax);
         $label = match ($syntax) {
             Syntax::UblInvoice => 'UBL Invoice',
             Syntax::UblCreditNote => 'UBL CreditNote',
@@ -525,7 +543,7 @@ final readonly class Scenario
     }
 
     /**
-     * @return array{kosit: list<array<string, mixed>>, peppol: array{releases: array<string, array{from: string, ubl: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}, ferd: array<string, array{version: string, schema: string, rules: list<string>}>, france: array{version: string, ubl: string, cii: string, extended: array{ubl: string, cii: string}}, romania: array{version: string, scenarios: list<array<string, mixed>>}, netherlands: array{releases: array<string, array{from: string, versions: array{ubl: string, gaccount: string, cii: string}, ubl: list<string>, gaccount: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}}
+     * @return array{kosit: list<array<string, mixed>>, peppol: array{releases: array<string, array{from: string, ubl: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}, ferd: array{releases: array<string, array{from: string, zugferd: string, profiles: array<string, array{schema: string, rules: list<string>}>}>}, france: array{version: string, facturx: string, ubl: string, cii: string, extended: array{ubl: string, cii: string}}, romania: array{version: string, scenarios: list<array<string, mixed>>}, netherlands: array{releases: array<string, array{from: string, versions: array{ubl: string, gaccount: string, cii: string}, ubl: list<string>, gaccount: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}}
      */
     private static function table(): array
     {

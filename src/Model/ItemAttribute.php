@@ -25,5 +25,7 @@ final class ItemAttribute extends Element
         public ?string $unit = null,
         /** Type (BT-X-11) */
         public ?string $typeCode = null,
+        /** Type code list (BT-X-11-1) */
+        public ?string $typeCodeList = null,
     ) {}
 }

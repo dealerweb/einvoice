@@ -36,6 +36,13 @@ use DOMXPath;
  *  - within payment means, which KoSIT groups by their code: repetitions of a value that is
  *    covered at the same path.
  *
+ * One kind of value is reported although KoSIT wrote it to the output: the base quantity of a price of
+ * a CII line that gives several gross or several net prices or a price with a type (ZUGFeRD / Factur-X
+ * EXTENDED since Factur-X 1.10.0: an old and a new price beside the one applied). The model has one
+ * base quantity for the prices of a line (BT-149); KoSIT writes those of several prices into it one
+ * after the other ("100" and "10" as "10010"), or takes the one of a gross price of another type for
+ * the net price. There each base quantity is reported with its unit, for the price it belongs to.
+ *
  * Attributes of an element that is reported themselves (e.g. the scheme of an unmapped
  * identifier) are attached to that element's entry instead of being reported separately.
  *
@@ -51,6 +58,9 @@ final class Coverage
 
     /** Elements of the price of a line (UBL, CII). */
     private const PRICES = ['Price', 'GrossPriceProductTradePrice', 'NetPriceProductTradePrice'];
+
+    /** Elements of the prices of a line in CII, each with a base quantity of its own. */
+    private const CII_PRICES = ['GrossPriceProductTradePrice', 'NetPriceProductTradePrice'];
 
     /**
      * Group ids the field list gives an element that holds much more than that group: the settlement
@@ -98,7 +108,7 @@ final class Coverage
         $decided = [];
 
         foreach ($xpath->query('//*[not(*)][normalize-space()]') ?: [] as $element) {
-            if (! $element instanceof DOMElement || $this->isConsumed($element)) {
+            if (! $element instanceof DOMElement || ($this->isConsumed($element) && ! $this->isBaseQuantityAmongPrices($element))) {
                 continue;
             }
 
@@ -199,9 +209,37 @@ final class Coverage
             $name === 'DocumentTypeCode', $name === 'TypeCode' && $parentName === 'AdditionalReferencedDocument'
                 => in_array($value, self::SELECTOR_CODES, true),
             Rules::isSyntaxVersion($element) => true,
-            $name === 'BasisQuantity' && $parentName === 'NetPriceProductTradePrice' => $this->sameAsGrossBasisQuantity($element),
+            $name === 'BasisQuantity' && $parentName === 'NetPriceProductTradePrice'
+                => ! $this->isBaseQuantityAmongPrices($element) && $this->sameAsGrossBasisQuantity($element),
             default => false,
         };
+    }
+
+    /**
+     * CII: the base quantity of a price of a line that gives several gross or several net prices or a price with a
+     * type - what the one base quantity of the model (BT-149) cannot say, see above.
+     */
+    private function isBaseQuantityAmongPrices(DOMElement $element): bool
+    {
+        $price = $element->parentNode;
+        if ($element->localName !== 'BasisQuantity' || ! $price instanceof DOMElement || ! in_array($price->localName, self::CII_PRICES, true)) {
+            return false;
+        }
+
+        $counts = [];
+        foreach ($price->parentNode->childNodes ?? [] as $sibling) {
+            if (! $sibling instanceof DOMElement || ! in_array($sibling->localName, self::CII_PRICES, true)) {
+                continue;
+            }
+            $counts[$sibling->localName] = ($counts[$sibling->localName] ?? 0) + 1;
+            foreach ($sibling->childNodes as $child) {
+                if ($child instanceof DOMElement && $child->localName === 'TypeCode' && trim($child->textContent) !== '') {
+                    return true;
+                }
+            }
+        }
+
+        return $counts !== [] && max($counts) > 1;
     }
 
     /**

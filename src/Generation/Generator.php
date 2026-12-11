@@ -89,6 +89,9 @@ final class Generator
     /** The XML the validator accepted last - pdf() does not check it again. */
     private ?string $checked = null;
 
+    /** The validator the invoice is checked with: in the release of ZUGFeRD / Factur-X written. */
+    private readonly Validator $validator;
+
     /**
      * @param bool $validate check the invoice with the validator before returning it
      * @param Syntax|null $syntax the syntax to write: CII for the profiles of ZUGFeRD / Factur-X, for XRechnung and for
@@ -101,10 +104,17 @@ final class Generator
      * @param bool $frenchRules check with the French rules BR-FR of the e-invoicing reform as well, whatever the
      *                          invoice declares (Validator's option) - an invoice of Profile::ExtendedCtcFr or with a
      *                          note of the subject code BAR is checked with them anyway
-     * @throws InvalidArgumentException a profile of ZUGFeRD / Factur-X other than EN 16931 in UBL, CIUS-RO in CII
+     * @param string|null $facturXRelease the release of ZUGFeRD / Factur-X, by its version of Factur-X, to write and
+     *                                    check its profiles in, e.g. "1.10.0" (ZUGFeRD 2.6.0) to try a coming release
+     *                                    and its fields before it applies - by default the one that applies on the day
+     *                                    (in the time zone of PHP), as the validator's option. EXTENDED-CTC-FR stays
+     *                                    in the release the rules of FNFE-MPE come with.
+     * @throws InvalidArgumentException a profile of ZUGFeRD / Factur-X other than EN 16931 in UBL, CIUS-RO in CII, a
+     *                                  release of ZUGFeRD / Factur-X the package does not have
      */
-    public function __construct(Profile $profile, private readonly bool $validate = true, ?Syntax $syntax = null, private readonly bool $frenchRules = false)
+    public function __construct(Profile $profile, private readonly bool $validate = true, ?Syntax $syntax = null, bool $frenchRules = false, private readonly ?string $facturXRelease = null)
     {
+        $this->validator = new Validator(frenchRules: $frenchRules, facturXRelease: $facturXRelease);
         $this->ubl = $syntax === null ? in_array($profile, [Profile::Core, Profile::Peppol, Profile::CiusRo, Profile::NlCius], true) : $syntax !== Syntax::Cii;
         $this->profile = match (true) {
             $this->ubl && $profile === Profile::En16931 => Profile::Core,
@@ -253,13 +263,26 @@ final class Generator
             $invoice->specification = null;
         }
         $tree = $this->treeFor(is_scalar($invoice->typeCode) ? (string) $invoice->typeCode : null);
-        $writer = new FieldWriter($tree, $this->tree, $this->profile->value, ! $identify);
+        // the preview shows what the model holds: in the part of the newest release
+        $part = $identify ? $this->part() : $this->tree;
+        $writer = new FieldWriter($tree, $part, $this->profile->value, ! $identify, $this->facturXRelease);
         $fields = $writer->write($invoice);
         try {
-            return $this->fieldsXml($fields, $tree, $identify);
+            return $this->fieldsXml($fields, $tree, $identify, $part);
         } catch (InvalidArgumentException $e) {
             throw new InvalidArgumentException($writer->explain($e->getMessage()), 0, $e);
         }
+    }
+
+    /**
+     * The part of the tree the invoice is written in: in CII the part of the release of ZUGFeRD / Factur-X given, or
+     * of the one that applies on the day, where the tree has one of an older release ("EXTENDED@1.09.2" until Factur-X
+     * 1.10.0 applies) - the validator checks with that release. EXTENDED-CTC-FR has one part whatever the day and the
+     * release (Tree::partOfTheDay()).
+     */
+    private function part(): string
+    {
+        return $this->ubl ? $this->tree : Tree::cii()->partOfTheDay($this->tree, $this->facturXRelease);
     }
 
     /**
@@ -280,9 +303,11 @@ final class Generator
      * fields give none (and BT-23 of Peppol).
      *
      * @param array<string, mixed> $fields
+     * @param string|null $part the part of the tree, by default the one of the day (part())
      */
-    private function fieldsXml(array $fields, Tree $tree, bool $identify = true): string
+    private function fieldsXml(array $fields, Tree $tree, bool $identify = true, ?string $part = null): string
     {
+        $part ??= $this->part();
         if ($identify) {
             $identifier = self::given($fields, 'BT-24');
             $own = $this->profile->identifier();
@@ -307,7 +332,7 @@ final class Generator
             }
         }
 
-        $document = (new TreeWriter($tree, $this->tree, $this->profile->value, ! $identify))->write(Fields::nodes($tree, $fields));
+        $document = (new TreeWriter($tree, $part, $this->profile->value, ! $identify, $this->facturXRelease))->write(Fields::nodes($tree, $fields));
         $xml = (string) $document->saveXML();
 
         if ($this->validate) {
@@ -327,7 +352,7 @@ final class Generator
      */
     private function check(string $xml): void
     {
-        $validator = new Validator(frenchRules: $this->frenchRules);
+        $validator = $this->validator;
         $report = $validator->validate($xml, $this->profile);
         if (! $report->isValid()) {
             throw new InvalidInvoice($report);

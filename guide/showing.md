@@ -32,6 +32,10 @@ to send an invoice as PDF, write it with `toPdf()` - a ZUGFeRD / Factur-X PDF ca
   sub-lines, logistics charges, ...), the rest under "Further information" - only what merely repeats is left out (a
   period of one day that is the delivery date, a list price equal to the net price, allowances of zero, a contact
   point that is the company name, ...).
+- A line with several prices (ZUGFeRD / Factur-X EXTENDED from 1.10.0 on) shows in its price column the net price
+  it applies with the price basis of that price, and each other price below the item by its type - "Old price
+  5,500.00 per 100 units", "Gross price (Old price) 6,000.00 per 100 units" - with its own base quantity, discounts
+  and charges.
 - Each document ends with the notice that only the XML is binding and the CEN/DIN notice.
 
 ## Names of fields and codes
@@ -55,7 +59,7 @@ CodeLists::property(CodeList::DocumentType, '381', 'interpretation');   // "Cred
   ZUGFeRD / Factur-X EXTENDED element - the package's own: the chain of the properties of the model that lead to the
   field ("Position › Verkäufer › Registernummer"), in a view without what the view already says
   ("Verkäufer › Registernummer" in the block of a line).
-- **Code lists:** every code of the 31 EN 16931 code lists (v17b, including the lists of ZUGFeRD / Factur-X
+- **Code lists:** every code of the 32 EN 16931 code lists (v18, including the lists of ZUGFeRD / Factur-X
   EXTENDED) with its official English name, further columns (e.g. which document types count as credit note) and the
   business terms using the list. Country, currency and language names in every language come from Unicode CLDR.
   There is no official German, French, Dutch, Croatian or Romanian edition: the names of the codes that occur on

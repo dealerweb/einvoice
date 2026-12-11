@@ -91,6 +91,9 @@ enum CodeList: string
     /** UNTDID 2379 date format [Date] */
     case DateFormat = 'date-format';
 
+    /** UNTDID 5387 price type: an old or a new price beside the one applied (EXTENDED) [Price type code (5387)] */
+    case PriceType = 'price-type';
+
     /** Document type in the XMP metadata of a hybrid PDF (Factur-X / ZUGFeRD) [HybridDocument] */
     case HybridDocument = 'hybrid-document';
 

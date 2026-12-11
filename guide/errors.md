@@ -22,11 +22,14 @@ Reading does not throw for content the model has no place for, it names it in `u
 Writing - `toXml()`, `toPdf()`, `Generator::xml()` and `Generator::pdf()` - throws an `InvalidArgumentException` for
 a value that has no place in the profile or is of the wrong kind, and the message names it by its path in the model
 (`lines.0.quantity: "1,5" is no decimal number - write it like 1234.56, with a point and without thousands
-separators.`, `seller.additionalContacts: at most 1 in the profile EN16931, 2 given.`) or by its field id
-(`BT-2: "26.09.2026" is no date (YYYY-MM-DD).`); `InvalidInvoice` (same base class as above) when the validator
-rejects the invoice - `report()` holds the report; `InvalidPdf` for your own PDF when it is no PDF, is damaged beyond
-repair, encrypted or signed. `Invoice::fromArray()` names an unknown property by its path (`Unknown property
-buyer.adress.`). A syntax or a PDF the profile does not write is an `InvalidArgumentException` as well
+separators.`, `seller.additionalContacts: none in the profile EN16931 beside the first (seller.contact), 1 given.`)
+or by its field id (`BT-2: "26.09.2026" is no date (YYYY-MM-DD).`); a field or an item that the profile takes with
+a later release of ZUGFeRD / Factur-X only is refused with the day that release applies from (`... is not a part of
+the profile EXTENDED. It is in EXTENDED from Factur-X 1.10.0 on, which applies from 2027-01-04.`);
+`InvalidInvoice` (same base class as above) when the validator rejects the invoice - `report()` holds the report;
+`InvalidPdf` for your own PDF when it is no PDF, is damaged beyond repair, encrypted or signed.
+`Invoice::fromArray()` names an unknown property by its path (`Unknown property buyer.adress.`). A syntax or a PDF
+the profile does not write is an `InvalidArgumentException` as well
 (`CIUS-RO (RO e-Factura) is written in UBL only.`, `ZUGFeRD / Factur-X MINIMUM is written in CII only.`,
 `A ZUGFeRD / Factur-X PDF holds ZUGFeRD / Factur-X or XRechnung - Peppol BIS Billing 3.0 is XML only.`).
 
@@ -40,9 +43,9 @@ by reading), `NO_INVOICE`, `INVALID_PDF`. `Validator::validateFile()` throws `In
 read. A schema of the package that cannot be read is a `RuntimeException` - an installation problem, not an error of
 the invoice.
 
-The validator throws an `InvalidArgumentException` for a release of Peppol BIS Billing 3.0 or of NLCIUS it does not
-have (the message names those it has), the renderers for a language the package does not have
-(`Labels::LANGUAGES`).
+The validator throws an `InvalidArgumentException` for a release of Peppol BIS Billing 3.0, of NLCIUS or of
+ZUGFeRD / Factur-X it does not have (the message names those it has), the renderers for a language the package does
+not have (`Labels::LANGUAGES`).
 
 ## Files
 

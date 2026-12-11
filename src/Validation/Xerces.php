@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Dealerweb\EInvoice\Validation;
 
+use Closure;
+use DOMAttr;
+use DOMDocument;
+use DOMElement;
+use DOMText;
+use LibXMLError;
 use RuntimeException;
 
 /**
@@ -15,6 +21,9 @@ use RuntimeException;
  *  - date, time, dateTime: the year is an int of Java (-2147483648 to 2147483647, not 0); libxml reads it as a long of
  *    the platform - 32 bits on Windows, 64 bits on Linux.
  * Every value as the type's whitespace facet (collapse) leaves it.
+ *
+ * And how it measures a string for the length facets (length, minLength, maxLength): in the code units of UTF-16, as
+ * Java holds it - a character beyond the Basic Multilingual Plane counts as two; libxml counts characters (lengths()).
  *
  * @internal
  */
@@ -33,6 +42,187 @@ final class Xerces
     private const DIGITS = '0123456789';
     private const HEX = '0123456789ABCDEFabcdef';
     private const ALPHANUMERIC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+    /** The codes of libxml for the findings of the facets length, minLength and maxLength (cvc-...-valid). */
+    private const LENGTH_FACETS = [1830, 1831, 1832];
+
+    /** The codes of libxml for a value that is none of its type - atomic, list, union (cvc-datatype-valid.1.2). */
+    private const NOT_OF_ITS_TYPE = [1824, 1825, 1826];
+
+    /**
+     * Blocks of 2048 characters of the Basic Multilingual Plane: two characters of the first block the document does
+     * not use stand in for one character beyond the plane - the Private Use Area (U+E000 to U+F7FF), then the
+     * ideographs and syllables from U+3400 to U+D3FF.
+     */
+    private const STAND_IN_BLOCKS = [
+        0xE000, 0xE800, 0xF000, 0x3400, 0x3C00, 0x4400, 0x4C00, 0x5400, 0x5C00, 0x6400, 0x6C00, 0x7400, 0x7C00, 0x8400,
+        0x8C00, 0x9400, 0x9C00, 0xA400, 0xAC00, 0xB400, 0xBC00, 0xC400, 0xCC00,
+    ];
+
+    /**
+     * What libxml reports for a document, with the findings of the length facets (length, minLength, maxLength) as
+     * Xerces has them. For Xerces the length of a string is the number of its UTF-16 code units: a character beyond
+     * the Basic Multilingual Plane (an emoji, a rare ideograph) counts as two. libxml counts characters. A unit code
+     * of two emojis is longer than three for Xerces, not for libxml; a text of one emoji is as long as two for
+     * Xerces, not for libxml.
+     *
+     * The two agree unless the document has such a character. Then the document is checked once more, with two
+     * characters of the plane the document does not use (STAND_IN_BLOCKS: of the Private Use Area, as a rule) standing
+     * in for each of them - libxml counts them as Xerces counts the original, whatever the type and the schema; the
+     * length of a list (its items) and of a binary (its octets) is the same in both. The findings of the length facets
+     * are those of that check, with the characters of the document. The stand-ins go into the document itself and out
+     * again after the check: a copy would lose the lines beyond 65,535, which libxml keeps with the texts of the
+     * document (XML_PARSE_BIG_LINES), and the findings there their line.
+     *
+     * Where the stand-ins change whether a value is one of its type at all - a name: libxml from 2.14 on reads the
+     * characters beyond the plane as name characters, those of the Private Use Area never are -, the two checks do
+     * not apply the facets to the same value: on such a line the findings of libxml stay. So do all of them in a
+     * document that uses characters of every block.
+     *
+     * @param list<LibXMLError> $errors what libxml reports for the document
+     * @param callable(DOMDocument): list<LibXMLError> $validate what libxml reports for a document
+     *
+     * @return list<LibXMLError>
+     */
+    public static function lengths(DOMDocument $document, array $errors, callable $validate): array
+    {
+        $root = $document->documentElement;
+        // An element is written as UTF-8, whatever encoding the document names - but in an attribute of a document
+        // that names none, libxml before 2.14 writes a character beyond ASCII as a character reference.
+        $text = $root === null ? '' : (string) $document->saveXML($root);
+        // a first byte of four, or a reference with five digits and more: a character beyond the plane
+        if (preg_match('/[\xF0-\xF4]|&#x?[0-9A-Fa-f]{5}/', $text) !== 1) {
+            return $errors;
+        }
+        $text = preg_replace_callback('/&#(x[0-9A-Fa-f]{1,6}|[0-9]{1,7});/', static function (array $reference): string {
+            $code = $reference[1][0] === 'x' ? hexdec(substr($reference[1], 1)) : (int) $reference[1];
+            $character = is_int($code) && $code <= 0x10FFFF ? mb_chr($code, 'UTF-8') : false;
+
+            return $character === false ? $reference[0] : $character;
+        }, $text) ?? $text;
+        $base = null;
+        foreach (self::STAND_IN_BLOCKS as $block) {
+            if (preg_match(sprintf('/[\x{%X}-\x{%X}]/u', $block, $block + 0x7FF), $text) === 0) {
+                $base = $block;
+                break;
+            }
+        }
+        if ($base === null) {
+            return $errors;
+        }
+
+        $restore = self::standIn($document, $base);
+        if ($restore === []) {
+            return $errors;
+        }
+        try {
+            $counted = $validate($document);
+        } finally {
+            foreach ($restore as $undo) {
+                $undo();
+            }
+        }
+
+        // the lines on which a value is one of its type in one of the two checks only
+        [$own, $other] = [self::linesNotOfTheirType($errors), self::linesNotOfTheirType($counted)];
+        $unsure = [];
+        foreach ($own + $other as $line => $count) {
+            if (($own[$line] ?? 0) !== ($other[$line] ?? 0)) {
+                $unsure[$line] = true;
+            }
+        }
+        $isLength = static fn(LibXMLError $error): bool => in_array($error->code, self::LENGTH_FACETS, true);
+        $kept = array_values(array_filter($errors, static fn(LibXMLError $error): bool => ! $isLength($error) || isset($unsure[$error->line])));
+        $taken = array_values(array_filter($counted, static fn(LibXMLError $error): bool => $isLength($error) && ! isset($unsure[$error->line])));
+        if ($taken === [] && count($kept) === count($errors)) {
+            return $errors;
+        }
+        // with the characters of the document
+        $pairs = sprintf('/([\x{%X}-\x{%X}])([\x{%X}-\x{%X}])/u', $base, $base + 0x3FF, $base + 0x400, $base + 0x7FF);
+        $original = static function (array $pair) use ($base): string {
+            return mb_chr(0x10000 + ((mb_ord($pair[1], 'UTF-8') - $base) << 10) + mb_ord($pair[2], 'UTF-8') - $base - 0x400, 'UTF-8');
+        };
+        foreach ($taken as $error) {
+            $error->message = preg_replace_callback($pairs, $original, $error->message) ?? $error->message;
+        }
+        $result = [...$kept, ...$taken];
+        // in the order of the document, as libxml reports
+        usort($result, static fn(LibXMLError $a, LibXMLError $b): int => $a->line <=> $b->line);
+
+        return $result;
+    }
+
+    /**
+     * Replaces each character beyond the Basic Multilingual Plane in the attributes and texts of a document by two
+     * characters of a block of 2048 (the first of its first half, the second of its second half - as the two
+     * surrogates of UTF-16 stand for the character). Returns how to undo it: one closure for each value changed, which
+     * gives it back as it was - the nodes stay the nodes they are.
+     *
+     * @return list<Closure(): void>
+     */
+    private static function standIn(DOMDocument $document, int $base): array
+    {
+        $standIn = static function (array $match) use ($base): string {
+            $offset = mb_ord($match[0], 'UTF-8') - 0x10000;
+
+            return mb_chr($base + ($offset >> 10), 'UTF-8') . mb_chr($base + 0x400 + ($offset & 0x3FF), 'UTF-8');
+        };
+        // the attribute stays the node it is, its text is replaced - as text, not as markup
+        $replace = static function (DOMAttr $attribute, string $text) use ($document): void {
+            foreach (iterator_to_array($attribute->childNodes) as $child) {
+                $attribute->removeChild($child);
+            }
+            $attribute->appendChild($document->createTextNode($text));
+        };
+        $undo = [];
+        $node = $document->documentElement;
+        while ($node !== null) {
+            if ($node instanceof DOMElement) {
+                foreach ($node->attributes as $attribute) {
+                    $value = $attribute->value;
+                    if (preg_match('/[\xF0-\xF4]/', $value) === 1) {
+                        $replace($attribute, preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', $standIn, $value) ?? $value);
+                        $undo[] = static function () use ($replace, $attribute, $value): void {
+                            $replace($attribute, $value);
+                        };
+                    }
+                }
+            } elseif ($node instanceof DOMText && preg_match('/[\xF0-\xF4]/', $node->data) === 1) {
+                $data = $node->data;
+                $text = $node;
+                $node->data = preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', $standIn, $data) ?? $data;
+                $undo[] = static function () use ($text, $data): void {
+                    $text->data = $data;
+                };
+            }
+            // the next node of the document
+            $next = $node->firstChild;
+            while ($next === null && $node !== null) {
+                $next = $node->nextSibling;
+                $node = $next === null ? $node->parentNode : $node;
+            }
+            $node = $next;
+        }
+
+        return $undo;
+    }
+
+    /**
+     * @param list<LibXMLError> $errors
+     *
+     * @return array<int, int> line => the number of values that are none of their type
+     */
+    private static function linesNotOfTheirType(array $errors): array
+    {
+        $lines = [];
+        foreach ($errors as $error) {
+            if (in_array($error->code, self::NOT_OF_ITS_TYPE, true)) {
+                $lines[$error->line] = ($lines[$error->line] ?? 0) + 1;
+            }
+        }
+
+        return $lines;
+    }
 
     public static function anyUri(string $value): bool
     {

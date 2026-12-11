@@ -11,8 +11,11 @@ B BASIC, E EN 16931, X EXTENDED, R XRechnung, P Peppol BIS and NLCIUS, F EXTENDE
 of the ids. The invoice is
 `Dealerweb\EInvoice\Invoice`, its parts are classes of `Dealerweb\EInvoice\Model`; how to read, build and write it:
 [Reading an invoice](guide/reading.md), [Creating an invoice](guide/creating.md).
+A letter with `*` (`X*`): the profile has the field from Factur-X 1.10.0 on, which applies from 2027-01-04 - until then
+the generator refuses it and names that day, unless that release is given (`facturXRelease`). A list
+`additional...[]` gives how many more it holds beside the first, which the properties before it are.
 
-Coverage: 866 fields and 160 groups, 0 missing, 0 unknown, 0 misplaced.
+Coverage: 882 fields and 166 groups, 0 missing, 0 unknown, 0 misplaced.
 
 ## Rules
 
@@ -173,6 +176,12 @@ Coverage: 866 fields and 160 groups, 0 missing, 0 unknown, 0 misplaced.
       - `invoice.lines.ultimateShipTo.address` (Address) - BG-X-12
       - `invoice.lines.ultimateShipTo.contact` (Contact) - BG-X-11
       - `invoice.lines.ultimateShipTo.additionalContacts` (Contact) - BG-X-11
+    - `invoice.lines.additionalGrossPrices` (GrossPrice) - BT-148-00
+      - `invoice.lines.additionalGrossPrices.priceDiscounts` (AllowanceCharge) - BT-147-00
+      - `invoice.lines.additionalGrossPrices.priceCharges` (AllowanceCharge) - BT-X-302-00
+    - `invoice.lines.additionalNetPrices` (NetPrice) - BT-146-00
+      - `invoice.lines.additionalNetPrices.includedTax` (Tax) - BG-X-4
+    - `invoice.lines.additionalPrecedingInvoices` (DocumentReference) - BG-X-48
   - `invoice.thirdPartyPayments` (ThirdPartyPayment) - BG-DEX-09, BG-34
   - `invoice.additionalTenders` (DocumentReference) - BT-17-00
   - `invoice.additionalInvoicedObjects` (DocumentReference) - BT-18-00
@@ -358,7 +367,7 @@ Coverage: 866 fields and 160 groups, 0 missing, 0 unknown, 0 misplaced.
 
 ## `invoice.seller.contact` - Contact (BG-6)
 
-The contact point is a person (`name`) or a department (`department`), not both. UBL has one element for the two: a department is written as the name and read back as the name, a department next to a name is refused. In CII the rules refuse the two together, even spread over several contacts (CII-SR-465 for the seller, CII-SR-466 for the buyer; Peppol only warns).
+The contact point is a person (`name`) or a department (`department`), not both. UBL has one element for the two: a department is written as the name and read back as the name, a department next to a name is refused. In CII the rules of XRechnung and of ZUGFeRD / Factur-X EN 16931 refuse the two together, even spread over several contacts (CII-SR-465 for the seller, CII-SR-466 for the buyer), those of EXTENDED in Factur-X 1.09.2 (1.10.0, which applies from 2027-01-04, has no such rule for EXTENDED); EN 16931 on its own, Peppol, NLCIUS and EXTENDED-CTC-FR only warn.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
@@ -428,7 +437,7 @@ More contacts (EXTENDED) - the first is `contact`.
 
 ## `invoice.buyer.contact` - Contact (BG-9)
 
-The contact point is a person (`name`) or a department (`department`), not both. UBL has one element for the two: a department is written as the name and read back as the name, a department next to a name is refused. In CII the rules refuse the two together, even spread over several contacts (CII-SR-465 for the seller, CII-SR-466 for the buyer; Peppol only warns).
+The contact point is a person (`name`) or a department (`department`), not both. UBL has one element for the two: a department is written as the name and read back as the name, a department next to a name is refused. In CII the rules of XRechnung and of ZUGFeRD / Factur-X EN 16931 refuse the two together, even spread over several contacts (CII-SR-465 for the seller, CII-SR-466 for the buyer), those of EXTENDED in Factur-X 1.09.2 (1.10.0, which applies from 2027-01-04, has no such rule for EXTENDED); EN 16931 on its own, Peppol, NLCIUS and EXTENDED-CTC-FR only warn.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
@@ -923,6 +932,7 @@ More contacts (EXTENDED) - the first is `contact`.
 | `sequence` | Identifier | BT-X-265 | Allowance › Calculation sequence | 0..1 | X |  |
 | `baseQuantity` | Quantity | BT-X-266 | Allowance › Base quantity | 0..1 | X |  |
 | `baseUnit` | Code | BT-X-267 | Allowance › Base quantity unit | 0..1 | X |  |
+| `amountIncludingVat` | Amount | BT-X-627 | Allowance › Amount including VAT | 0..1 | X* |  |
 
 ## `invoice.charges` - AllowanceCharge (BG-21)
 
@@ -941,6 +951,7 @@ More contacts (EXTENDED) - the first is `contact`.
 | `sequence` | Identifier | BT-X-268 | Charge › Calculation sequence | 0..1 | X |  |
 | `baseQuantity` | Quantity | BT-X-269 | Charge › Base quantity | 0..1 | X |  |
 | `baseUnit` | Code | BT-X-270 | Charge › Base quantity unit | 0..1 | X |  |
+| `amountIncludingVat` | Amount | BT-X-628 | Charge › Amount including VAT | 0..1 | X* |  |
 
 ## `invoice.totals` - Totals (BG-22)
 
@@ -969,6 +980,7 @@ More contacts (EXTENDED) - the first is `contact`.
 | `exemptionReasonCode` | Code | BT-121 | VAT breakdown › Exemption reason code | 0..1 | WBEXRPF | CRPF |
 | `lineTotalBasisAmount` | Amount | BT-X-262 | VAT breakdown › Line total basis amount | 0..1 | X |  |
 | `allowanceChargeBasisAmount` | Amount | BT-X-263 | VAT breakdown › Allowance and charge basis amount | 0..1 | X |  |
+| `taxableAmountIncludingVat` | Amount | BT-X-629 | VAT breakdown › Taxable amount including VAT | 0..1 | X* |  |
 
 ## `invoice.attachments` - Attachment (BG-24)
 
@@ -1066,7 +1078,7 @@ More contacts (EXTENDED) - the first is `contact`.
 | `despatchAdvice` | DocumentReference | BG-X-13 | Line › Despatch advice | 0..1 | XF | F |
 | `receivingAdvice` | DocumentReference | BG-X-82 | Line › Receiving advice | 0..1 | XF | F |
 | `deliveryNote` | DocumentReference | BG-X-83 | Line › Delivery note | 0..1 | X |  |
-| `precedingInvoice` | DocumentReference | BG-X-48 | Line › Preceding invoice | 0..1 | XF | F |
+| `precedingInvoice` | DocumentReference | BG-X-48 | Line › Preceding invoice | 0..n | XF | F |
 | `additionalDocuments[]` | Attachment[] | BG-X-3 | Line › Referenced document | 0..n | X |  |
 | `deliveryTerms` | DeliveryTerms | BG-X-87 | Line › Delivery terms | 0..1 | XF | F |
 | `includedTax` | Tax | BG-X-4 | Line › Included tax | 0..1 | X |  |
@@ -1074,6 +1086,17 @@ More contacts (EXTENDED) - the first is `contact`.
 | `shipTo` | Party | BG-X-7 | Line › Deliver to | 0..1 | XF | F |
 | `ultimateShipTo` | Party | BG-X-10 | Line › Ultimate ship-to party | 0..1 | X |  |
 | `deliveryDate` | Date | BT-X-85 | Line › Delivery date | 1..1 | XF | F |
+| `grossPriceTypeCode` | Code | BT-X-617 | Line › Gross price type | 0..1 | X* |  |
+| `grossPriceIncludingVat` | Price | BT-X-621 | Line › Gross price including VAT | 0..1 | X* |  |
+| `priceDiscountIncludingVat` | Price | BT-X-620 | Line › Price discount › Amount including VAT | 0..1 | X* |  |
+| `netPriceTypeCode` | Code | BT-X-618 | Line › Net price type | 0..1 | X* |  |
+| `netPriceIncludingVat` | Price | BT-X-619 | Line › Net price including VAT | 0..1 | X* |  |
+| `effectiveNetPrice` | Price | BT-X-623 | Line › Effective net price | 1..1 | X* |  |
+| `effectiveNetPriceBaseQuantity` | Quantity | BT-X-624 | Line › Effective net price base quantity | 0..1 | X* |  |
+| `effectiveNetPriceBaseUnit` | Code | BT-X-624-1 | Line › Effective net price base quantity unit | 0..1 | X* |  |
+| `additionalGrossPrices[]` | GrossPrice[] | BT-148-00 | Line › Gross price | 0..2 | X* |  |
+| `additionalNetPrices[]` | NetPrice[] | BT-146-00 | Line › Net price | 0..2 | X* |  |
+| `additionalPrecedingInvoices[]` | DocumentReference[] | BG-X-48 | Line › Preceding invoice | 0..n | X* |  |
 
 ## `invoice.lines.classifications` - Classification (BT-158-00)
 
@@ -1093,6 +1116,7 @@ More contacts (EXTENDED) - the first is `contact`.
 | `numericValue` | Quantity | BT-X-12 | Line › Attribute › Numeric value | 0..1 | XF | F |
 | `unit` | Code | BT-X-12-0 | Line › Attribute › Unit | 0..1 | XF | F |
 | `typeCode` | Code | BT-X-11 | Line › Attribute › Type | 0..1 | XF | F |
+| `typeCodeList` | Code | BT-X-11-1 | Line › Attribute › Type code list | 0..1 | X* |  |
 
 ## `invoice.lines.period` - Period (BG-26)
 
@@ -1110,6 +1134,7 @@ More contacts (EXTENDED) - the first is `contact`.
 | `percentage` | Percentage | BT-138 | Line › Allowance › Percentage | 0..1 | BEXRPF | CRPF |
 | `reason` | Text | BT-139 | Line › Allowance › Reason | 0..1 | BEXRPF | CRPF |
 | `reasonCode` | Code | BT-140 | Line › Allowance › Reason code | 0..1 | BEXRPF | CRPF |
+| `amountIncludingVat` | Amount | BT-X-625 | Line › Allowance › Amount including VAT | 0..1 | X* |  |
 
 ## `invoice.lines.charges` - AllowanceCharge (BG-28)
 
@@ -1121,6 +1146,7 @@ More contacts (EXTENDED) - the first is `contact`.
 | `reason` | Text | BT-144 | Line › Charge › Reason | 0..1 | BEXRPF | CRPF |
 | `reasonCode` | Code | BT-145 | Line › Charge › Reason code | 0..1 | BEXRPF | CRPF |
 | `taxTypeCode` | Code | BT-193 | Line › Charge › Non-VAT tax type | 0..1 | XF | F |
+| `amountIncludingVat` | Amount | BT-X-626 | Line › Charge › Amount including VAT | 0..1 | X* |  |
 
 ## `invoice.lines.purchaseOrder` - DocumentReference
 
@@ -1155,6 +1181,7 @@ More discounts on the gross price - the first are `priceDiscount` and `priceDisc
 | `percentage` | Percentage | BT-X-34 | Line › Price discount percentage | 0..1 | X |  |
 | `reason` | Text | BT-X-36 | Line › Price discount reason | 0..1 | XF | F |
 | `reasonCode` | Code | BT-X-313 | Line › Price discount reason code | 0..1 | XF | F |
+| `amountIncludingVat` | Price | BT-X-620 | Line › Price discount › Amount including VAT | 0..1 | X* |  |
 
 ## `invoice.lines.priceCharges` - AllowanceCharge (BT-X-302-00)
 
@@ -1166,6 +1193,7 @@ More discounts on the gross price - the first are `priceDiscount` and `priceDisc
 | `reason` | Text | BT-X-303 | Line › Price charge › Reason | 0..1 | X |  |
 | `reasonCode` | Code | BT-X-314 | Line › Price charge › Reason code | 0..1 | X |  |
 | `taxTypeCode` | Code | BT-X-616 | Line › Price charge › Non-VAT tax type | 0..1 | X |  |
+| `amountIncludingVat` | Price | BT-X-622 | Line › Price charge › Amount including VAT | 0..1 | X* |  |
 
 ## `invoice.lines.additionalTaxes` - Tax (BG-30)
 
@@ -1528,6 +1556,77 @@ More contacts (EXTENDED) - the first is `contact`.
 | `fax` | Text | BT-X-74 | Line › Ultimate ship-to party › Contact › Fax number | 0..1 | X |  |
 | `email` | Text | BT-X-75 | Line › Ultimate ship-to party › Contact › Email address | 0..1 | X |  |
 | `typeCode` | Code | BT-X-316 | Line › Ultimate ship-to party › Contact › Type | 0..1 | X |  |
+
+## `invoice.lines.additionalGrossPrices` - GrossPrice (BT-148-00)
+
+More gross prices - an old or a new one (typeCode AAL, AAK) beside the one applied, which has no type; the first are `grossPrice...`, `priceDiscount...` and `priceCharges`.
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `amount` | Price | BT-148 | Line › Gross price | 1..1 | BEXRPF | CRPF |
+| `baseQuantity` | Quantity | BT-149-1 | Line › Gross price base quantity | 0..1 | BEXRPF |  |
+| `baseUnit` | Code | BT-150-1 | Line › Gross price base quantity unit | 0..1 | BEXRPF |  |
+| `typeCode` | Code | BT-X-617 | Line › Gross price type | 0..1 | X* |  |
+| `amountIncludingVat` | Price | BT-X-621 | Line › Gross price including VAT | 0..1 | X* |  |
+| `priceDiscounts[]` | AllowanceCharge[] | BT-147-00 | Line › Price discount | 0..n | BEXRPF |  |
+| `priceCharges[]` | AllowanceCharge[] | BT-X-302-00 | Line › Price charge | 0..n | X |  |
+
+## `invoice.lines.additionalGrossPrices.priceDiscounts` - AllowanceCharge (BT-147-00)
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `amount` | Price | BT-147 | Line › Price discount | 1..1 | BEXRPF | CRPF |
+| `baseAmount` | Price | BT-X-35 | Line › Price discount base amount | 0..1 | X |  |
+| `percentage` | Percentage | BT-X-34 | Line › Price discount percentage | 0..1 | X |  |
+| `reason` | Text | BT-X-36 | Line › Price discount reason | 0..1 | XF | F |
+| `reasonCode` | Code | BT-X-313 | Line › Price discount reason code | 0..1 | XF | F |
+| `amountIncludingVat` | Price | BT-X-620 | Line › Price discount › Amount including VAT | 0..1 | X* |  |
+
+## `invoice.lines.additionalGrossPrices.priceCharges` - AllowanceCharge (BT-X-302-00)
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `amount` | Price | BT-X-302 | Line › Price charge › Amount | 1..1 | X |  |
+| `baseAmount` | Price | BT-X-301 | Line › Price charge › Base amount | 0..1 | X |  |
+| `percentage` | Percentage | BT-X-300 | Line › Price charge › Percentage | 0..1 | X |  |
+| `reason` | Text | BT-X-303 | Line › Price charge › Reason | 0..1 | X |  |
+| `reasonCode` | Code | BT-X-314 | Line › Price charge › Reason code | 0..1 | X |  |
+| `taxTypeCode` | Code | BT-X-616 | Line › Price charge › Non-VAT tax type | 0..1 | X |  |
+| `amountIncludingVat` | Price | BT-X-622 | Line › Price charge › Amount including VAT | 0..1 | X* |  |
+
+## `invoice.lines.additionalNetPrices` - NetPrice (BT-146-00)
+
+More net prices - an old or a new one (typeCode AAL, AAK) beside the one applied, which has no type; the first are `netPrice...`, `priceBase...` and `includedTax`.
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `amount` | Price | BT-146 | Line › Net price | 1..1 | BEXRPF | CRPF |
+| `baseQuantity` | Quantity | BT-149 | Line › Price base quantity | 0..1 | BEXRPF | CRPF |
+| `baseUnit` | Code | BT-150 | Line › Price base quantity unit | 0..1 | BEXRPF | CRPF |
+| `typeCode` | Code | BT-X-618 | Line › Net price type | 0..1 | X* |  |
+| `amountIncludingVat` | Price | BT-X-619 | Line › Net price including VAT | 0..1 | X* |  |
+| `includedTax` | Tax | BG-X-4 | Line › Included tax | 0..1 | X |  |
+
+## `invoice.lines.additionalNetPrices.includedTax` - Tax (BG-X-4)
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `category` | Code | BT-X-40 | Line › Included tax › Category | 0..1 | X |  |
+| `rate` | Percentage | BT-X-42 | Line › Included tax › Rate | 0..1 | X |  |
+| `amount` | Amount | BT-X-37 | Line › Included tax › Amount | 0..1 | X |  |
+| `exemptionReason` | Text | BT-X-39 | Line › Included tax › Exemption reason | 0..1 | X |  |
+| `exemptionReasonCode` | Code | BT-X-41 | Line › Included tax › Exemption reason code | 0..1 | X |  |
+
+## `invoice.lines.additionalPrecedingInvoices` - DocumentReference (BG-X-48)
+
+More preceding invoices of the line - the first is `precedingInvoice`.
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `number` | Document number | BT-X-331 | Line › Preceding invoice › Reference | 0..1 | XF | F |
+| `date` | Date | BT-X-333 | Line › Preceding invoice › Date | 1..1 | XF | F |
+| `lineId` | Document number | BT-X-540 | Line › Preceding invoice › Line reference | 0..1 | XF | F |
+| `typeCode` | Code | BT-X-332 | Line › Preceding invoice › Type | 0..1 | XF | F |
 
 ## `invoice.thirdPartyPayments` - ThirdPartyPayment (BG-DEX-09, BG-34)
 
@@ -2257,6 +2356,7 @@ More contacts (EXTENDED) - the first is `contact`.
 | `description` | Text | BT-X-271 | Logistics service charge › Description | 1..1 | X |  |
 | `amount` | Amount | BT-X-272 | Logistics service charge › Amount | 1..1 | X |  |
 | `taxes[]` | Tax[] | BT-X-273-00 | Logistics service charge › Tax | 1..n | X |  |
+| `amountIncludingVat` | Amount | BT-X-630 | Logistics service charge › Amount including VAT | 0..1 | X* |  |
 
 ## `invoice.logisticsServiceCharges.taxes` - Tax (BT-X-273-00)
 

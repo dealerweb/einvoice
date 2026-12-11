@@ -1,6 +1,6 @@
 <?php
 
-// Rule set facturx-basic: resources/ferd/schema/BASIC/FACTUR-X_BASIC.xslt compiled for Dealerweb\EInvoice\Validation\Schematron\Engine - rules of FeRD / FNFE-MPE, Apache License 2.0 (see NOTICE).
+// Rule set facturx-basic-1.09.2: resources/ferd/schema/1.09.2/BASIC/FACTUR-X_BASIC.xslt compiled for Dealerweb\EInvoice\Validation\Schematron\Engine - rules of FeRD / FNFE-MPE, Apache License 2.0 (see NOTICE).
 // Generated - do not edit.
 
 return [
@@ -10,7 +10,7 @@ return [
     'compiler' => 'skeleton',
     'title' => 'Schema for Factur-X; 1.09.2; EN16931-COMPLIANT-BASIC',
     'documents' => [
-        'FACTUR-X_BASIC_codedb.xml' => 'resources/ferd/schema/BASIC/FACTUR-X_BASIC_codedb.xml',
+        'FACTUR-X_BASIC_codedb.xml' => 'resources/ferd/schema/1.09.2/BASIC/FACTUR-X_BASIC_codedb.xml',
     ],
     'globals' => [],
     'functions' => [],

@@ -35,12 +35,13 @@ Release and files: resources/kosit/SOURCE.md.
 ZUGFeRD / Factur-X - FeRD (AWV e.V.) and FNFE-MPE
 ================================================
 
-From the release package ZUGFeRD 2.5.2 / Factur-X 1.09.2 of the Forum elektronische Rechnung
-Deutschland (FeRD) at the Arbeitsgemeinschaft für wirtschaftliche Verwaltung e.V. (AWV), published
-jointly with the Forum National de la Facture Électronique et des Marchés Publics Électroniques
-(FNFE-MPE):
+From the release packages ZUGFeRD 2.5.2 / Factur-X 1.09.2 and ZUGFeRD 2.6.0 / Factur-X 1.10.0 of the
+Forum elektronische Rechnung Deutschland (FeRD) at the Arbeitsgemeinschaft für wirtschaftliche
+Verwaltung e.V. (AWV), published jointly with the Forum National de la Facture Électronique et des
+Marchés Publics Électroniques (FNFE-MPE):
 
-- resources/ferd/schema/  per profile the XML schemas and the code lists the rules load, unchanged
+- resources/ferd/schema/  per release and profile the XML schemas and the code lists the rules
+                          load, unchanged
 - compiled from it:       resources/compiled/facturx-fields.php (the ids, paths, data types and
                           profiles of the field list - the names of the fields are the package's
                           own), resources/compiled/cii-tree.php (the element tree the generator
@@ -152,7 +153,7 @@ EN 16931 code lists
 ===================
 
 resources/compiled/codelists.php holds the codes and English names of the EN 16931 code lists,
-version v17b, published by the European Commission for the implementation of EN 16931 (as
+version v18, published by the European Commission for the implementation of EN 16931 (as
 distributed in the FeRD release package). The codes belong to their maintainers: UN/CEFACT (UNTDID,
 UN/ECE Recommendations 19, 20 and 21), ISO (3166-1, 4217, 639-2, ISO/IEC 6523), the European
 Commission (EAS, VATEX) and FeRD / FNFE-MPE (the Factur-X lists). Incoterms® is a registered

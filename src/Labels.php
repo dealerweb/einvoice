@@ -130,7 +130,7 @@ final class Labels
     }
 
     /**
-     * The specification of the field list - its ids and paths -, e.g. "ZUGFeRD 2.5.2 / Factur-X 1.09.2".
+     * The specification of the field list - its ids and paths -, e.g. "ZUGFeRD 2.6.0 / Factur-X 1.10.0".
      */
     public static function source(): string
     {

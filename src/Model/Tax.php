@@ -11,6 +11,7 @@ namespace Dealerweb\EInvoice\Model;
  * Used as:
  *  - invoice.lines.additionalTaxes (BG-30)
  *  - invoice.lines.includedTax (BG-X-4)
+ *  - invoice.lines.additionalNetPrices.includedTax (BG-X-4)
  *  - invoice.logisticsServiceCharges.taxes (BT-X-273-00)
  *  - invoice.advancePayments.taxes (BG-X-46)
  *

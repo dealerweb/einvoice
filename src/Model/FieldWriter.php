@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dealerweb\EInvoice\Model;
 
+use Closure;
 use DateTimeInterface;
 use Dealerweb\EInvoice\Generation\Codec;
 use Dealerweb\EInvoice\Generation\Fields;
@@ -29,6 +30,13 @@ final class FieldWriter
     /** The parts of an ISO date with time and zone - a date of format 205 where the field allows it. */
     private const DATE_TIME = '/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::00)?(Z|[+-]\d{2}:?\d{2})$/D';
 
+    /**
+     * The parts of the CII tree whose rules ask the VAT breakdown for the category of every line (Calculator::
+     * EVERY_CATEGORY): EXTENDED of Factur-X 1.09.2, where the condition of the category rules on the subtype of a line
+     * never applies - FeRD corrected it in 1.10.0.
+     */
+    private const EVERY_CATEGORY_PARTS = ['EXTENDED@1.09.2'];
+
     /** @var array<string, string> the path of the model a field was first written from, by its id */
     private array $paths = [];
 
@@ -48,8 +56,10 @@ final class FieldWriter
      * @param bool $preview written to be shown (Generator::preview()): the VAT breakdown as the invoice gives it, with
      *                      no entry the rules of a profile ask for or refuse; a subject code of a note goes into its
      *                      text as it is
+     * @param string|null $release the release of ZUGFeRD / Factur-X written, for the messages (Tree::inProfiles()) -
+     *                             by default the one that applies on the day
      */
-    public function __construct(private readonly Tree $tree, private readonly string $profile, ?string $name = null, private readonly bool $preview = false)
+    public function __construct(private readonly Tree $tree, private readonly string $profile, ?string $name = null, private readonly bool $preview = false, private readonly ?string $release = null)
     {
         $this->mapping = Mapping::of($tree);
         $this->profileName = $name ?? $profile;
@@ -66,12 +76,12 @@ final class FieldWriter
     {
         $invoice->checkItems();
         $invoice = clone $invoice;
-        // The rules of Factur-X EXTENDED ask the VAT breakdown for the category of every line, those of EXTENDED-CTC-FR
-        // for the categories of what counts only (Calculator::complete()).
+        // The rules of Factur-X EXTENDED 1.09.2 ask the VAT breakdown for the category of every line, those of
+        // EXTENDED since 1.10.0 and of EXTENDED-CTC-FR for the categories of what counts only (Calculator::complete()).
         Calculator::complete($invoice, match (true) {
             $this->preview => null,
-            $this->profile === 'EXTENDED' => Calculator::EVERY_CATEGORY,
-            $this->profile === 'EXTENDED-CTC-FR' => Calculator::COUNTED_CATEGORIES,
+            in_array($this->profile, self::EVERY_CATEGORY_PARTS, true) => Calculator::EVERY_CATEGORY,
+            in_array(explode('@', $this->profile, 2)[0], ['EXTENDED', 'EXTENDED-CTC-FR'], true) => Calculator::COUNTED_CATEGORIES,
             default => null,
         });
         foreach ($invoice->lines as $line) {
@@ -79,7 +89,6 @@ final class FieldWriter
         }
         $this->paths = [];
         $this->suffix = '';
-
         return $this->object($invoice, $this->mapping->invoice, '');
     }
 
@@ -135,9 +144,9 @@ final class FieldWriter
         }
         foreach ($continued as [$property, $instances, $at]) {
             $node = $this->at((string) $property->node);
+            $first = [];
             if ($property->offset === 1) {
                 // The first instance is made of the single properties that lie in the element (the contact of a party).
-                $first = [];
                 foreach (array_keys($fields) as $key) {
                     if ($this->below($key, $node)) {
                         $first[$key] = $fields[$key];
@@ -148,7 +157,7 @@ final class FieldWriter
                     array_unshift($instances, $first);
                 }
             }
-            $this->count($node, count($instances), $at);
+            $this->count($node, count($instances), $at, $first === [] ? null : fn(): ?string => $this->origin($mapped, $path, $first));
             $fields[$node] = $instances;
         }
 
@@ -411,23 +420,63 @@ final class FieldWriter
     private function check(string $id, string $path): void
     {
         if (! in_array($this->profile, $this->tree->node($id)['profiles'], true)) {
-            throw new InvalidArgumentException("$path ($id) is not a part of the profile {$this->profileName}. {$this->tree->inProfiles($id)}");
+            throw new InvalidArgumentException("$path ($id) is not a part of the profile {$this->profileName}. {$this->tree->inProfiles($id, $this->release)}");
         }
     }
 
     /**
-     * Whether a list has no more items than its element may occur in the profile.
+     * Whether a list has no more items than its element may occur in the profile. Where single properties make the
+     * first instance of the element ($first gives the path of one of them), the message counts the items of the list
+     * itself, as MODEL.md does: "lines.0.additionalNetPrices: at most 2 in the profile EXTENDED beside the first
+     * (lines.0.netPrice), 3 given."
+     *
+     * @param int $count the instances of the element: the items of the list and, with $first, the one before them
+     * @param (Closure(): (string|null))|null $first
      */
-    private function count(string $node, int $count, string $path): void
+    private function count(string $node, int $count, string $path, ?Closure $first = null): void
     {
         $row = $this->tree->node($node);
         if (! in_array($this->profile, $row['profiles'], true)) {
-            throw new InvalidArgumentException("$path ($node) is not a part of the profile {$this->profileName}. {$this->tree->inProfiles($node)}");
+            throw new InvalidArgumentException("$path ($node) is not a part of the profile {$this->profileName}. {$this->tree->inProfiles($node, $this->release)}");
         }
         $max = $row['maxima'][$this->profile] ?? $row['max'];
-        if ($max > 0 && $count > $max) {
-            throw new InvalidArgumentException("$path: at most $max in the profile {$this->profileName}, $count given.");
+        if ($max === 0 || $count <= $max) {
+            return;
         }
+        if ($first === null) {
+            throw new InvalidArgumentException("$path: at most $max in the profile {$this->profileName}, $count given." . $this->tree->newerLimit($node, $this->profile, 0));
+        }
+        $origin = $first();
+
+        throw new InvalidArgumentException("$path: " . ($max === 1 ? 'none' : 'at most ' . ($max - 1)) . " in the profile {$this->profileName} beside the first" . ($origin === null ? '' : " ($origin)") . ', ' . ($count - 1) . ' given.' . $this->tree->newerLimit($node, $this->profile, 1));
+    }
+
+    /**
+     * The path of the single property of an object that gives one of the fields - the property itself or, where the
+     * field lies in an object of it, that object ("lines.0.netPrice", "seller.contact") -, for a message; null if none
+     * of them does.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private function origin(MappedObject $mapped, string $path, array $fields): ?string
+    {
+        foreach ($mapped->properties as $name => $property) {
+            if ($property->list) {
+                continue;
+            }
+            $at = $path === '' ? $name : "$path.$name";
+            if ($property->object === null) {
+                foreach ($property->ids as $id) {
+                    if (array_key_exists($this->at($id), $fields)) {
+                        return $at;
+                    }
+                }
+            } elseif ($this->origin($property->object, $at, $fields) !== null) {
+                return $at;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -524,19 +573,34 @@ final class FieldWriter
     }
 
     /**
-     * The base quantities of the prices of a line as the syntax writes them. CII has one for each price: the one of
-     * the gross price is that of the net price unless given. UBL has one for both prices - a different one for the
-     * gross price has no place.
+     * The base quantities of the prices of a line as the syntax writes them. CII has one for each price: the one of a
+     * gross price - of the line and each further one - is that of the net price of its type unless given, of the
+     * first net price so typed as the prices are written, for a gross price without a type the price the line applies
+     * (Calculator::netPrice()): an old net price (AAL) with a base quantity of its own gives it to an old gross price,
+     * not to the gross price the applied net price follows from. Its unit, unless given, is that of that net price -
+     * none where it gives none or there is none, not the unit of a price of another type (the unit of a base quantity
+     * should be that of the invoiced quantity, BT-150). UBL has one for both prices - a different one for the gross
+     * price has no place.
      */
     private function prices(Line $line): void
     {
         $given = static fn(mixed $value): bool => $value !== null && $value !== '';
         if ($this->tree->has('BT-149-1')) {
-            if ($given($line->grossPrice) && ! $given($line->grossPriceBaseQuantity) && $given($line->priceBaseQuantity)) {
-                $line->grossPriceBaseQuantity = $line->priceBaseQuantity;
+            $net = Calculator::netPrice($line, $line->grossPriceTypeCode);
+            if ($net !== null && $given($line->grossPrice) && ! $given($line->grossPriceBaseQuantity) && $given($net->baseQuantity)) {
+                $line->grossPriceBaseQuantity = $net->baseQuantity;
             }
             if ($given($line->grossPriceBaseQuantity) && ! $given($line->grossPriceBaseUnit)) {
-                $line->grossPriceBaseUnit = $line->priceBaseUnit;
+                $line->grossPriceBaseUnit = $net?->baseUnit;
+            }
+            foreach ($line->additionalGrossPrices as $gross) {
+                $net = Calculator::netPrice($line, $gross->typeCode);
+                if ($net !== null && $given($gross->amount) && ! $given($gross->baseQuantity) && $given($net->baseQuantity)) {
+                    $gross->baseQuantity = $net->baseQuantity;
+                }
+                if ($given($gross->baseQuantity) && ! $given($gross->baseUnit)) {
+                    $gross->baseUnit = $net?->baseUnit;
+                }
             }
         } else {
             // One base quantity for both prices (as KoSIT reads CII: the one of the gross price where both are given).

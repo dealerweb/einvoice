@@ -16,6 +16,8 @@ use Dealerweb\EInvoice\UnmappedValue;
  * The lines of the invoice as rows of the table of lines: position, article, the texts of the item with their
  * details, quantity, price, VAT and amount - sub-lines below their line, long texts over rows of their own.
  *
+ * @phpstan-type LinePrice array{type: string|null, amount: string|null, basis: string|null, unit: string|null, discounts: list<mixed>, extras: list<UnmappedValue>, main: bool}
+ *
  * @internal
  */
 final class Lines extends Section
@@ -26,6 +28,12 @@ final class Lines extends Section
     /** Rows of the lines up to which they stay one table, and the rows of each table beyond (tables()). */
     private const MAX_TABLE_ROWS = 100;
     private const TABLE_ROWS = 50;
+
+    /**
+     * A path at or below the element of a gross or net price of a CII line: the path of the element, its kind, its
+     * position where the line has several of the kind, and the path below it.
+     */
+    private const PRICE_ELEMENT = '#^(.*/(?:[^/:]+:)?(Gross|Net)PriceProductTradePrice(?:\[(\d+)\])?)(?:/(.+))?$#';
 
     /** Role of each field of an included product (BG-X-1). */
     private const INCLUDED_ITEM_FIELDS = [
@@ -327,31 +335,78 @@ final class Lines extends Section
             return $this->format->amount($amount) . ($texts === [] ? '' : ' (' . implode(', ', $texts) . ')');
         };
 
-        $grossPrice = $this->value($price['Item_gross_price'] ?? null);
-        $discounts = [];
-        $surcharges = [];
-        foreach ($this->leaves($price['Item_price_discount'] ?? null) as $discount) {
-            $amount = $this->value($discount);
-            if ($amount !== null) {
-                $key = $this->priceAllowanceCharge($this->source($discount));
-                if ($key !== null && isset($charges[$key])) {
-                    $surcharges[] = $withReason($amount, $key);
-                } else {
-                    $discounts[] = $withReason($amount, $key);
+        // The prices of the line. EN 16931 has one net price, the gross price it follows from and one base quantity for
+        // both; a line with several prices or a price with a type gives each from its own element (pricesByElement()):
+        // the price of the line is the net price it applies, every other price a detail with its type.
+        $own = $this->pricesByElement($price, $extras);
+        if ($own === null) {
+            $netPrice = $this->value($price['Item_net_price'] ?? null);
+            $priceBasis = $this->priceBasis($price);
+            $grossPrices = [[
+                'type' => null, 'amount' => $this->value($price['Item_gross_price'] ?? null), 'basis' => null, 'unit' => null,
+                'discounts' => $this->leaves($price['Item_price_discount'] ?? null), 'extras' => [], 'main' => true,
+            ]];
+            $netPrices = [];
+        } else {
+            $netPrice = $own['applied']['amount'] ?? null;
+            $priceBasis = $own['applied'] === null ? null : $this->per($own['applied']['basis'], $own['applied']['unit']);
+            $grossPrices = $own['gross'];
+            $netPrices = $own['net'];
+            $extras = $own['rest'];
+        }
+        foreach ($grossPrices as $gross) {
+            $discounts = [];
+            $surcharges = [];
+            foreach ($gross['discounts'] as $discount) {
+                $amount = $this->value($discount);
+                if ($amount !== null) {
+                    $key = $this->priceAllowanceCharge($this->source($discount));
+                    if ($key !== null && isset($charges[$key])) {
+                        $surcharges[] = $withReason($amount, $key);
+                    } else {
+                        $discounts[] = $withReason($amount, $key);
+                    }
                 }
             }
-        }
-        // A list price equal to the net price says nothing.
-        $netPrice = $this->value($price['Item_net_price'] ?? null);
-        if ($discounts === [] && $surcharges === [] && Decimal::equals($grossPrice, $netPrice)) {
-            $grossPrice = null;
-        }
-        if ($grossPrice !== null || $discounts !== [] || $surcharges !== []) {
+            $grossPrice = $gross['amount'];
+            $per = $this->per($gross['basis'], $gross['unit']);
+            if ($gross['main']) {
+                // The list price the price of the line follows from: equal to it, it says nothing - nor does its base
+                // quantity where it is that of the price.
+                $sameBasis = $per === null || $per === $priceBasis;
+                if ($sameBasis && $discounts === [] && $surcharges === [] && Decimal::equals($grossPrice, $netPrice)) {
+                    $grossPrice = null;
+                }
+                $per = $sameBasis ? null : $per;
+            }
             $parts = [];
-            $this->addInline($parts, $this->texts->get('lines.gross_price'), $grossPrice === null ? null : $this->format->amount($grossPrice));
+            $label = $this->texts->get('lines.gross_price') . ($gross['type'] === null ? '' : ' (' . $this->codeName(CodeList::PriceType, $gross['type']) . ')');
+            $this->addInline($parts, $label, $grossPrice === null ? null : $this->format->amount($grossPrice) . ($per === null ? '' : ' ' . $per));
             $this->addInline($parts, $this->texts->get('lines.price_discount'), $discounts === [] ? null : implode(', ', $discounts));
             $this->addInline($parts, $this->texts->get('lines.charge'), $surcharges === [] ? null : implode(', ', $surcharges));
-            $details[] = implode(' · ', $parts);
+            foreach ($this->extraRows($gross['extras'], $skip) as [$extraLabel, $extraValue]) {
+                $this->addInline($parts, $extraLabel, $extraValue);
+            }
+            if ($parts !== []) {
+                $details[] = implode(' · ', $parts);
+            }
+        }
+        // The further net prices: an old or a new price by the name of its type, with its own base quantity - a price
+        // without a type or with one the code list does not know as a unit price, with that code.
+        foreach ($netPrices as $net) {
+            $per = $this->per($net['basis'], $net['unit']);
+            $parts = [];
+            $label = $net['type'] === null ? $this->texts->get('lines.unit_price') : $this->codeName(CodeList::PriceType, $net['type']);
+            if ($label === $net['type']) {
+                $label = $this->texts->get('lines.unit_price') . ' (' . $net['type'] . ')';
+            }
+            $this->addInline($parts, $label, $net['amount'] === null ? null : $this->format->amount($net['amount']) . ($per === null ? '' : ' ' . $per));
+            foreach ($this->extraRows($net['extras'], $skip) as [$extraLabel, $extraValue]) {
+                $this->addInline($parts, $extraLabel, $extraValue);
+            }
+            if ($parts !== []) {
+                $details[] = implode(' · ', $parts);
+            }
         }
         foreach ($reasons as $unused) {
             array_push($extras, ...$unused);
@@ -408,7 +463,7 @@ final class Lines extends Section
             'parts' => TextLayout::itemParts($blocks),
             'quantity' => $quantity === null ? null : trim($this->format->quantity($quantity) . ' ' . $this->unitName($unit, $quantity)),
             'price' => $netPrice === null ? null : $this->format->amount($netPrice),
-            'priceBasis' => $this->priceBasis($price),
+            'priceBasis' => $priceBasis,
             'vat' => $vats === [] ? null : implode(', ', $vats),
             'amount' => $amount === null ? null : $this->format->amount($amount),
         ];
@@ -445,13 +500,145 @@ final class Lines extends Section
     }
 
     /**
-     * The path of the discount or charge on the gross price of a line that a path lies in, or null.
+     * The path of the discount or charge on a gross price of a line that a path lies in, or null.
      */
     private function priceAllowanceCharge(string $path): ?string
     {
-        return preg_match('#^(.*/(?:[^/:]+:)?GrossPriceProductTradePrice/(?:[^/:]+:)?AppliedTradeAllowanceCharge(?:\[\d+\])?)(?:/|$)#', $path, $match)
+        return preg_match('#^(.*/(?:[^/:]+:)?GrossPriceProductTradePrice(?:\[\d+\])?/(?:[^/:]+:)?AppliedTradeAllowanceCharge(?:\[\d+\])?)(?:/|$)#', $path, $match)
             ? $match[1]
             : null;
+    }
+
+    /**
+     * The prices of a CII line that gives several gross or several net prices or a price with a type, each from its own
+     * element - null for a line with the prices of EN 16931. ZUGFeRD / Factur-X EXTENDED gives each price a base
+     * quantity of its own and, since Factur-X 1.10.0, an old and a new price (UNTDID 5387: AAL, AAK) beside the one
+     * the line applies; the model has one net price, one gross price and one base quantity, the view of KoSIT joins
+     * what several prices give ("5500.00, 500.00", the base quantities 100 and 10 as "10010"). The amounts and the
+     * discounts of the view name the element they come from, the type and the base quantity of each price come as
+     * extra information of the line (Coverage reports the base quantities of such a line).
+     *
+     * The price the line applies is its first net price without a type, the list price that one follows from its first
+     * gross price without a type ("main"): what else their elements hold stays extra information of the line, named by
+     * its field. What else the element of a further price holds goes with that price ("extras"). A price without an
+     * amount is none to show: its type and base quantity stay extra information. The result: the price applied, the
+     * gross prices, the net prices beside the one applied and the extra information left to the line.
+     *
+     * @param array<string, mixed> $price the price details of the line (BG-29)
+     * @param list<UnmappedValue> $extras the extra information of the line
+     * @return array{applied: LinePrice|null, gross: list<LinePrice>, net: list<LinePrice>, rest: list<UnmappedValue>}|null
+     */
+    private function pricesByElement(array $price, array $extras): ?array
+    {
+        // each price by the path of its element: its kind and position, what the view gives of it - its amount, its
+        // discounts - and what the extra information in its element says: its type, its base quantity with the unit
+        $order = [];
+        $amounts = [];
+        $discounts = [];
+        $types = [];
+        $bases = [];
+        $several = false;
+        foreach (['Item_gross_price' => true, 'Item_net_price' => true, 'Item_price_discount' => false] as $field => $isAmount) {
+            foreach ($this->leaves($price[$field] ?? null) as $leaf) {
+                $element = self::priceElement($this->source($leaf));
+                if ($element === null) {
+                    continue;
+                }
+                $order[$element['key']] = [$element['kind'], $element['position'] ?? 1];
+                $several = $several || $element['position'] !== null;
+                if ($isAmount) {
+                    $amounts[$element['key']] = $this->value($leaf);
+                } else {
+                    $discounts[$element['key']][] = $leaf;
+                }
+            }
+        }
+        $placed = [];
+        foreach ($extras as $index => $value) {
+            $element = self::priceElement($value->path);
+            if ($element === null) {
+                continue;
+            }
+            $placed[$index] = $element;
+            $order[$element['key']] = [$element['kind'], $element['position'] ?? 1];
+            $several = $several || $element['position'] !== null;
+            if ($element['below'] === 'TypeCode') {
+                $types[$element['key']] = trim($value->value);
+            } elseif ($element['below'] === 'BasisQuantity') {
+                $bases[$element['key']] = [trim($value->value), $value->attributes['unitCode'] ?? null];
+            }
+        }
+        if (! $several && $types === []) {
+            return null;
+        }
+
+        // in the order of the document: the gross prices, then the net prices
+        asort($order);
+        $applied = null;
+        $list = null;
+        foreach ($order as $key => [$kind]) {
+            if (isset($types[$key])) {
+                continue;
+            }
+            if ($kind === 'Gross') {
+                $list ??= $key;
+            } elseif (($amounts[$key] ?? null) !== null) {
+                $applied ??= $key;
+            }
+        }
+
+        $rest = [];
+        $with = [];
+        foreach ($extras as $index => $value) {
+            $element = $placed[$index] ?? null;
+            if ($element === null || ($amounts[$element['key']] ?? null) === null) {
+                $rest[] = $value;
+            } elseif (! in_array($element['below'], ['TypeCode', 'BasisQuantity'], true)) {
+                if ($element['key'] === $applied || $element['key'] === $list) {
+                    $rest[] = $value;
+                } else {
+                    $with[$element['key']][] = $value;
+                }
+            }
+        }
+
+        $result = ['applied' => null, 'gross' => [], 'net' => [], 'rest' => $rest];
+        foreach ($order as $key => [$kind]) {
+            $found = [
+                'type' => $types[$key] ?? null, 'amount' => $amounts[$key] ?? null, 'basis' => $bases[$key][0] ?? null, 'unit' => $bases[$key][1] ?? null,
+                'discounts' => $discounts[$key] ?? [], 'extras' => $with[$key] ?? [], 'main' => $key === $applied || $key === $list,
+            ];
+            if ($kind === 'Gross') {
+                $result['gross'][] = $found;
+            } elseif ($key === $applied) {
+                $result['applied'] = $found;
+            } else {
+                $result['net'][] = $found;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * The element of a gross or net price of a CII line that a path lies in or names: its path ("key"), its kind
+     * ("Gross", "Net"), its position where the line has several of the kind, and the path below it without the prefix
+     * of its first name ("TypeCode", "BasisQuantity", '' for the element itself) - null for any other path.
+     *
+     * @return array{key: string, kind: string, position: int|null, below: string}|null
+     */
+    private static function priceElement(string $path): ?array
+    {
+        if (preg_match(self::PRICE_ELEMENT, $path, $match, PREG_UNMATCHED_AS_NULL) !== 1) {
+            return null;
+        }
+
+        return [
+            'key' => (string) $match[1],
+            'kind' => (string) $match[2],
+            'position' => $match[3] === null ? null : (int) $match[3],
+            'below' => $match[4] === null ? '' : (preg_replace('#^[^/:]+:#', '', $match[4]) ?? $match[4]),
+        ];
     }
 
     /**
@@ -461,14 +648,20 @@ final class Lines extends Section
      */
     private function priceBasis(array $price): ?string
     {
-        $basis = $this->value($price['Item_price_base_quantity'] ?? null);
+        return $this->per($this->value($price['Item_price_base_quantity'] ?? null), $this->value($price['Item_price_base_quantity_unit_of_measure'] ?? null));
+    }
+
+    /**
+     * "je 10 Stück" for a price that refers to more than one unit - null for a price of one unit or without a base
+     * quantity.
+     */
+    private function per(?string $basis, ?string $unit): ?string
+    {
         if ($basis === null || Decimal::isOne($basis)) {
             return null;
         }
 
-        $unit = $this->unitName($this->value($price['Item_price_base_quantity_unit_of_measure'] ?? null), $basis, $this->texts->get('lines.per_case'));
-
-        return $this->texts->get('lines.per', ['quantity' => trim($this->format->quantity($basis) . ' ' . $unit)]);
+        return $this->texts->get('lines.per', ['quantity' => trim($this->format->quantity($basis) . ' ' . $this->unitName($unit, $basis, $this->texts->get('lines.per_case')))]);
     }
 
     /**

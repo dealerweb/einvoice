@@ -108,9 +108,11 @@ final class Calculator
     }
 
     /**
-     * The net amount of a line: quantity x (net price / base quantity) + charges - allowances. And its prices: the net
-     * price is the gross price less the price discount - the gross price or the discount follows from the others where
-     * no further discount or charge of the price is given (EXTENDED).
+     * The net amount of a line: quantity x (net price / base quantity) + charges - allowances, with the net price the
+     * line applies (applied()). And its prices: the net price is the gross price less the price discount - the gross
+     * price or the discount follows from the others where no further discount or charge of the price is given
+     * (EXTENDED; an empty entry counts for nothing, as it is not written), both prices are of the same type and for the
+     * same quantity (sameBase()).
      */
     private static function line(Line $line): void
     {
@@ -120,8 +122,9 @@ final class Calculator
         foreach ($line->subLines as $subLine) {
             self::line($subLine);
         }
-        if (self::given($line->netPrice) && $line->additionalPriceDiscounts === [] && $line->priceCharges === []
-            && ! self::given($line->priceDiscountPercentage) && ! self::given($line->priceDiscountBaseAmount)) {
+        if (self::given($line->netPrice) && self::onlyEmpty($line->additionalPriceDiscounts) && self::onlyEmpty($line->priceCharges)
+            && ! self::given($line->priceDiscountPercentage) && ! self::given($line->priceDiscountBaseAmount)
+            && self::type($line->grossPriceTypeCode) === self::type($line->netPriceTypeCode) && self::sameBase($line)) {
             if (self::given($line->grossPrice) && ! self::given($line->priceDiscount)) {
                 $line->priceDiscount = self::difference($line->grossPrice, $line->netPrice);
             } elseif (! self::given($line->grossPrice) && self::given($line->priceDiscount)) {
@@ -131,19 +134,107 @@ final class Calculator
         if (self::given($line->netAmount)) {
             return;
         }
+        [$netPrice, $baseQuantity] = self::applied($line);
         $quantity = self::number($line->quantity);
-        $price = self::number($line->netPrice);
+        $price = self::number($netPrice);
         $allowances = self::sum(array_map(static fn(AllowanceCharge $item): mixed => $item->amount, $line->allowances));
         $charges = self::sum(array_map(static fn(AllowanceCharge $item): mixed => $item->amount, $line->charges));
         if ($quantity === null || $price === null || $allowances === null || $charges === null) {
             return;
         }
-        $base = self::number($line->priceBaseQuantity);
+        $base = self::number($baseQuantity);
         $amount = $quantity->multiply($price);
         if ($base !== null && ! $base->isZero()) {
             $amount = $amount->divide($base);
         }
         $line->netAmount = self::amount($amount->add($charges)->subtract($allowances));
+    }
+
+    /**
+     * Whether a list holds nothing but empty entries, which are not written.
+     *
+     * @param array<array-key, Element> $items
+     */
+    private static function onlyEmpty(array $items): bool
+    {
+        foreach ($items as $item) {
+            if (! $item->isEmpty()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether the gross and the net price of a line are prices of the same quantity: where only one of them gives a
+     * base quantity, they count as the same - UBL writes one for both prices, as KoSIT reads one from CII
+     * (FieldWriter); where both give one, it is the same number of the same unit where both give a unit. A discount is
+     * the difference of two prices of the same quantity only: 6,000.00 per 100 and 500.00 per 10 are no discount of
+     * 5,500.00.
+     */
+    private static function sameBase(Line $line): bool
+    {
+        if (! self::given($line->grossPriceBaseQuantity) || ! self::given($line->priceBaseQuantity)) {
+            return true;
+        }
+        $units = ! self::given($line->grossPriceBaseUnit) || ! self::given($line->priceBaseUnit)
+            || trim((string) $line->grossPriceBaseUnit) === trim((string) $line->priceBaseUnit);
+
+        return $units && self::same($line->grossPriceBaseQuantity, $line->priceBaseQuantity);
+    }
+
+    /**
+     * The net price a line applies and its base quantity: the first net price without a type, as the prices are
+     * written (netPrices()). Since Factur-X 1.10.0 a line of EXTENDED may give an old and a new price beside it, typed
+     * AAL and AAK; the line net amount follows from the one without (BR-FXEXT-CO-32, BR-FXEXT-BR-26). Without one:
+     * none.
+     *
+     * @return array{mixed, mixed}
+     */
+    private static function applied(Line $line): array
+    {
+        $price = self::netPrice($line, null);
+
+        return [$price?->amount, $price?->baseQuantity];
+    }
+
+    /**
+     * The net prices of a line in the order they are written: the one of the line itself - netPrice with its base
+     * quantity, type, amount including VAT and included tax - where the line gives any of them, then the further ones
+     * (additionalNetPrices) that give anything. A reader takes the first of a type for it, the first without a type as
+     * the price applied - also where the line gives that one among the further ones only.
+     *
+     * @return list<NetPrice>
+     */
+    public static function netPrices(Line $line): array
+    {
+        $own = new NetPrice($line->netPrice, $line->priceBaseQuantity, $line->priceBaseUnit, $line->netPriceTypeCode, $line->netPriceIncludingVat, $line->includedTax);
+
+        return array_values(array_filter([$own, ...$line->additionalNetPrices], static fn(NetPrice $price): bool => ! $price->isEmpty()));
+    }
+
+    /**
+     * The first net price of a type among the net prices of a line as they are written (netPrices()): of the type of a
+     * gross price to pair with it, without a type (null, '') the price the line applies - null where there is none.
+     */
+    public static function netPrice(Line $line, ?string $type): ?NetPrice
+    {
+        foreach (self::netPrices($line) as $price) {
+            if (self::type($price->typeCode) === self::type($type)) {
+                return $price;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The type of a price as its code gives it: null for a price without one.
+     */
+    private static function type(?string $code): ?string
+    {
+        return $code === null || $code === '' ? null : trim($code);
     }
 
     /**

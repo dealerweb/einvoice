@@ -55,7 +55,8 @@ use RuntimeException;
  *
  * The XML is read as the parser of Java (Xerces in the JDK, which the official validators use) reads it (Xml::load());
  * the schema check of libxml gives the verdicts of Xerces where the two read values of a type differently (anyURI,
- * dates, decimals of many digits, the locations of schemas, xsi:type - see schemaMessages()).
+ * dates, decimals of many digits, the locations of schemas, xsi:type, the length of a text with characters beyond the
+ * Basic Multilingual Plane - see schemaMessages()).
  *
  * The document is valid when no message is an error - KoSIT's "accept".
  */
@@ -87,13 +88,18 @@ final class Validator
      *                                   check Dutch invoices against, e.g. "2026-11-27" to try a coming release before
      *                                   it is in effect - by default the one in effect on the day of the check (in the
      *                                   time zone of PHP)
+     * @param string|null $facturXRelease the release of ZUGFeRD / Factur-X, by its version of Factur-X, to check
+     *                                    invoices of its profiles against (schema and rules), e.g. "1.10.0" (ZUGFeRD
+     *                                    2.6.0) to try a coming release before it applies - by default the one that
+     *                                    applies on the day of the check (in the time zone of PHP)
      *
      * @throws InvalidArgumentException a release the package does not have
      */
-    public function __construct(private readonly bool $frenchRules = false, private readonly ?string $peppolRelease = null, private readonly ?string $nlciusRelease = null)
+    public function __construct(private readonly bool $frenchRules = false, private readonly ?string $peppolRelease = null, private readonly ?string $nlciusRelease = null, private readonly ?string $facturXRelease = null)
     {
         self::knownRelease(Scenario::PEPPOL, $peppolRelease, 'Peppol BIS Billing 3.0', 'mandatory');
         self::knownRelease(Scenario::NETHERLANDS, $nlciusRelease, 'the rules of NLCIUS', 'in effect');
+        self::knownRelease(Scenario::FERD, $facturXRelease, 'ZUGFeRD / Factur-X', 'applying');
     }
 
     /**
@@ -230,6 +236,7 @@ final class Validator
         return Scenario::select($document, $syntax, $specification, $profile, $identifier, $hybrid, $this->frenchRules, [
             Scenario::PEPPOL => $this->peppolRelease ?? Scenario::releaseOn(Scenario::PEPPOL, Clock::today()),
             Scenario::NETHERLANDS => $this->nlciusRelease ?? Scenario::releaseOn(Scenario::NETHERLANDS, Clock::today()),
+            Scenario::FERD => $this->facturXRelease ?? Scenario::releaseOn(Scenario::FERD, Clock::today()),
         ]);
     }
 
@@ -449,9 +456,12 @@ final class Validator
         $loader = libxml_get_external_entity_loader();
         libxml_set_external_entity_loader(null);
         $collapsed = self::collapseTypes($document);
+        // @: PHP adds a warning "Invalid Schema" to the errors of libxml, which are handled here.
+        $validate = static fn(DOMDocument $checked): array => Xml::collect(static fn(): bool => @$checked->schemaValidate($path));
         try {
-            // @: PHP adds a warning "Invalid Schema" to the errors of libxml, which are handled here.
-            [$valid, $errors] = Xml::collect(static fn(): bool => @$document->schemaValidate($path));
+            [$valid, $found] = $validate($document);
+            // the length facets as Xerces counts (UTF-16 code units, not characters)
+            $errors = Xerces::lengths($document, $found, static fn(DOMDocument $copy): array => $validate($copy)[1]);
         } finally {
             libxml_set_external_entity_loader($loader);
             foreach ($collapsed as [$attribute, $value]) {
@@ -476,7 +486,7 @@ final class Validator
                 self::line($error),
             );
         }
-        if (! $valid && $errors === []) {
+        if (! $valid && $found === []) {
             throw new RuntimeException("Cannot use the schema $schema: libxml rejects the document without a reason.");
         }
 

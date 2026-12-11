@@ -31,5 +31,7 @@ final class VatBreakdown extends Element
         public string|int|float|null $lineTotalBasisAmount = null,
         /** Allowance and charge basis amount (BT-X-263) */
         public string|int|float|null $allowanceChargeBasisAmount = null,
+        /** Taxable amount including VAT (BT-X-629) */
+        public string|int|float|null $taxableAmountIncludingVat = null,
     ) {}
 }

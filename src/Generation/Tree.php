@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Dealerweb\EInvoice\Generation;
 
 use Dealerweb\EInvoice\Syntax;
+use Dealerweb\EInvoice\Validation\Clock;
+use Dealerweb\EInvoice\Validation\Scenario;
 use InvalidArgumentException;
 
 /**
@@ -22,8 +24,8 @@ use InvalidArgumentException;
  *
  * @internal
  *
- * @phpstan-type TreeNode array{parent: string|null, name: string, path: string, type?: string, max: int, maxima?: array<string, int>, occurs?: array<string, int>, min?: int, profiles: list<string>, fixed?: string, default?: string, defaultIn?: list<string>, currency?: string, global?: string, proprietary?: string, order: int, required?: array<string, list<string>>, field?: string, codes?: array<string, string>, codec?: string, codecIn?: list<string>, virtual?: bool, takes?: list<string>}
- * @phpstan-type TreeData array{source: array<string, string>, namespaces: array<string, string>, nodes: array<string, TreeNode>, children: array<string, list<string>>, root?: array{name: string, namespace: string}, declare?: list<string>, recursion?: array{node: string, depth: int}}
+ * @phpstan-type TreeNode array{parent: string|null, name: string, path: string, type?: string, max: int, maxima?: array<string, int>, occurs?: array<string, int>, min?: int, minima?: array<string, int>, profiles: list<string>, fixed?: string, default?: string, defaultIn?: list<string>, currency?: string, global?: string, proprietary?: string, order: int, required?: array<string, list<string>>, field?: string, codes?: array<string, string>, codec?: string, codecIn?: list<string>, virtual?: bool, takes?: list<string>}
+ * @phpstan-type TreeData array{source: array<string, string>, namespaces: array<string, string>, release?: string, nodes: array<string, TreeNode>, children: array<string, list<string>>, root?: array{name: string, namespace: string}, declare?: list<string>, recursion?: array{node: string, depth: int}}
  */
 final class Tree
 {
@@ -81,15 +83,101 @@ final class Tree
     }
 
     /**
-     * The profiles a node is part of, for a message that refuses it in another: "It is in EN16931, EXTENDED and
-     * XRECHNUNG."
+     * The part of a profile the generator writes in on the day: in CII the part of the release of ZUGFeRD / Factur-X
+     * given, or of the one that applies on the day, where the tree has one of an older release ("EXTENDED@1.09.2"
+     * until Factur-X 1.10.0 applies) - the validator checks with that release -, else the part of its name.
+     * EXTENDED-CTC-FR has one part whatever the day, built on the release of Factur-X whose schema FNFE-MPE ships for
+     * it.
+     *
+     * @param string|null $release a release of ZUGFeRD / Factur-X by its version of Factur-X ("1.10.0"), by default the
+     *                             one that applies on the day
      */
-    public function inProfiles(string $id): string
+    public function partOfTheDay(string $profile, ?string $release = null): string
     {
-        $profiles = $this->node($id)['profiles'];
-        $last = array_pop($profiles);
+        if (! isset($this->data['release'])) {
+            return $profile;
+        }
+        $older = $profile . '@' . ($release ?? Scenario::releaseOn(Scenario::FERD, Clock::today()));
 
-        return $last === null ? 'It is in no profile.' : 'It is in ' . ($profiles === [] ? '' : implode(', ', $profiles) . ' and ') . "$last.";
+        return $this->hasPart($older) ? $older : $profile;
+    }
+
+    /**
+     * The profiles a node is part of, for a message that refuses it in the part written: "It is in EN16931, EXTENDED
+     * and XRECHNUNG." - the profiles that have it on the day, each in the part the generator writes it in
+     * (partOfTheDay()). A profile that has it in the newest release of ZUGFeRD / Factur-X only, which does not apply
+     * yet, is named with that release and its day: "It is in EXTENDED from Factur-X 1.10.0 on, which applies from
+     * 2027-01-04."
+     *
+     * @param string|null $release the release of ZUGFeRD / Factur-X written (partOfTheDay()), by default the one that
+     *                             applies on the day
+     */
+    public function inProfiles(string $id, ?string $release = null): string
+    {
+        $parts = $this->node($id)['profiles'];
+        $now = [];
+        $later = [];
+        foreach ($parts as $part) {
+            $profile = explode('@', $part, 2)[0];
+            if (in_array($profile, $now, true) || in_array($profile, $later, true)) {
+                continue;
+            }
+            if (in_array($this->partOfTheDay($profile, $release), $parts, true)) {
+                $now[] = $profile;
+            } elseif (in_array($profile, $parts, true)) {
+                $later[] = $profile;
+            }
+        }
+        $list = static function (array $profiles): string {
+            $last = array_pop($profiles);
+
+            return ($profiles === [] ? '' : implode(', ', $profiles) . ' and ') . $last;
+        };
+        $sentences = $now === [] ? [] : ['It is in ' . $list($now) . '.'];
+        if ($later !== []) {
+            $release = $this->data['release'] ?? '';
+            $from = Scenario::releases(Scenario::FERD)[$release] ?? null;
+            $sentences[] = 'It is in ' . $list($later) . " from Factur-X $release on" . ($from === null ? '.' : ", which applies from $from.");
+        }
+
+        return $sentences === [] ? 'It is in no profile.' : implode(' ', $sentences);
+    }
+
+    /**
+     * Where the part of an older release ("EXTENDED@1.09.2") allows a node fewer times than the newest release, for
+     * a message that refuses one more: " It may occur 3 times in EXTENDED from Factur-X 1.10.0 on, which applies from
+     * 2027-01-04." - for a list of the model ($taken given) what the list may hold then, less what single properties
+     * take of the element: " It may hold 2 in EXTENDED from Factur-X 1.10.0 on, ..." - otherwise nothing.
+     */
+    public function newerLimit(string $id, string $part, ?int $taken = null): string
+    {
+        $profile = explode('@', $part, 2)[0];
+        $release = $this->data['release'] ?? null;
+        $node = $this->node($id);
+        if ($profile === $part || $release === null || ! in_array($profile, $node['profiles'], true)) {
+            return '';
+        }
+        $old = $node['maxima'][$part] ?? $node['max'];
+        $new = $node['maxima'][$profile] ?? $node['max'];
+        if ($old === 0 || ($new !== 0 && $new <= $old)) {
+            return '';
+        }
+        $from = Scenario::releases(Scenario::FERD)[$release] ?? null;
+        $limit = $taken === null
+            ? 'occur ' . ($new === 0 ? 'any number of times' : "$new times")
+            : 'hold ' . ($new === 0 ? 'any number' : (string) ($new - $taken));
+
+        return " It may $limit in $profile from Factur-X $release on" . ($from === null ? '.' : ", which applies from $from.");
+    }
+
+    /**
+     * Whether the tree has a part - the first node below the root, the context of a document, is in each.
+     */
+    public function hasPart(string $part): bool
+    {
+        $first = $this->children(null)[0] ?? null;
+
+        return $first !== null && in_array($part, $this->node($first)['profiles'], true);
     }
 
     /**

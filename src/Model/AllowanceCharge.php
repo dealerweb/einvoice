@@ -14,6 +14,8 @@ namespace Dealerweb\EInvoice\Model;
  *  - invoice.lines.charges (BG-28)
  *  - invoice.lines.additionalPriceDiscounts (BT-147-00)
  *  - invoice.lines.priceCharges (BT-X-302-00)
+ *  - invoice.lines.additionalGrossPrices.priceDiscounts (BT-147-00)
+ *  - invoice.lines.additionalGrossPrices.priceCharges (BT-X-302-00)
  *
  * Generated from resources/model/mapping.php - do not edit.
  */
@@ -46,5 +48,7 @@ final class AllowanceCharge extends Element
         public ?string $baseUnit = null,
         /** Type of a tax other than VAT (code) */
         public ?string $taxTypeCode = null,
+        /** Amount including VAT, where the invoice states amounts including VAT (EXTENDED) */
+        public string|int|float|null $amountIncludingVat = null,
     ) {}
 }

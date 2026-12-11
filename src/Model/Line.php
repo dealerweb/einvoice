@@ -53,6 +53,9 @@ final class Line extends Element
         'additionalBuyerAccountingReferences' => AccountingReference::class,
         'ultimateCustomerOrders' => DocumentReference::class,
         'additionalDocuments' => Attachment::class,
+        'additionalGrossPrices' => GrossPrice::class,
+        'additionalNetPrices' => NetPrice::class,
+        'additionalPrecedingInvoices' => DocumentReference::class,
     ];
 
     /**
@@ -72,6 +75,9 @@ final class Line extends Element
      * @param list<AccountingReference> $additionalBuyerAccountingReferences Further accounting references of the buyer (EXTENDED) - the first is buyerAccountingReference
      * @param list<DocumentReference> $ultimateCustomerOrders Ultimate customer order (BG-X-5)
      * @param list<Attachment> $additionalDocuments Referenced document (BG-X-3)
+     * @param list<GrossPrice> $additionalGrossPrices Further gross prices (EXTENDED): an old or a new one beside the one applied, which has no type - the first is grossPrice
+     * @param list<NetPrice> $additionalNetPrices Further net prices (EXTENDED): an old or a new one beside the one applied, which has no type - the first is netPrice
+     * @param list<DocumentReference> $additionalPrecedingInvoices Further preceding invoices of the line (EXTENDED) - the first is precedingInvoice
      */
     public function __construct(
         /** Identifier (BT-126) */
@@ -228,5 +234,24 @@ final class Line extends Element
         public Party $ultimateShipTo = new Party(),
         /** Delivery date (BT-X-85) */
         public string|DateTimeInterface|null $deliveryDate = null,
+        /** Gross price type (BT-X-617) */
+        public ?string $grossPriceTypeCode = null,
+        /** Gross price including VAT (BT-X-621) */
+        public string|int|float|null $grossPriceIncludingVat = null,
+        /** Amount including VAT (BT-X-620) */
+        public string|int|float|null $priceDiscountIncludingVat = null,
+        /** Net price type (BT-X-618) */
+        public ?string $netPriceTypeCode = null,
+        /** Net price including VAT (BT-X-619) */
+        public string|int|float|null $netPriceIncludingVat = null,
+        /** Effective net price (BT-X-623) */
+        public string|int|float|null $effectiveNetPrice = null,
+        /** Effective net price base quantity (BT-X-624) */
+        public string|int|float|null $effectiveNetPriceBaseQuantity = null,
+        /** Effective net price base quantity unit (BT-X-624-1) */
+        public ?string $effectiveNetPriceBaseUnit = null,
+        public array $additionalGrossPrices = [],
+        public array $additionalNetPrices = [],
+        public array $additionalPrecedingInvoices = [],
     ) {}
 }

@@ -112,8 +112,8 @@ $party = static function (string|array $group, array $fields) use ($identifier):
         if ($property === 'contact') {
             if (in_array($ids['@group'] ?? null, ['BG-6', 'BG-9'], true)) {
                 $result[$property] = ['@note' => [
-                    'en' => 'The contact point is a person (`name`) or a department (`department`), not both. UBL has one element for the two: a department is written as the name and read back as the name, a department next to a name is refused. In CII the rules refuse the two together, even spread over several contacts (CII-SR-465 for the seller, CII-SR-466 for the buyer; Peppol only warns).',
-                    'de' => 'Die Kontaktstelle ist eine Person (`name`) oder eine Abteilung (`department`), nicht beides. UBL hat für beides ein Element: eine Abteilung wird als Name geschrieben und als Name zurückgelesen, eine Abteilung neben einem Namen wird abgelehnt. In CII lehnen die Regeln beides zusammen ab, auch verteilt auf mehrere Kontakte (CII-SR-465 beim Verkäufer, CII-SR-466 beim Käufer; Peppol warnt nur).',
+                    'en' => 'The contact point is a person (`name`) or a department (`department`), not both. UBL has one element for the two: a department is written as the name and read back as the name, a department next to a name is refused. In CII the rules of XRechnung and of ZUGFeRD / Factur-X EN 16931 refuse the two together, even spread over several contacts (CII-SR-465 for the seller, CII-SR-466 for the buyer), those of EXTENDED in Factur-X 1.09.2 (1.10.0, which applies from 2027-01-04, has no such rule for EXTENDED); EN 16931 on its own, Peppol, NLCIUS and EXTENDED-CTC-FR only warn.',
+                    'de' => 'Die Kontaktstelle ist eine Person (`name`) oder eine Abteilung (`department`), nicht beides. UBL hat für beides ein Element: eine Abteilung wird als Name geschrieben und als Name zurückgelesen, eine Abteilung neben einem Namen wird abgelehnt. In CII lehnen die Regeln von XRechnung und von ZUGFeRD / Factur-X EN 16931 beides zusammen ab, auch verteilt auf mehrere Kontakte (CII-SR-465 beim Verkäufer, CII-SR-466 beim Käufer), die von EXTENDED in Factur-X 1.09.2 (1.10.0, das ab 2027-01-04 gilt, hat die Regel für EXTENDED nicht mehr); EN 16931 allein, Peppol, NLCIUS und EXTENDED-CTC-FR warnen nur.',
                 ]] + $ids;
             }
             $result['additionalContacts[]'] = ['@note' => ['en' => 'More contacts (EXTENDED) - the first is `contact`.', 'de' => 'Weitere Kontakte (EXTENDED) - der erste ist `contact`.']] + $ids;
@@ -336,12 +336,12 @@ $line = [
     'standardItemId' => $identifier('BT-157', 'BT-157-1'),
     'classifications[]' => ['@type' => 'Classification', '@group' => 'BT-158-00', 'value' => 'BT-158', 'scheme' => 'BT-158-1', 'schemeVersion' => 'BT-158-2', 'name' => 'BT-X-13'],
     'originCountry' => 'BT-159',
-    'attributes[]' => ['@type' => 'ItemAttribute', '@group' => 'BG-32', 'name' => 'BT-160', 'value' => 'BT-161', 'numericValue' => 'BT-X-12', 'unit' => 'BT-X-12-0', 'typeCode' => 'BT-X-11'],
+    'attributes[]' => ['@type' => 'ItemAttribute', '@group' => 'BG-32', 'name' => 'BT-160', 'value' => 'BT-161', 'numericValue' => 'BT-X-12', 'unit' => 'BT-X-12-0', 'typeCode' => 'BT-X-11', 'typeCodeList' => 'BT-X-11-1'],
     'objectIdentifier' => $identifier('BT-128', 'BT-128-1'),
     'buyerAccountingReference' => 'BT-133',
     'period' => ['@type' => 'Period', '@group' => 'BG-26', 'startDate' => 'BT-134', 'endDate' => 'BT-135'],
-    'allowances[]' => $allowanceCharge('BG-27', ['amount' => 'BT-136', 'baseAmount' => 'BT-137', 'percentage' => 'BT-138', 'reason' => 'BT-139', 'reasonCode' => 'BT-140']),
-    'charges[]' => $allowanceCharge('BG-28', ['amount' => 'BT-141', 'baseAmount' => 'BT-142', 'percentage' => 'BT-143', 'reason' => 'BT-144', 'reasonCode' => 'BT-145', 'taxTypeCode' => 'BT-193']),
+    'allowances[]' => $allowanceCharge('BG-27', ['amount' => 'BT-136', 'baseAmount' => 'BT-137', 'percentage' => 'BT-138', 'reason' => 'BT-139', 'reasonCode' => 'BT-140', 'amountIncludingVat' => 'BT-X-625']),
+    'charges[]' => $allowanceCharge('BG-28', ['amount' => 'BT-141', 'baseAmount' => 'BT-142', 'percentage' => 'BT-143', 'reason' => 'BT-144', 'reasonCode' => 'BT-145', 'taxTypeCode' => 'BT-193', 'amountIncludingVat' => 'BT-X-626']),
     'purchaseOrder' => $reference(null, 'BT-X-21', 'BT-X-22', 'BT-132'),
     'subLines[]' => ['@type' => 'Line', '@group' => 'BG-DEX-01', '@note' => ['en' => 'XRechnung extension (UBL): sub lines, built like a line.', 'de' => 'XRechnung-Erweiterung (UBL): Unterpositionen, aufgebaut wie eine Position.']],
     // ZUGFeRD / Factur-X EXTENDED
@@ -357,8 +357,8 @@ $line = [
     'priceDiscountBaseAmount' => 'BT-X-35',
     'priceDiscountReason' => 'BT-X-36',
     'priceDiscountReasonCode' => 'BT-X-313',
-    'additionalPriceDiscounts[]' => $allowanceCharge('BT-147-00', ['@note' => ['en' => 'More discounts on the gross price - the first are `priceDiscount` and `priceDiscount...`.', 'de' => 'Weitere Nachlässe auf den Bruttopreis - der erste sind `priceDiscount` und `priceDiscount...`.'], 'amount' => 'BT-147', 'baseAmount' => 'BT-X-35', 'percentage' => 'BT-X-34', 'reason' => 'BT-X-36', 'reasonCode' => 'BT-X-313']),
-    'priceCharges[]' => $allowanceCharge('BT-X-302-00', ['amount' => 'BT-X-302', 'baseAmount' => 'BT-X-301', 'percentage' => 'BT-X-300', 'reason' => 'BT-X-303', 'reasonCode' => 'BT-X-314', 'taxTypeCode' => 'BT-X-616']),
+    'additionalPriceDiscounts[]' => $allowanceCharge('BT-147-00', ['@note' => ['en' => 'More discounts on the gross price - the first are `priceDiscount` and `priceDiscount...`.', 'de' => 'Weitere Nachlässe auf den Bruttopreis - der erste sind `priceDiscount` und `priceDiscount...`.'], 'amount' => 'BT-147', 'baseAmount' => 'BT-X-35', 'percentage' => 'BT-X-34', 'reason' => 'BT-X-36', 'reasonCode' => 'BT-X-313', 'amountIncludingVat' => 'BT-X-620']),
+    'priceCharges[]' => $allowanceCharge('BT-X-302-00', ['amount' => 'BT-X-302', 'baseAmount' => 'BT-X-301', 'percentage' => 'BT-X-300', 'reason' => 'BT-X-303', 'reasonCode' => 'BT-X-314', 'taxTypeCode' => 'BT-X-616', 'amountIncludingVat' => 'BT-X-622']),
     'vatAmount' => 'BT-X-95',
     'vatExemptionReason' => 'BT-X-96',
     'vatExemptionReasonCode' => 'BT-X-97',
@@ -428,6 +428,40 @@ $line = [
     'shipTo' => $lineShipTo,
     'ultimateShipTo' => $lineUltimateShipTo,
     'deliveryDate' => 'BT-X-85',
+    // Factur-X EXTENDED since 1.10.0: the type of a price - an old or a new one (AAL, AAK of UNTDID 5387) beside the
+    // one applied, which has no type -, the prices including VAT, the effective net price (line amount / quantity)
+    'grossPriceTypeCode' => 'BT-X-617',
+    'grossPriceIncludingVat' => 'BT-X-621',
+    'priceDiscountIncludingVat' => 'BT-X-620',
+    'netPriceTypeCode' => 'BT-X-618',
+    'netPriceIncludingVat' => 'BT-X-619',
+    'effectiveNetPrice' => 'BT-X-623',
+    'effectiveNetPriceBaseQuantity' => 'BT-X-624',
+    'effectiveNetPriceBaseUnit' => 'BT-X-624-1',
+    'additionalGrossPrices[]' => [
+        '@type' => 'GrossPrice',
+        '@group' => 'BT-148-00',
+        '@note' => ['en' => 'More gross prices - an old or a new one (typeCode AAL, AAK) beside the one applied, which has no type; the first are `grossPrice...`, `priceDiscount...` and `priceCharges`.', 'de' => 'Weitere Listenpreise - ein alter oder neuer (typeCode AAL, AAK) neben dem angewandten, der keine Art hat; der erste sind `grossPrice...`, `priceDiscount...` und `priceCharges`.'],
+        'amount' => 'BT-148',
+        'baseQuantity' => 'BT-149-1',
+        'baseUnit' => 'BT-150-1',
+        'typeCode' => 'BT-X-617',
+        'amountIncludingVat' => 'BT-X-621',
+        'priceDiscounts[]' => $allowanceCharge('BT-147-00', ['amount' => 'BT-147', 'baseAmount' => 'BT-X-35', 'percentage' => 'BT-X-34', 'reason' => 'BT-X-36', 'reasonCode' => 'BT-X-313', 'amountIncludingVat' => 'BT-X-620']),
+        'priceCharges[]' => $allowanceCharge('BT-X-302-00', ['amount' => 'BT-X-302', 'baseAmount' => 'BT-X-301', 'percentage' => 'BT-X-300', 'reason' => 'BT-X-303', 'reasonCode' => 'BT-X-314', 'taxTypeCode' => 'BT-X-616', 'amountIncludingVat' => 'BT-X-622']),
+    ],
+    'additionalNetPrices[]' => [
+        '@type' => 'NetPrice',
+        '@group' => 'BT-146-00',
+        '@note' => ['en' => 'More net prices - an old or a new one (typeCode AAL, AAK) beside the one applied, which has no type; the first are `netPrice...`, `priceBase...` and `includedTax`.', 'de' => 'Weitere Nettopreise - ein alter oder neuer (typeCode AAL, AAK) neben dem angewandten, der keine Art hat; der erste sind `netPrice...`, `priceBase...` und `includedTax`.'],
+        'amount' => 'BT-146',
+        'baseQuantity' => 'BT-149',
+        'baseUnit' => 'BT-150',
+        'typeCode' => 'BT-X-618',
+        'amountIncludingVat' => 'BT-X-619',
+        'includedTax' => $tax('BG-X-4', ['category' => 'BT-X-40', 'rate' => 'BT-X-42', 'amount' => 'BT-X-37', 'exemptionReason' => 'BT-X-39', 'exemptionReasonCode' => 'BT-X-41']),
+    ],
+    'additionalPrecedingInvoices[]' => ['@note' => ['en' => 'More preceding invoices of the line - the first is `precedingInvoice`.', 'de' => 'Weitere vorausgegangene Rechnungen der Position - die erste ist `precedingInvoice`.']] + $reference('BG-X-48', 'BT-X-331', 'BT-X-333', 'BT-X-540', 'BT-X-332'),
 ];
 
 // ---------------------------------------------------------------- the invoice
@@ -495,12 +529,14 @@ return [
         'amount' => 'BT-92', 'baseAmount' => 'BT-93', 'percentage' => 'BT-94', 'reason' => 'BT-97', 'reasonCode' => 'BT-98',
         'vatCategory' => 'BT-95', 'vatRate' => 'BT-96', 'vatExemptionReason' => 'BT-173', 'vatExemptionReasonCode' => 'BT-174',
         'sequence' => 'BT-X-265', 'baseQuantity' => 'BT-X-266', 'baseUnit' => 'BT-X-267',
+        'amountIncludingVat' => 'BT-X-627',
     ]),
     'charges[]' => $allowanceCharge('BG-21', [
         'amount' => 'BT-99', 'baseAmount' => 'BT-100', 'percentage' => 'BT-101', 'reason' => 'BT-104', 'reasonCode' => 'BT-105',
         'vatCategory' => 'BT-102', 'vatRate' => 'BT-103', 'vatExemptionReason' => 'BT-175', 'vatExemptionReasonCode' => 'BT-176',
         'taxTypeCode' => 'BT-177',
         'sequence' => 'BT-X-268', 'baseQuantity' => 'BT-X-269', 'baseUnit' => 'BT-X-270',
+        'amountIncludingVat' => 'BT-X-628',
     ]),
     'totals' => [
         '@type' => 'Totals',
@@ -527,6 +563,7 @@ return [
         'exemptionReasonCode' => 'BT-121',
         'lineTotalBasisAmount' => 'BT-X-262',
         'allowanceChargeBasisAmount' => 'BT-X-263',
+        'taxableAmountIncludingVat' => 'BT-X-629',
     ],
     'attachments[]' => [
         '@type' => 'Attachment',
@@ -594,6 +631,7 @@ return [
         'description' => 'BT-X-271',
         'amount' => 'BT-X-272',
         'taxes[]' => $tax('BT-X-273-00', ['category' => 'BT-X-273', 'rate' => 'BT-X-274', 'exemptionReason' => 'BT-X-591', 'exemptionReasonCode' => 'BT-X-592']),
+        'amountIncludingVat' => 'BT-X-630',
     ],
     'currencyExchange' => ['@type' => 'CurrencyExchange', '@group' => 'BG-X-41', 'sourceCurrency' => 'BT-X-258', 'targetCurrency' => 'BT-X-259', 'rate' => 'BT-X-260', 'date' => 'BT-X-261'],
     'advancePayments[]' => [

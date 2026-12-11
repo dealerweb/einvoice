@@ -27,5 +27,7 @@ final class LogisticsServiceCharge extends Element
         /** Amount (BT-X-272) */
         public string|int|float|null $amount = null,
         public array $taxes = [],
+        /** Amount including VAT (BT-X-630) */
+        public string|int|float|null $amountIncludingVat = null,
     ) {}
 }

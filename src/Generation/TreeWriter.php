@@ -22,6 +22,8 @@ use InvalidArgumentException;
  * given twice, nor an element that several nodes share more often than its schema allows (the reason code of a charge
  * as BT-105 and BT-177).
  *
+ * @phpstan-import-type TreeNode from Tree
+ *
  * @internal
  */
 final class TreeWriter
@@ -44,8 +46,10 @@ final class TreeWriter
      *                          in CORE)
      * @param bool $preview written to be shown (Generator::preview()): a subject code a note would not give back as its
      *                      code is written into its text all the same, as the invoice holds it
+     * @param string|null $release the release of ZUGFeRD / Factur-X written, for the messages (Tree::inProfiles()) -
+     *                             by default the one that applies on the day
      */
-    public function __construct(private readonly Tree $tree, private readonly string $profile, ?string $name = null, private readonly bool $preview = false)
+    public function __construct(private readonly Tree $tree, private readonly string $profile, ?string $name = null, private readonly bool $preview = false, private readonly ?string $release = null)
     {
         $this->document = new DOMDocument('1.0', 'UTF-8');
         $this->profileName = $name ?? $profile;
@@ -89,12 +93,12 @@ final class TreeWriter
                 throw new InvalidArgumentException($this->label($node) . ' is not a part of ' . ($parent ?? 'the document') . '.');
             }
             if (! in_array($this->profile, $row['profiles'], true)) {
-                throw new InvalidArgumentException($this->label($node) . " is not a part of the profile {$this->profileName}. " . $this->tree->inProfiles($node->id));
+                throw new InvalidArgumentException($this->label($node) . " is not a part of the profile {$this->profileName}. " . $this->tree->inProfiles($node->id, $this->release));
             }
             $counts[$node->id] = ($counts[$node->id] ?? 0) + 1;
             $max = $row['maxima'][$this->profile] ?? $row['max'];
             if ($max > 0 && $counts[$node->id] > $max) {
-                throw new InvalidArgumentException($this->label($node) . " may occur at most $max time(s) in the profile {$this->profileName}.");
+                throw new InvalidArgumentException($this->label($node) . " may occur at most $max time(s) in the profile {$this->profileName}." . $this->tree->newerLimit($node->id, $this->profile));
             }
             if (isset($row['occurs'][$this->profile])) {
                 $shared[$row['name']][] = $node->given ?? $node->id;
@@ -185,7 +189,7 @@ final class TreeWriter
                 $implied[] = new Node($id, $value);
             } elseif ($row['name'] === '@currencyID' && isset($parentRow['currency'], $this->currencies[$parentRow['currency']])) {
                 $implied[] = new Node($id, $this->currencies[$parentRow['currency']]);
-            } elseif (($row['min'] ?? 0) > 0 && ! isset($row['type']) && $this->structural($id)) {
+            } elseif ($this->minimum($row) > 0 && ! isset($row['type']) && $this->structural($id)) {
                 $implied[] = new Node($id);
             } else {
                 continue;
@@ -209,6 +213,17 @@ final class TreeWriter
     }
 
     /**
+     * How often a node has to occur at least in the part written: the minimum of its schema, of the part of an older
+     * release where that differs (CII: the delivery of an invoice in Factur-X 1.09.2).
+     *
+     * @param TreeNode $row
+     */
+    private function minimum(array $row): int
+    {
+        return $row['minima'][$this->profile] ?? $row['min'] ?? 0;
+    }
+
+    /**
      * A container whose content the writer adds by itself: its subtree holds fixed values or defaults reached through
      * containers only - the ChargeIndicator of an allowance or charge, the tax scheme of a tax registration in UBL, not
      * the tax registration whose identifier the user gives.
@@ -217,10 +232,10 @@ final class TreeWriter
     {
         foreach ($this->tree->children($id) as $child) {
             $row = $this->tree->node($child);
-            if ((isset($row['fixed']) || isset($row['default'])) && ($row['min'] ?? 0) > 0) {
+            if ((isset($row['fixed']) || isset($row['default'])) && $this->minimum($row) > 0) {
                 return true;
             }
-            if (! isset($row['type']) && ($row['min'] ?? 0) > 0 && $this->structural($child)) {
+            if (! isset($row['type']) && $this->minimum($row) > 0 && $this->structural($child)) {
                 return true;
             }
         }

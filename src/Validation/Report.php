@@ -57,7 +57,7 @@ final readonly class Report
 
     /**
      * Name of the scenario, e.g. "EN16931 XRechnung (UBL Invoice)" (KoSIT) or "ZUGFeRD / Factur-X EXTENDED
-     * (Factur-X 1.09.2)".
+     * (Factur-X 1.10.0)".
      */
     public function scenario(): ?string
     {

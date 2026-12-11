@@ -45,7 +45,7 @@ final readonly class Message
 
     public function __construct(
         public Severity $severity,
-        /** SOURCE_DOCUMENT, SOURCE_SCHEMA or the rule set, e.g. "en16931-ubl", "xrechnung-cii", "facturx-extended". */
+        /** SOURCE_DOCUMENT, SOURCE_SCHEMA or the rule set, e.g. "en16931-ubl", "xrechnung-cii", "facturx-extended-1.10.0". */
         public string $source,
         /** The id of the rule (e.g. "BR-CO-10"), otherwise one of the constants above. */
         public string $code,

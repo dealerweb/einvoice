@@ -1,6 +1,6 @@
 <?php
 
-// Rule set facturx-minimum: resources/ferd/schema/MINIMUM/FACTUR-X_MINIMUM.xslt compiled for Dealerweb\EInvoice\Validation\Schematron\Engine - rules of FeRD / FNFE-MPE, Apache License 2.0 (see NOTICE).
+// Rule set facturx-minimum-1.09.2: resources/ferd/schema/1.09.2/MINIMUM/FACTUR-X_MINIMUM.xslt compiled for Dealerweb\EInvoice\Validation\Schematron\Engine - rules of FeRD / FNFE-MPE, Apache License 2.0 (see NOTICE).
 // Generated - do not edit.
 
 return [
@@ -10,7 +10,7 @@ return [
     'compiler' => 'skeleton',
     'title' => 'Schema for Factur-X; 1.09.2; Accounting, MINIMUM',
     'documents' => [
-        'FACTUR-X_MINIMUM_codedb.xml' => 'resources/ferd/schema/MINIMUM/FACTUR-X_MINIMUM_codedb.xml',
+        'FACTUR-X_MINIMUM_codedb.xml' => 'resources/ferd/schema/1.09.2/MINIMUM/FACTUR-X_MINIMUM_codedb.xml',
     ],
     'globals' => [],
     'functions' => [],

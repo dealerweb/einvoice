@@ -44,6 +44,9 @@ final class Evaluator
     /** Java's Integer.MAX_VALUE: Saxon counts positions in ints. */
     private const JAVA_INT_MAX = 2147483647;
 
+    /** The expressions of a plan that are literals or references to variables. */
+    private const LITERALS_AND_VARIABLES = ['str', 'int', 'big', 'dec', 'dbl', 'atomic', 'range', 'true', 'false', 'empty', 'literal', 'var', 'gvar'];
+
     /** @var array<int, Tree> spl_object_id of a document => its tree */
     private array $trees = [];
 
@@ -2217,6 +2220,12 @@ final class Evaluator
                 }
 
                 return [self::sum($values)];
+            case 'max':
+            case 'min':
+                // read as Saxon reads the argument: computed as a whole, or item by item up to where the function stops
+                $values = $this->ev($arguments[0], $item, $pos, $size, $frame);
+
+                return self::minimax($name === 'max', self::isComputedAtOnce($arguments[0]) ? self::all($values) : $values);
             case 'string-join':
                 $separator = isset($arguments[1]) ? (string) $this->stringArgument($arguments[1], $item, $pos, $size, $frame) : '';
                 $parts = [];
@@ -2653,6 +2662,101 @@ final class Evaluator
         }
 
         return $total;
+    }
+
+    /**
+     * Whether Saxon computes the argument of a function as a whole before the function reads it, so that an error of
+     * any of its items is raised first: a sequence constructor with a literal or a variable among its members (Saxon
+     * appends to the value it has), and an expression that reads the position or the size of its focus (which a
+     * sequence computed later would not have). Any other argument Saxon computes item by item as the function reads
+     * it - an item behind the one at which the function stops is never computed, and its error never met.
+     *
+     * @param list<mixed> $argument
+     */
+    private static function isComputedAtOnce(array $argument): bool
+    {
+        if ($argument[0] === 'seq') {
+            foreach ($argument[1] as $member) {
+                if (in_array($member[0], self::LITERALS_AND_VARIABLES, true)) {
+                    return true;
+                }
+            }
+        }
+
+        return self::readsPosition($argument);
+    }
+
+    /**
+     * Whether an expression reads the position or the size of its focus - position() or last(), but in the step of a
+     * path and in the predicate of a filter, which have a focus of their own.
+     *
+     * @param list<mixed> $e
+     */
+    private static function readsPosition(array $e): bool
+    {
+        if ($e[0] === 'isLast' || ($e[0] === 'fn' && ($e[1] === 'position' || $e[1] === 'last'))) {
+            return true;
+        }
+        foreach ($e[0] === 'slash' || $e[0] === 'filter' ? [$e[1]] : array_slice($e, 1) as $part) {
+            if (! is_array($part)) {
+                continue;
+            }
+            // an expression, or a list of them (the arguments of a function, the members of a sequence)
+            foreach (is_string($part[0] ?? null) ? [$part] : $part as $expression) {
+                if (is_array($expression) && array_is_list($expression) && is_string($expression[0] ?? null) && self::readsPosition($expression)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * fn:max and fn:min as Saxon computes them (Minimax): an xs:untypedAtomic value as xs:double, the first of equal
+     * values kept, a NaN the result as soon as it is read - an item behind it that cannot be compared or computed (a
+     * failure at the end of the values) is not met -, the result an xs:double where one of the numbers is, else in its
+     * own type (an xs:integer next to xs:decimal values stays one); values that cannot be compared: FORG0006.
+     *
+     * @param list<mixed> $values
+     *
+     * @return list<mixed>
+     */
+    private static function minimax(bool $max, array $values): array
+    {
+        $best = null;
+        $double = false;
+        foreach ($values as $value) {
+            if ($value instanceof Failure) {
+                throw $value->error;
+            }
+            $value = Value::atomizeItem($value);
+            if ($value instanceof Untyped) {
+                $value = Value::cast($value, 'double');
+            }
+            if (is_float($value)) {
+                $double = true;
+                if (is_nan($value)) {
+                    return [NAN];
+                }
+            }
+            if ($best === null) {
+                $best = $value;
+                continue;
+            }
+            try {
+                $comparison = Value::compare($value, $best);
+            } catch (DynamicError) {
+                throw new DynamicError('FORG0006', 'fn:' . ($max ? 'max' : 'min') . '() cannot compare ' . Value::typeName($value) . ' with ' . Value::typeName($best) . '.');
+            }
+            if ($max ? $comparison > 0 : $comparison < 0) {
+                $best = $value;
+            }
+        }
+        if ($best === null) {
+            return [];
+        }
+        return [$double && Value::isNumeric($best) ? Value::toFloat($best) : $best];
     }
 
     private static function rounding(string $function, mixed $value): mixed

@@ -4,8 +4,8 @@
 [Showing](showing.md) · [Errors](errors.md) · **How it works**
 
 - **Reading:** the official mapping of the syntaxes to the semantic model of EN 16931, published by KoSIT as XSLT,
-  runs compiled to PHP; for 230 invoices - the test suite and the visualization of KoSIT, the examples of every
-  profile of the FeRD release, samples of Mustang and horstoeko/zugferd - it gives exactly the output of the
+  runs compiled to PHP; for 295 invoices - the test suite and the visualization of KoSIT, the examples of every
+  profile of two releases of FeRD, samples of Mustang and horstoeko/zugferd - it gives exactly the output of the
   stylesheets under Saxon. Two
   deviations are deliberate: an impossible date (30 February) is reported where Saxon aborts, and an indicator written
   as `1` or `0` counts like `true` and `false`, as the EN 16931 validation reads it. The model with readable names is

@@ -133,13 +133,16 @@ trait InvoiceBehavior
      * @param bool $frenchRules check with the French rules BR-FR as well - an invoice for the French e-invoicing reform
      *                          in another profile than EXTENDED-CTC-FR, which has them anyway, that gives no note with
      *                          the subject code BAR
+     * @param string|null $facturXRelease the release of ZUGFeRD / Factur-X to write and check in, by its version of
+     *                                    Factur-X: "1.10.0" (ZUGFeRD 2.6.0) writes its fields before it applies, to
+     *                                    try them; by default the release that applies on the day
      * @throws InvalidArgumentException a value has no place in the profile or the syntax, or is of the wrong kind - the
-     *                                  message names its path
+     *                                  message names its path; a release the package does not have
      * @throws InvalidInvoice the validator rejects the invoice (report())
      */
-    public function toXml(Profile $profile, ?Syntax $syntax = null, bool $frenchRules = false): string
+    public function toXml(Profile $profile, ?Syntax $syntax = null, bool $frenchRules = false, ?string $facturXRelease = null): string
     {
-        return (new Generator($profile, syntax: $syntax, frenchRules: $frenchRules))->xml($this);
+        return (new Generator($profile, syntax: $syntax, frenchRules: $frenchRules, facturXRelease: $facturXRelease))->xml($this);
     }
 
     /**
@@ -152,13 +155,15 @@ trait InvoiceBehavior
      * @param string|null $pdf your own PDF of the invoice to carry the XML instead of the rendered one; it has to meet
      *                         PDF/A-3 itself (fonts embedded, no JavaScript)
      * @param bool $frenchRules check with the French rules BR-FR as well, as toXml()
-     * @throws InvalidArgumentException a value has no place in the profile, a profile without PDF, an unknown language
+     * @param string|null $facturXRelease the release of ZUGFeRD / Factur-X to write and check in, as toXml()
+     * @throws InvalidArgumentException a value has no place in the profile, a profile without PDF, an unknown language,
+     *                                  a release the package does not have
      * @throws InvalidInvoice the validator rejects the invoice (report())
      * @throws InvalidPdf your PDF cannot be read, is encrypted or signed
      */
-    public function toPdf(Profile $profile, string $language = 'en', ?string $pdf = null, bool $frenchRules = false): string
+    public function toPdf(Profile $profile, string $language = 'en', ?string $pdf = null, bool $frenchRules = false, ?string $facturXRelease = null): string
     {
-        return (new Generator($profile, syntax: Syntax::Cii, frenchRules: $frenchRules))->pdf($this, $pdf, $language);
+        return (new Generator($profile, syntax: Syntax::Cii, frenchRules: $frenchRules, facturXRelease: $facturXRelease))->pdf($this, $pdf, $language);
     }
 
     /**

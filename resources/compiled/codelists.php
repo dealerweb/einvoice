@@ -1,20 +1,21 @@
 <?php
 
-// Code lists (EN 16931 code lists v17b, CLDR 49.0.0): code => names de/en/fr/nl/hr/ro and further columns, business terms per list.
+// Code lists (EN 16931 code lists v18, CLDR 49.0.0): code => names de/en/fr/nl/hr/ro and further columns, business terms per list.
 // Generated - do not edit.
 
 return [
     'source' => [
-        'specification' => 'EN 16931 code lists v17b',
-        'published' => '2026-04-16',
-        'effective' => '2026-05-15',
-        'workbook' => '2_EN16931 code lists values v17b - used from 2026-05-15 - Fx 1.09.2.xlsx',
-        'workbook_sha1' => '3a762c016d1d00b252e6a895f0e5bbf1252cd462',
+        'specification' => 'EN 16931 code lists v18',
+        'published' => '2026-10-09',
+        'effective' => '2026-11-15',
+        'workbook' => '2_EN16931 code lists values v18 - used from 2026-11-15 - Fx 1.10.0.xlsx',
+        'workbook_sha1' => '820379479e00a487b2752035087e76b74ea35051',
         'cldr' => '49.0.0',
     ],
     'notes' => [
         'Mismatch in VATEX codes VATEX-EU-D and VATEX-EU-F',
         'It has been identified that there is a mismatch in the names of VATEX-EU-D and VATEX-EU-F codes between the VATEX code list itself and the EN 16931 list of codes in this document. In the case of VATEX-EU-F the context of Intracommunity-acquisition is left out in the EN16931 code listing. In the case if VATEX-EU-D the code is named for second hand transport in the VATEX code list but for travel agency scheme in the EN16931 listing. This mismatch has been since the first version of these codes. A correction will require a non-backwards compatible changed and is scheduled for the next release, due to be published in May 2026. Postponed to Nov 2026.',
+        'Note: In September 2026 the latest codelist version published by UN/EDIFACT (UNTDID) was version 24A',
     ],
     'lists' => [
         'country' => [
@@ -282,8 +283,8 @@ return [
             'title' => 'ISO 4217 - Currency codes',
             'version' => '2025-02-01',
             'usage' => 'Full list',
-            'changes' => 'Yes',
-            'remark' => 'Added XCG, Removed ANG, BGN',
+            'changes' => 'No',
+            'remark' => '',
             'fields' => ['BT-5', 'BT-6', 'BT-267-1', 'BT-X-259', 'BT-267-2', 'BT-X-258', 'BT-X-329', 'BT-X-590'],
             'codes' => [
                 'AED' => ['de' => 'VAE-Dirham', 'en' => 'United Arab Emirates Dirham', 'fr' => 'dirham des Émirats arabes unis', 'nl' => 'Verenigde Arabische Emiraten-dirham', 'hr' => 'UAE dirham', 'ro' => 'dirham din Emiratele Arabe Unite'],
@@ -471,7 +472,7 @@ return [
             'version' => '2024-12-31',
             'usage' => 'Full list',
             'changes' => 'Yes',
-            'remark' => 'Added 0245, 0246, 0247, 0248',
+            'remark' => 'Added 0249, 0250, 0251',
             'fields' => ['BT-29-1', 'BT-30-1', 'BT-46-1', 'BT-47-1', 'BT-60-1', 'BT-61-1', 'BT-71-1', 'BT-157-1', 'BT-X-15-1', 'BT-X-49-0', 'BT-X-51-0', 'BT-X-68-0', 'BT-X-70-0', 'BT-X-117-1', 'BT-X-118-0', 'BT-X-127-0', 'BT-X-129-0', 'BT-X-163-0', 'BT-X-338-0', 'BT-X-339-0', 'BT-X-365-0', 'BT-X-366-0', 'BT-X-409-0', 'BT-X-410-0', 'BT-X-568-0'],
             'codes' => [
                 '0002' => ['en' => 'System Information et Repertoire des Entreprise et des Etablissements: SIRENE'],
@@ -717,6 +718,9 @@ return [
                 '0246' => ['de' => 'German Electronic Business Address (GEBA)', 'en' => 'German Electronic Business Address', 'fr' => 'German Electronic Business Address (GEBA)', 'nl' => 'German Electronic Business Address (GEBA)', 'hr' => 'German Electronic Business Address (GEBA)', 'ro' => 'German Electronic Business Address (GEBA)'],
                 '0247' => ['en' => 'Name unknown'],
                 '0248' => ['en' => 'Oman Value Added Tax Identification Number (VATIN)'],
+                '0249' => ['en' => 'The Chamber of Commerce & Industry St. Eustatius & Saba establishment number'],
+                '0250' => ['en' => 'SECD - Siemens Energy Classification Dictionary'],
+                '0251' => ['en' => 'The Bonaire Chamber of Commerce and Industry establishment number.'],
             ],
         ],
         'document-type' => [
@@ -2170,7 +2174,7 @@ return [
                 95 => ['de' => 'Giro mit freiem Format (Finnland)', 'en' => 'Free format giro', 'fr' => 'Virement au format libre (Finlande)', 'nl' => 'Giro met vrij formaat (Finland)', 'hr' => 'Žiro slobodnog formata (Finska)', 'ro' => 'Giro format liber - care nu este prestabilit'],
                 96 => ['de' => 'Gewünschtes Zahlungsmittel wurde nicht verwendet', 'en' => 'Requested method for payment was not used', 'fr' => 'Le moyen de paiement demandé n’a pas été utilisé', 'nl' => 'Gevraagd betaalmiddel is niet gebruikt', 'hr' => 'Traženi način plaćanja nije korišten', 'ro' => 'Metoda solicitată de plată nu a fost utilizată'],
                 97 => ['de' => 'Verrechnung zwischen den Partnern', 'en' => 'Clearing between partners', 'fr' => 'Compensation entre partenaires', 'nl' => 'Verrekening tussen partners', 'hr' => 'Prijeboj između partnera', 'ro' => 'Compensarea între parteneri'],
-                98 => ['de' => 'Japan: elektronisch registrierte Geldforderung', 'en' => 'JP, Electronically Recorded Monetary Claims', 'fr' => 'Japon : créance monétaire enregistrée électroniquement', 'nl' => 'Japan: elektronisch geregistreerde geldvordering', 'hr' => 'Japan: elektronički evidentirano novčano potraživanje', 'ro' => 'Japonia: creanțe monetare înregistrate electronic'],
+                98 => ['de' => 'Japan: elektronisch registrierte Geldforderung', 'en' => 'JP, Electronically Recorded Monetary Claims', 'fr' => 'Japon : créance monétaire enregistrée électroniquement', 'nl' => 'Japan: elektronisch geregistreerde geldvordering', 'hr' => 'Japan: elektronički evidentirano novčano potraživanje', 'ro' => 'Japonia: creanțe monetare înregistrate electronic'],
                 'ZZZ' => ['de' => 'Gegenseitig vereinbart', 'en' => 'Mutually defined', 'fr' => 'Défini d’un commun accord', 'nl' => 'Onderling overeengekomen', 'hr' => 'Međusobno dogovoreno', 'ro' => 'Definit de comun acord'],
             ],
         ],
@@ -2626,7 +2630,7 @@ return [
             'version' => '15',
             'usage' => 'Full',
             'changes' => 'Yes',
-            'remark' => 'Added 0242, 0245, 0246, 0248',
+            'remark' => 'Added 9960',
             'fields' => ['BT-34-1', 'BT-49-1', 'BT-X-65-0', 'BT-X-83-0', 'BT-X-125-0', 'BT-X-143-0', 'BT-X-160-0', 'BT-X-179-0', 'BT-X-198-0', 'BT-X-222-0', 'BT-X-241-0', 'BT-X-256-0', 'BT-X-341-0', 'BT-X-368-0', 'BT-X-412-0', 'BT-X-482-0', 'BT-X-510-0', 'BT-X-586-0'],
             'codes' => [
                 '0002' => ['en' => 'System Information et Repertoire des Entreprise et des Etablissements: SIRENE'],
@@ -2726,6 +2730,7 @@ return [
                 9953 => ['de' => 'Mehrwertsteuernummer (Vatikanstadt)', 'en' => 'Holy See (Vatican City State) VAT number', 'fr' => 'Numéro de TVA (Cité du Vatican)', 'nl' => 'Btw-identificatienummer (Vaticaanstad)', 'hr' => 'PDV ID broj (Vatikan)', 'ro' => 'Număr de TVA (Statul Cetății Vaticanului)'],
                 9957 => ['de' => 'Umsatzsteuer-Identifikationsnummer (Frankreich)', 'en' => 'French VAT number', 'fr' => 'Numéro de TVA (France)', 'nl' => 'Btw-identificatienummer (Frankrijk)', 'hr' => 'PDV ID broj (Francuska)', 'ro' => 'Cod de înregistrare în scopuri de TVA (Franța)'],
                 9959 => ['de' => 'Arbeitgeber-Identifikationsnummer (EIN, USA)', 'en' => 'Employer Identification Number (EIN, USA)', 'fr' => 'Numéro d’identification d’employeur (EIN, États-Unis)', 'nl' => 'Werkgeversidentificatienummer (EIN, Verenigde Staten)', 'hr' => 'Identifikacijski broj poslodavca (EIN, Sjedinjene Američke Države)', 'ro' => 'Numărul de identificare a angajatorului (EIN, Statele Unite ale Americii)'],
+                9960 => ['en' => 'Taiwan Unified Business Number (UBN)'],
                 'AN' => ['en' => 'O.F.T.P. (ODETTE File Transfer Protocol)'],
                 'AQ' => ['de' => 'X.400-Adresse für Nachrichtentext', 'en' => 'X.400 address for mail text', 'fr' => 'Adresse X.400 pour le texte du message', 'nl' => 'X.400-adres voor berichttekst', 'hr' => 'X.400 adresa za tekst poruke', 'ro' => 'Adresă X.400 pentru textul mesajelor'],
                 'AS' => ['de' => 'AS2-Austausch', 'en' => 'AS2 exchange', 'fr' => 'Échange AS2', 'nl' => 'AS2-uitwisseling', 'hr' => 'AS2 razmjena', 'ro' => 'Schimb AS2'],
@@ -2737,8 +2742,8 @@ return [
             'title' => 'CEF VATEX - VAT exemption reason code',
             'version' => '8',
             'usage' => 'Full',
-            'changes' => 'No',
-            'remark' => '',
+            'changes' => 'Yes',
+            'remark' => 'Added 18 country specific codes for Spain',
             'fields' => ['BT-121', 'BT-X-41', 'BT-X-97', 'BT-X-297', 'BT-X-592'],
             'codes' => [
                 'VATEX-EU-79-C' => ['de' => 'Steuerbefreiung nach Artikel 79 Buchstabe c der Richtlinie 2006/112/EG des Rates (durchlaufende Posten)', 'en' => 'Exempt based on article 79, point c of Council Directive 2006/112/EC', 'fr' => 'Exonération au titre de l’article 79, point c), de la directive 2006/112/CE du Conseil (débours)', 'nl' => 'Vrijstelling op grond van artikel 79, onder c), van Richtlijn 2006/112/EG van de Raad (doorlopende posten)', 'hr' => 'Oslobođenje na temelju članka 79. točke (c) Direktive Vijeća 2006/112/EZ (prolazne stavke)', 'ro' => 'Scutire în temeiul articolului 79 litera (c) din Directiva 2006/112/CE a Consiliului (sume achitate în numele și în contul clientului)', 'remark' => 'Repayment of expenditure is not an exemption in the sense of the VAT Directive but may be handled as such in the context of the EN16931.'],
@@ -2829,6 +2834,24 @@ return [
                 'VATEX-FR-298SEXDECIESA' => ['de' => 'Frankreich: Steuerbefreiung nach Artikel 298 sexdecies A des Code général des impôts (CGI)', 'en' => 'Exempt based on article 298 sexdecies A of the Code Général des Impôts (CGI ; General tax code)', 'fr' => 'Exonération au titre de l’article 298 sexdecies A du Code général des impôts (CGI)', 'nl' => 'Frankrijk: vrijstelling op grond van artikel 298 sexdecies A van de Code général des impôts (CGI)', 'hr' => 'Francuska: oslobođenje na temelju članka 298 sexdecies A Općeg poreznog zakonika (CGI)', 'ro' => 'Franța: scutire în temeiul articolului 298 sexdecies A din Codul general al impozitelor (CGI)', 'remark' => 'Only for domestic invoicing in France'],
                 'VATEX-FR-CGI295' => ['de' => 'Frankreich: Steuerbefreiung nach Artikel 295 des Code général des impôts (CGI)', 'en' => 'Exempt based on article 295 of the Code Général des Impôts (CGI ; General tax code)', 'fr' => 'Exonération au titre de l’article 295 du Code général des impôts (CGI)', 'nl' => 'Frankrijk: vrijstelling op grond van artikel 295 van de Code général des impôts (CGI)', 'hr' => 'Francuska: oslobođenje na temelju članka 295. Općeg poreznog zakonika (CGI)', 'ro' => 'Franța: scutire în temeiul articolului 295 din Codul general al impozitelor (CGI)', 'remark' => 'Only for domestic invoicing in France'],
                 'VATEX-FR-AE' => ['de' => 'Frankreich: Steuerschuldnerschaft des Leistungsempfängers nach Artikel 283 Nr. 2 des Code général des impôts (CGI)', 'en' => 'Exempt based on 2 of article 283 of the Code Général des Impôts (CGI ; General tax code)', 'fr' => 'Autoliquidation (2 de l’article 283 du Code général des impôts, CGI)', 'nl' => 'Frankrijk: btw verlegd op grond van artikel 283, punt 2, van de Code général des impôts (CGI)', 'hr' => 'Francuska: prijenos porezne obveze na temelju članka 283. točke 2. Općeg poreznog zakonika (CGI)', 'ro' => 'Franța: taxare inversă în temeiul articolului 283 punctul 2 din Codul general al impozitelor (CGI)', 'remark' => 'Only for domestic invoicing in France'],
+                'VATEX-ES-N1' => ['de' => 'Spanien: nicht steuerbar nach Artikel 7 und 14 des Gesetzes 37/1992 vom 28. Dezember, Artikel 9 des Gesetzes 20/1991 vom 7. Juni, Artikel 6 des Gesetzes 8/1991 vom 25. März und weiteren', 'en' => 'Transaction not subject to VAT based on Articles 7 and 15 of Law 37/1992 of 28 December, Article 9 of Law 20/1991 of 7 June, Article 6 of Law 8/1991 of 25 March, and others', 'fr' => 'Espagne : opération non soumise à la TVA au titre des articles 7 et 14 de la loi 37/1992 du 28 décembre, de l’article 9 de la loi 20/1991 du 7 juin, de l’article 6 de la loi 8/1991 du 25 mars et d’autres', 'nl' => 'Spanje: niet onderworpen aan btw op grond van de artikelen 7 en 14 van Wet 37/1992 van 28 december, artikel 9 van Wet 20/1991 van 7 juni, artikel 6 van Wet 8/1991 van 25 maart en andere', 'hr' => 'Španjolska: ne podliježe PDV-u na temelju članaka 7. i 14. Zakona 37/1992 od 28. prosinca, članka 9. Zakona 20/1991 od 7. lipnja, članka 6. Zakona 8/1991 od 25. ožujka i drugih', 'ro' => 'Spania: operațiune care nu face obiectul TVA în temeiul articolelor 7 și 14 din Legea nr. 37/1992 din 28 decembrie, al articolului 9 din Legea nr. 20/1991 din 7 iunie, al articolului 6 din Legea nr. 8/1991 din 25 martie și al altora', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-N2' => ['de' => 'Spanien: nicht steuerbar nach den Regeln über den Ort der Leistung', 'en' => 'Transaction not subject to VAT based on place-of-supply rules', 'fr' => 'Espagne : opération non soumise à la TVA au titre des règles de territorialité', 'nl' => 'Spanje: niet onderworpen aan btw op grond van de regels over de plaats van de prestatie', 'hr' => 'Španjolska: ne podliježe PDV-u na temelju pravila o mjestu oporezivanja', 'ro' => 'Spania: operațiune care nu face obiectul TVA în temeiul regulilor privind locul operațiunilor', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IVA20' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 20 des Gesetzes 37/1992 vom 28. Dezember', 'en' => 'Exempt based on Article 20 of Law 37/1992 of 28 December', 'fr' => 'Espagne : exonération au titre de l’article 20 de la loi 37/1992 du 28 décembre', 'nl' => 'Spanje: vrijstelling op grond van artikel 20 van Wet 37/1992 van 28 december', 'hr' => 'Španjolska: oslobođenje na temelju članka 20. Zakona 37/1992 od 28. prosinca', 'ro' => 'Spania: scutire în temeiul articolului 20 din Legea nr. 37/1992 din 28 decembrie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IVA21' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 21 des Gesetzes 37/1992 vom 28. Dezember', 'en' => 'Exempt based on Article 21 of Law 37/1992 of 28 December', 'fr' => 'Espagne : exonération au titre de l’article 21 de la loi 37/1992 du 28 décembre', 'nl' => 'Spanje: vrijstelling op grond van artikel 21 van Wet 37/1992 van 28 december', 'hr' => 'Španjolska: oslobođenje na temelju članka 21. Zakona 37/1992 od 28. prosinca', 'ro' => 'Spania: scutire în temeiul articolului 21 din Legea nr. 37/1992 din 28 decembrie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IVA22' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 22 des Gesetzes 37/1992 vom 28. Dezember', 'en' => 'Exempt based on Article 22 of Law 37/1992 of 28 December', 'fr' => 'Espagne : exonération au titre de l’article 22 de la loi 37/1992 du 28 décembre', 'nl' => 'Spanje: vrijstelling op grond van artikel 22 van Wet 37/1992 van 28 december', 'hr' => 'Španjolska: oslobođenje na temelju članka 22. Zakona 37/1992 od 28. prosinca', 'ro' => 'Spania: scutire în temeiul articolului 22 din Legea nr. 37/1992 din 28 decembrie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IVA23/24' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 23/24 des Gesetzes 37/1992 vom 28. Dezember', 'en' => 'Exempt based on Articles 23/24 of Law 37/1992 of 28 December', 'fr' => 'Espagne : exonération au titre des articles 23/24 de la loi 37/1992 du 28 décembre', 'nl' => 'Spanje: vrijstelling op grond van de artikelen 23/24 van Wet 37/1992 van 28 december', 'hr' => 'Španjolska: oslobođenje na temelju članaka 23./24. Zakona 37/1992 od 28. prosinca', 'ro' => 'Spania: scutire în temeiul articolelor 23/24 din Legea nr. 37/1992 din 28 decembrie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IVA25' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 25 des Gesetzes 37/1992 vom 28. Dezember', 'en' => 'Exempt based on Article 25 of Law 37/1992 of 28 December', 'fr' => 'Espagne : exonération au titre de l’article 25 de la loi 37/1992 du 28 décembre', 'nl' => 'Spanje: vrijstelling op grond van artikel 25 van Wet 37/1992 van 28 december', 'hr' => 'Španjolska: oslobođenje na temelju članka 25. Zakona 37/1992 od 28. prosinca', 'ro' => 'Spania: scutire în temeiul articolului 25 din Legea nr. 37/1992 din 28 decembrie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IVA140BIS' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 140 bis des Gesetzes 37/1992 vom 28. Dezember', 'en' => 'Exempt based on Article 140 bis of Law 37/1992 of 28 December', 'fr' => 'Espagne : exonération au titre de l’article 140 bis de la loi 37/1992 du 28 décembre', 'nl' => 'Spanje: vrijstelling op grond van artikel 140 bis van Wet 37/1992 van 28 december', 'hr' => 'Španjolska: oslobođenje na temelju članka 140.bis Zakona 37/1992 od 28. prosinca', 'ro' => 'Spania: scutire în temeiul articolului 140 bis din Legea nr. 37/1992 din 28 decembrie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-OTROS' => ['de' => 'Spanien: Steuerbefreiung aus anderen Gründen', 'en' => 'Exempt based on other grounds', 'fr' => 'Espagne : exonération pour d’autres motifs', 'nl' => 'Spanje: vrijstelling op andere gronden', 'hr' => 'Španjolska: oslobođenje po drugim osnovama', 'ro' => 'Spania: scutire din alte motive', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IGIC1TR' => ['de' => 'Spanien: Steuerbefreiung nach Kapitel I der mit dem Gesetzesvertretenden Dekret 1/2025 genehmigten Neufassung', 'en' => 'Exempt based on Chapter I of the Consolidated Text approved by Legislative Decree 1/2025', 'fr' => 'Espagne : exonération au titre du chapitre I du texte consolidé approuvé par le décret législatif 1/2025', 'nl' => 'Spanje: vrijstelling op grond van hoofdstuk I van de bij Wetgevend Decreet 1/2025 goedgekeurde geconsolideerde tekst', 'hr' => 'Španjolska: oslobođenje na temelju poglavlja I. pročišćenog teksta odobrenog Zakonodavnom uredbom 1/2025', 'ro' => 'Spania: scutire în temeiul capitolului I din textul consolidat aprobat prin Decretul legislativ nr. 1/2025', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IGIC11' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 11 des Gesetzes 20/1991 vom 7. Juni', 'en' => 'Exempt based on Article 11 of Law 20/1991 of 7 June', 'fr' => 'Espagne : exonération au titre de l’article 11 de la loi 20/1991 du 7 juin', 'nl' => 'Spanje: vrijstelling op grond van artikel 11 van Wet 20/1991 van 7 juni', 'hr' => 'Španjolska: oslobođenje na temelju članka 11. Zakona 20/1991 od 7. lipnja', 'ro' => 'Spania: scutire în temeiul articolului 11 din Legea nr. 20/1991 din 7 iunie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IGIC12' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 12 des Gesetzes 20/1991 vom 7. Juni', 'en' => 'Exempt based on Article 12 of Law 20/1991 of 7 June', 'fr' => 'Espagne : exonération au titre de l’article 12 de la loi 20/1991 du 7 juin', 'nl' => 'Spanje: vrijstelling op grond van artikel 12 van Wet 20/1991 van 7 juni', 'hr' => 'Španjolska: oslobođenje na temelju članka 12. Zakona 20/1991 od 7. lipnja', 'ro' => 'Spania: scutire în temeiul articolului 12 din Legea nr. 20/1991 din 7 iunie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IGIC13' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 13 des Gesetzes 20/1991 vom 7. Juni', 'en' => 'Exempt based on Article 13 of Law 20/1991 of 7 June', 'fr' => 'Espagne : exonération au titre de l’article 13 de la loi 20/1991 du 7 juin', 'nl' => 'Spanje: vrijstelling op grond van artikel 13 van Wet 20/1991 van 7 juni', 'hr' => 'Španjolska: oslobođenje na temelju članka 13. Zakona 20/1991 od 7. lipnja', 'ro' => 'Spania: scutire în temeiul articolului 13 din Legea nr. 20/1991 din 7 iunie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IGIC25' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 25 des Gesetzes 19/1994 vom 6. Juli', 'en' => 'Exempt based on Article 25 of Law 19/1994 of 6 July', 'fr' => 'Espagne : exonération au titre de l’article 25 de la loi 19/1994 du 6 juillet', 'nl' => 'Spanje: vrijstelling op grond van artikel 25 van Wet 19/1994 van 6 juli', 'hr' => 'Španjolska: oslobođenje na temelju članka 25. Zakona 19/1994 od 6. srpnja', 'ro' => 'Spania: scutire în temeiul articolului 25 din Legea nr. 19/1994 din 6 iulie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IGIC47' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 47 des Gesetzes 19/1994 vom 6. Juli', 'en' => 'Exempt based on Article 47 of Law 19/1994 of 6 July', 'fr' => 'Espagne : exonération au titre de l’article 47 de la loi 19/1994 du 6 juillet', 'nl' => 'Spanje: vrijstelling op grond van artikel 47 van Wet 19/1994 van 6 juli', 'hr' => 'Španjolska: oslobođenje na temelju članka 47. Zakona 19/1994 od 6. srpnja', 'ro' => 'Spania: scutire în temeiul articolului 47 din Legea nr. 19/1994 din 6 iulie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IGIC90' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 90 der mit dem Gesetzesvertretenden Dekret 1/2025 genehmigten Neufassung', 'en' => 'Exempt based on Article 90 of the Consolidated Text approved by Legislative Decree 1/2025', 'fr' => 'Espagne : exonération au titre de l’article 90 du texte consolidé approuvé par le décret législatif 1/2025', 'nl' => 'Spanje: vrijstelling op grond van artikel 90 van de bij Wetgevend Decreet 1/2025 goedgekeurde geconsolideerde tekst', 'hr' => 'Španjolska: oslobođenje na temelju članka 90. pročišćenog teksta odobrenog Zakonodavnom uredbom 1/2025', 'ro' => 'Spania: scutire în temeiul articolului 90 din textul consolidat aprobat prin Decretul legislativ nr. 1/2025', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IPSI7' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 7 des Gesetzes 8/1991 vom 25. März', 'en' => 'Exempt based on Article 7 of Law 8/1991 of 25 March', 'fr' => 'Espagne : exonération au titre de l’article 7 de la loi 8/1991 du 25 mars', 'nl' => 'Spanje: vrijstelling op grond van artikel 7 van Wet 8/1991 van 25 maart', 'hr' => 'Španjolska: oslobođenje na temelju članka 7. Zakona 8/1991 od 25. ožujka', 'ro' => 'Spania: scutire în temeiul articolului 7 din Legea nr. 8/1991 din 25 martie', 'remark' => 'Only for domestic invoicing in Spain'],
+                'VATEX-ES-IPSI8' => ['de' => 'Spanien: Steuerbefreiung nach Artikel 8 des Gesetzes 8/1991 vom 25. März', 'en' => 'Exempt based on Article 8 of Law 8/1991 of 25 March', 'fr' => 'Espagne : exonération au titre de l’article 8 de la loi 8/1991 du 25 mars', 'nl' => 'Spanje: vrijstelling op grond van artikel 8 van Wet 8/1991 van 25 maart', 'hr' => 'Španjolska: oslobođenje na temelju članka 8. Zakona 8/1991 od 25. ožujka', 'ro' => 'Spania: scutire în temeiul articolului 8 din Legea nr. 8/1991 din 25 martie', 'remark' => 'Only for domestic invoicing in Spain'],
             ],
         ],
         'unit' => [
@@ -5007,7 +5030,7 @@ return [
             'title' => 'UNTDID 5153',
             'version' => 'D24A',
             'usage' => 'Full except VAT',
-            'changes' => 'Yes',
+            'changes' => 'No',
             'remark' => 'New in EXTENDED (anticipation of the revised EN16931',
             'fields' => ['BT-177', 'BT-193'],
             'codes' => [
@@ -6073,7 +6096,7 @@ return [
         ],
         'date-format' => [
             'title' => 'UNTDID 2379 - Date format',
-            'version' => '',
+            'version' => 'D24A',
             'usage' => 'Subset',
             'changes' => 'No',
             'remark' => '',
@@ -6081,6 +6104,18 @@ return [
             'codes' => [
                 102 => ['en' => 'CCYYMMDD', 'description' => 'Calendar date: C = Century ; Y = Year ; M = Month ; D = Day.'],
                 205 => ['en' => 'CCYYMMDDHHMMZHHMM', 'description' => 'Calendar date including time and time zone expressed in hours and minutes. ZHHMM = time zone given as offset from Coordinated Universal Time (UTC).'],
+            ],
+        ],
+        'price-type' => [
+            'title' => 'UNTDID 5387 - Price specification code, subset',
+            'version' => 'D24A',
+            'usage' => 'Subset',
+            'changes' => 'Yes',
+            'remark' => 'AAL, AAK (old / new price)',
+            'fields' => ['BT-X-617', 'BT-X-618'],
+            'codes' => [
+                'AAK' => ['de' => 'Neuer Preis', 'en' => 'New price', 'fr' => 'Nouveau prix', 'nl' => 'Nieuwe prijs', 'hr' => 'Nova cijena', 'ro' => 'Preț nou', 'description' => 'A price valid from an effective date/time/period.'],
+                'AAL' => ['de' => 'Alter Preis', 'en' => 'Old price', 'fr' => 'Ancien prix', 'nl' => 'Oude prijs', 'hr' => 'Stara cijena', 'ro' => 'Preț vechi', 'description' => 'A price valid prior to an effective date/time/period of a new price.'],
             ],
         ],
         'hybrid-document' => [
@@ -6316,5 +6351,7 @@ return [
         'BT-X-589' => ['event-time'],
         'BT-X-590' => ['currency'],
         'BT-X-592' => ['tax-scheme', 'vatex'],
+        'BT-X-617' => ['price-type'],
+        'BT-X-618' => ['price-type'],
     ],
 ];

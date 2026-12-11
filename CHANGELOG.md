@@ -7,6 +7,106 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-11
+
+### Added
+
+- ZUGFeRD 2.6.0 / Factur-X 1.10.0 of FeRD and FNFE-MPE, which applies from 2027-01-04: the package carries the
+  schemas and rules of this release and of ZUGFeRD 2.5.2 / Factur-X 1.09.2, which applies until then. The validator
+  checks ZUGFeRD / Factur-X with the release that applies on the day of the check (in the time zone of PHP), or with
+  the one given (`new Validator(facturXRelease: '1.10.0')`); the scenario names it ("ZUGFeRD / Factur-X EXTENDED
+  (Factur-X 1.10.0)"). The generator writes ZUGFeRD / Factur-X in the release of the day: a field new in 1.10.0 is
+  refused before that day, with the day it applies from ("lines.0.netPriceTypeCode (BT-X-618) is not a part of the
+  profile EXTENDED. It is in EXTENDED from Factur-X 1.10.0 on, which applies from 2027-01-04."; `MODEL.md` marks
+  these fields `X*`) - also a field whose element the schema of 1.09.2 has already, as the code list of the type of
+  an item attribute. An invoice without such a field is written the same before and after that day, with the
+  elements Factur-X 1.09.2 requires and 1.10.0 no longer does - the delivery of an invoice, also empty, and in
+  EXTENDED the settlement of a line -, so that it meets the schema of both releases, also for a recipient who still
+  checks with the older one; only the VAT breakdown of EXTENDED may differ, and where the rules of the two releases
+  judge differently, those of the day decide (both under "Changed"). The release can be given instead of the day,
+  to try the coming one before it applies: `$invoice->toXml(Profile::Extended, facturXRelease: '1.10.0')`, likewise
+  `toPdf()` and `new Generator(..., facturXRelease: '1.10.0')`, write and check an invoice in Factur-X 1.10.0 with
+  its fields, `'1.09.2'` in the older release after the day.
+- EXTENDED-CTC-FR in CII stays Factur-X 1.09.2, the release the rules of FNFE-MPE come with (1.4.0.04): it is checked
+  with the schema EXTENDED of 1.09.2 and written with its fields, on any day and whatever `facturXRelease` asks for -
+  until a release of FNFE-MPE names Factur-X 1.10.0.
+- The fields new in EXTENDED of Factur-X 1.10.0, in the model: an old and a new price beside the one applied - the
+  type of the gross and of the net price of a line (`grossPriceTypeCode`, `netPriceTypeCode`: AAL old, AAK new) and
+  up to two more of each (`additionalGrossPrices` of the new class `Model\GrossPrice`, `additionalNetPrices` of
+  `Model\NetPrice`) -, prices and amounts including VAT (`grossPriceIncludingVat`, `priceDiscountIncludingVat`,
+  `netPriceIncludingVat` of a line, `amountIncludingVat` of an allowance or charge and of a logistics service charge,
+  `taxableAmountIncludingVat` of the VAT breakdown), the effective net price of a line (`effectiveNetPrice` with its
+  base quantity and unit), more preceding invoices of a line (`additionalPrecedingInvoices`) and the code list of the
+  type of an item attribute (`typeCodeList`). The net amount of a line is calculated with the net price it applies,
+  the first one without a type - `netPrice` or one of `additionalNetPrices` (BR-FXEXT-CO-32); a gross price without a
+  base quantity of its own, of the line and each further one, takes that of the net price of its type, and without a
+  unit of its own the unit of that net price where it gives one - not the unit of a price of another type.
+- The rendering shows the several prices of a line each by itself: in the price column the net price the line
+  applies with the price basis of that price, every other price below the item by its type, in the language of the
+  rendering ("Old price 5,500.00 per 100 units", "Gross price (Old price) 6,000.00 per 100 units"), with its own
+  base quantity, discounts and charges.
+- The EN 16931 code lists v18 (valid from 2026-11-15, from the release package of ZUGFeRD 2.6.0): ICD 0249 to 0251,
+  EAS 9960, the 18 Spanish exemption reasons VATEX-ES-*, and the price types of Factur-X 1.10.0
+  (`CodeList::PriceType`: AAK new price, AAL old price). The exemption reasons and the price types have names in
+  every language of the package, the four new identifier schemes their English names (of ICD and EAS only the
+  common codes have names of the package's own). VATEX-ES-N1 names article 14 of the Spanish VAT law in every
+  language but English, as the Spanish order of these codes does; the English name of the code lists says article
+  15, a definition.
+
+### Changed
+
+- The keys of the rule sets of ZUGFeRD / Factur-X name their release: `facturx-extended-1.09.2` and
+  `facturx-extended-1.10.0` instead of `facturx-extended` (`Report::ruleSets()`, `Message::$source`,
+  `Report::toArray()`), and so on for each profile; the scenario names the release of the day.
+- From 2027-01-04 the rules of Factur-X 1.10.0 judge some documents differently than those of 1.09.2
+  (`guide/checking.md` lists it): an element or attribute outside the profile is a warning where it was an error
+  (the checks "... is marked as not used in the given context": 11 in MINIMUM, 59 in BASIC WL, 87 in BASIC, 194 in
+  EN 16931, 581 in EXTENDED) - an invoice with one is valid, with the warning, and is written -; BR-CO-25 (a due
+  date or payment terms for an amount due) is a warning, it was an error in EXTENDED; EXTENDED no longer has
+  CII-SR-465 and CII-SR-466 (a person and a department in the contacts of a party); BR-50 and BR-61 refuse a credit
+  transfer without an account in every profile, also in EXTENDED, which accepted it; BASIC no longer warns about an
+  empty element (PEPPOL-EN16931-R008).
+- Written in Factur-X 1.10.0 (from 2027-01-04, or given), the VAT breakdown of EXTENDED has no entry of nothing for a
+  category that only a group or information line has, and a given one is left out - the rules of 1.10.0 refuse it
+  (BR-FXEXT-Z-01 and the rules of the other categories), those of 1.09.2 asked for it. An invoice written before
+  with such an entry fails the rules of 1.10.0: check it with `facturXRelease: '1.09.2'`.
+- A list with more items than the profile takes is refused with the number of its own items, as `MODEL.md` counts
+  them - beside the first, where single properties are that: "seller.additionalContacts: none in the profile EN16931
+  beside the first (seller.contact), 1 given." (was "at most 1 in the profile EN16931, 2 given."),
+  "lines.0.additionalNetPrices: at most 2 in the profile EXTENDED beside the first (lines.0.netPrice), 3 given."
+  `MODEL.md` gives these lists with the number of items they hold (`additionalGrossPrices[]` 0..2).
+- The Romanian names of the gross price and of the net price of a line, now groups of up to three prices: "Preț brut"
+  and "Preț unitar" (were "Prețul brut" and "Prețul unitar").
+- A French name of a code with a colon has a non-breaking space before it, as the French texts of the rendering: the
+  payment means 98 ("Japon : ...") and the Spanish exemption reasons.
+- `Model\AllowanceCharge` has the property `amountIncludingVat` as the last parameter of its constructor, after
+  `taxTypeCode`; the other classes of the model take their new properties at the end of their constructors as well.
+
+### Fixed
+
+- The XMP metadata of a ZUGFeRD / Factur-X PDF in the profile XRECHNUNG names the version of the XRechnung
+  (`fx:Version` 3.0), as the specification asks and the examples of FeRD write it - it named 1.0, the convention of
+  the profiles of Factur-X (since 1.0.0).
+- The XML schemas measure the length of a value as the schema validator of Java (Xerces) does, in the code units of
+  UTF-16, where libxml counts characters: a character beyond the Basic Multilingual Plane (an emoji) counts as two.
+  That concerns the unit codes the schemas hold to three characters - in CII D16B the units of weights, lengths and
+  volumes, in Factur-X 1.10.0 every unit code of BASIC, EN 16931 and EXTENDED: one of two such characters is a
+  schema error, as with the KoSIT validator - an XRechnung in CII with such a unit of weight was valid (since
+  1.0.0).
+- The discount of the price of a line is calculated from a gross and a net price of the same quantity only: 6,000.00
+  per 100 and 500.00 per 10 gave a discount of 5,500.00, written and shown (since 1.0.0); now none is calculated.
+  Where only one of the two prices gives a base quantity, they count as the same, as before. A discount of a gross
+  price for another quantity than the net price gives no gross price then: in CII the schema refuses the price
+  without its amount (`ram:ChargeAmount`), in UBL the second base quantity has no place.
+- An empty entry of the further discounts or the charges of the price of a line (an empty `AllowanceCharge`, `[[]]`
+  or `[null]` in `fromArray()`) kept the discount or the gross price from being calculated (since 1.0.0): the invoice
+  was written without it, or it failed - a discount without its gross price the schema in CII, a gross price without
+  its discount the schema in UBL and the rule PEPPOL-EN16931-R046 in XRechnung in CII. It counts for nothing now, as
+  it is not written: such an invoice comes out with its discount or gross price.
+- `MODEL.md` and the notes of the model say where a person and a department in the contacts of a party are refused
+  (XRechnung, ZUGFeRD / Factur-X EN 16931, EXTENDED in Factur-X 1.09.2) and where the rules only warn (EN 16931 on its
+  own, Peppol, NLCIUS, EXTENDED-CTC-FR) - they named Peppol alone.
+
 ## [1.9.0] - 2026-12-11
 
 ### Added
@@ -525,7 +625,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/dealerweb/einvoice/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/dealerweb/einvoice/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/dealerweb/einvoice/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/dealerweb/einvoice/compare/v1.6.1...v1.7.0

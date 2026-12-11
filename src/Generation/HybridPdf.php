@@ -19,13 +19,18 @@ use Dealerweb\EInvoice\Pdf\Stream;
 use Dealerweb\EInvoice\Pdf\Text;
 use Dealerweb\EInvoice\Pdf\Writer;
 use Dealerweb\EInvoice\Profile;
+use Dealerweb\EInvoice\Specification;
+use Dealerweb\EInvoice\Standard;
+use Dealerweb\EInvoice\Xml;
+use DOMXPath;
 use Exception;
 
 /**
- * Writes the XML of an invoice into a PDF as ZUGFeRD / Factur-X (specification Factur-X 1.09.2 / ZUGFeRD 2.5.2,
+ * Writes the XML of an invoice into a PDF as ZUGFeRD / Factur-X (specification Factur-X 1.10.0 / ZUGFeRD 2.6.0,
  * chapter 6): a PDF/A-3 with the XML embedded as factur-x.xml (xrechnung.xml in the profile XRECHNUNG), associated
  * with the document (AF) as Alternative - Data for MINIMUM and BASIC WL, whose XML holds less than the PDF shows -, and
- * the XMP metadata of PDF/A-3 with the extension schema of Factur-X.
+ * the XMP metadata of PDF/A-3 with the extension schema of Factur-X: fx:Version 1.0, the convention of Factur-X, in
+ * its profiles, the version of the XRechnung in the profile XRECHNUNG (6.6.1, 3.0 for XRechnung 3.0).
  *
  * The PDF is written anew in one revision. What PDF/A asks of the file is done here: the binary comment after the
  * header, an output intent with an sRGB profile where the PDF has none, the resources of each page in its own
@@ -94,6 +99,7 @@ final class HybridPdf
     {
         $level = self::CONFORMANCE_LEVELS[$profile->value] ?? throw new InvalidPdf("The profile {$profile->value} has no ZUGFeRD / Factur-X PDF.");
         $fileName = $profile === Profile::XRechnung ? 'xrechnung.xml' : 'factur-x.xml';
+        $documentVersion = self::documentVersion($xml, $profile);
 
         $document = Parser::parse($pdf);
         $root = $document->trailer->get('Root');
@@ -122,7 +128,7 @@ final class HybridPdf
         $information = self::information($document, $title, $now);
         $catalog->set('Metadata', $document->add(new Stream(
             new Dictionary(['Type' => new Name('Metadata'), 'Subtype' => new Name('XML')]),
-            self::xmp($information, $conformance, $fileName, $level, $metadata)
+            self::xmp($information, $conformance, $fileName, $documentVersion, $level, $metadata)
         )));
         // The header says 1.7 - PDF/A-3 is based on it.
         $catalog->remove('Version');
@@ -770,6 +776,25 @@ final class HybridPdf
     }
 
     /**
+     * fx:Version of the XMP metadata (specification Factur-X 1.10.0, 6.6.1): 1.0 in the profiles of Factur-X, the
+     * convention of its metadata; in the profile XRECHNUNG the major and minor version of the XRechnung the XML names
+     * in BT-24 (3.0 for XRechnung 3.0, as the examples of FeRD write it), the one of the profile where it names none.
+     */
+    private static function documentVersion(string $xml, Profile $profile): string
+    {
+        if ($profile !== Profile::XRechnung) {
+            return '1.0';
+        }
+        $identifier = (new DOMXPath(Xml::load($xml)))->evaluate('string(/*/*[local-name() = "ExchangedDocumentContext"]/*[local-name() = "GuidelineSpecifiedDocumentContextParameter"]/*[local-name() = "ID"])');
+        $specification = Specification::parse(is_string($identifier) ? $identifier : null);
+        if ($specification->standard === Standard::XRechnung && preg_match('/^\d+\.\d+/', (string) $specification->version, $match) === 1) {
+            return $match[0];
+        }
+
+        return (string) Specification::parse($profile->identifier())->version;
+    }
+
+    /**
      * The XMP metadata: PDF/A-3 identification, the document information (in agreement with the information
      * dictionary, as PDF/A asks), the extension schema of Factur-X and its properties - and what the PDF declared of
      * PDF/UA 1 and its languages.
@@ -777,7 +802,7 @@ final class HybridPdf
      * @param array{title: string, author: string, subject: string, keywords: string, creator: string, producer: string, created: DateTimeImmutable, modified: DateTimeImmutable} $information
      * @param array{conformance: ?string, accessible: bool, languages: list<string>} $metadata
      */
-    private static function xmp(array $information, string $conformance, string $fileName, string $level, array $metadata): string
+    private static function xmp(array $information, string $conformance, string $fileName, string $documentVersion, string $level, array $metadata): string
     {
         $x = static fn(string $value): string => htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
         $alternative = static fn(string $value): string => '<rdf:Alt><rdf:li xml:lang="x-default">' . $x($value) . '</rdf:li></rdf:Alt>';
@@ -842,7 +867,7 @@ final class HybridPdf
                 <rdf:Description rdf:about="" xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#">
                   <fx:DocumentType>INVOICE</fx:DocumentType>
                   <fx:DocumentFileName>$fileName</fx:DocumentFileName>
-                  <fx:Version>1.0</fx:Version>
+                  <fx:Version>$documentVersion</fx:Version>
                   <fx:ConformanceLevel>$level</fx:ConformanceLevel>
                 </rdf:Description>
               </rdf:RDF>

@@ -14,11 +14,12 @@ $report = (new Validator())->validate($xml, Profile::Core); // against a given p
 $report = (new Validator(frenchRules: true))->validate($xml); // with the French rules BR-FR for every invoice (below)
 $report = (new Validator(peppolRelease: '3.1.0'))->validate($xml); // Peppol BIS with a release given instead of the one in force (below)
 $report = (new Validator(nlciusRelease: '2026-11-27'))->validate($xml); // NLCIUS likewise (below)
+$report = (new Validator(facturXRelease: '1.10.0'))->validate($xml); // ZUGFeRD / Factur-X likewise (below)
 
 $report->isValid();        // meets its profile: no message is an error (the KoSIT validator's "accept")
 $report->isEInvoice();     // valid and an invoice in the sense of EN 16931 - ZUGFeRD MINIMUM and BASIC WL are not
 $report->profile();        // Profile::XRechnung, Profile::Extended, ... - null when no rules apply
-$report->scenario();       // e.g. "EN16931 XRechnung (UBL Invoice)", "ZUGFeRD / Factur-X EXTENDED (Factur-X 1.09.2)"
+$report->scenario();       // e.g. "EN16931 XRechnung (UBL Invoice)", "ZUGFeRD / Factur-X EXTENDED (Factur-X 1.10.0)"
 $report->ruleSets();       // e.g. ["en16931-ubl", "xrechnung-ubl"] - empty when the schema already failed
 
 foreach ($report->errors() as $message) {   // also warnings(), messages(Severity::Information), messages()
@@ -44,11 +45,11 @@ The rules come from the specification identifier (BT-24):
 | Document | Profile | Schema | Rules |
 |---|---|---|---|
 | XRechnung 3.0, its extension and CVD (UBL or CII) | `XRechnung` | UBL 2.1 / CII D16B | EN 16931 (CEN) and XRechnung (KoSIT), with the message levels of KoSIT's scenario |
-| ZUGFeRD 2.x / Factur-X MINIMUM, BASIC WL, BASIC, EXTENDED (CII) | `Minimum` ... `Extended` | FeRD schema of the profile | FeRD rules of the profile |
-| ZUGFeRD / Factur-X EN 16931: EN 16931 (`urn:cen.eu:en16931:2017`) in the XML of a ZUGFeRD / Factur-X PDF | `En16931` | FeRD schema EN16931 | FeRD rules EN16931 |
+| ZUGFeRD 2.x / Factur-X MINIMUM, BASIC WL, BASIC, EXTENDED (CII) | `Minimum` ... `Extended` | FeRD schema of the profile | FeRD rules of the profile - schema and rules of the release that applies on the day of the check, or of the one given ([below](#zugferd--factur-x)) |
+| ZUGFeRD / Factur-X EN 16931: EN 16931 (`urn:cen.eu:en16931:2017`) in the XML of a ZUGFeRD / Factur-X PDF | `En16931` | FeRD schema EN16931 | FeRD rules EN16931, likewise |
 | EN 16931 as XML of its own, UBL or CII | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) |
 | Peppol BIS Billing 3.0 (UBL or CII): every identifier that begins with the one of Peppol | `Peppol` | UBL 2.1 / CII D16B | the release of Peppol BIS Billing 3.0 in force on the day of the check, or the one given: the package's own implementation of its rules, with the rules of EN 16931 (CEN) in the version of the release ([below](#peppol-bis-billing-30)) |
-| Factur-X EXTENDED-CTC-FR of the French e-invoicing reform (UBL or CII) | `ExtendedCtcFr` | UBL 2.1 / FeRD schema EXTENDED | the rules of FNFE-MPE for the profile and the French rules BR-FR ([below](#the-french-e-invoicing-reform)) |
+| Factur-X EXTENDED-CTC-FR of the French e-invoicing reform (UBL or CII) | `ExtendedCtcFr` | UBL 2.1 / FeRD schema EXTENDED of Factur-X 1.09.2 | the rules of FNFE-MPE for the profile and the French rules BR-FR ([below](#the-french-e-invoicing-reform)) |
 | RO e-Factura of Romania (CIUS-RO, UBL): every identifier that begins with the one of CIUS-RO | `CiusRo` | UBL 2.1 | the rules of CIUS-RO and of EN 16931 in the version of the Romanian Ministry of Finance and the check of the identifiers of seller and buyer, as its validator applies them ([below](#ro-e-factura-romania)) |
 | NLCIUS of the Netherlands (UBL, SI-UBL 2.0): every identifier that begins with the one of NLCIUS, whitespace around it aside - with the rules of its extension G-account where it begins with the identifier of that | `NlCius` | UBL 2.1 | the rules of SI-UBL 2.0 (or G-account) of the Nederlandse Peppol Autoriteit with the rules of EN 16931 in their version, of the release in effect on the day of the check or the one given ([below](#nlcius-netherlands)) |
 | NLCIUS of the Netherlands (CII, NLCIUS-CII): the identifier of NLCIUS or of its extension G-account, whitespace around it aside | `NlCius` | CII D16B | the rules of NLCIUS-CII of the Nederlandse Peppol Autoriteit with the rules of EN 16931 in their version, likewise |
@@ -70,6 +71,45 @@ NLCIUS-CII apply to their two identifiers only.
 The levels follow KoSIT's report: flag or role `fatal`/`error` is an error, `warning`/`warn` a warning,
 `information`/`info` an information, anything else an error. When the schema fails, the rules are not applied; a
 rule set that cannot be applied to the document gives a `PROCESSING_ERROR` - both as in the KoSIT validator.
+
+## ZUGFeRD / Factur-X
+
+- **The release of the day:** the package carries the schemas and rules of two releases of FeRD and FNFE-MPE -
+  ZUGFeRD 2.5.2 / Factur-X 1.09.2, which applies until 2027-01-03, and ZUGFeRD 2.6.0 / Factur-X 1.10.0, which
+  applies from 2027-01-04, the day in the time zone of PHP. A document is checked with the release that applies on
+  the day of the check, or with the one given, e.g. to try the coming one before it applies
+  (`new Validator(facturXRelease: '1.10.0')`); the scenario names the release ("ZUGFeRD / Factur-X EXTENDED
+  (Factur-X 1.10.0)"), the rule sets carry it (`facturx-extended-1.10.0`). The generator takes the same option, to
+  write an invoice in the coming release ([Creating an invoice](creating.md#checked-and-added)). The identifiers
+  (BT-24) are the same in both releases. EXTENDED-CTC-FR in CII keeps the schema of Factur-X 1.09.2
+  ([below](#the-french-e-invoicing-reform)).
+- **What 1.10.0 adds:** the EN 16931 code lists v18 in every profile; in EXTENDED an old and a new gross or net
+  price beside the one applied (price types AAL and AAK, at most three prices of each kind), prices and amounts
+  including VAT, the effective net price, several preceding invoices of a line. Its schemas no longer require the
+  delivery (`ram:ApplicableHeaderTradeDelivery`) nor, in EXTENDED, the settlement of a line - they still take both,
+  also empty - and limit a unit code to three characters in BASIC, EN 16931 and EXTENDED.
+- **What 1.10.0 judges differently** - the same document may get another verdict from 2027-01-04 on:
+  - An element or attribute outside the profile ("... is marked as not used in the given context") is a warning
+    where it was an error: 11 such checks in MINIMUM, 59 in BASIC WL, 87 in BASIC, 194 in EN 16931 and 581 in
+    EXTENDED (521 in 1.09.2). An invoice that carries one is valid, with the warning.
+  - BR-CO-25 - a positive amount due needs a due date or payment terms - is a warning in EXTENDED, where it was an
+    error; the rules of BASIC WL, BASIC and EN 16931, which did not have it, warn as well.
+  - EXTENDED no longer has CII-SR-465 and CII-SR-466: a person and a department in the contacts of the seller or of
+    the buyer pass. BASIC WL, BASIC and EN 16931 keep the two rules.
+  - BR-50 and BR-61 apply to every credit transfer (payment means 30 and 58), also to one without an account - an
+    error in every profile. In 1.09.2 they applied to an account given: BASIC WL, BASIC and EN 16931 refused a
+    credit transfer without an account by CII-SR-470, EXTENDED, which has no such rule, accepted it.
+  - The rules of the VAT categories of EXTENDED read the subtype of a line and count only the standard lines
+    (BR-FXEXT-Z-01 and the rules of the other categories): an entry of the VAT breakdown for a category that only a
+    group or information line has is an error in 1.10.0, where 1.09.2 asked for it - an invoice written before with
+    such an entry is valid with `facturXRelease: '1.09.2'`.
+  - BASIC no longer warns about an empty element (PEPPOL-EN16931-R008), such as the delivery of an invoice without
+    delivery information; EN 16931 and EXTENDED still do.
+- **The length of a unit code** is measured as the schema validator of Java measures it, in the code units of
+  UTF-16: a character beyond the Basic Multilingual Plane (an emoji) counts as two, so two of them are longer than
+  the three a unit code may have (also the units of weights, lengths and volumes in CII D16B).
+- **Writing:** the generator writes ZUGFeRD / Factur-X in the release of the day as well, or in the one given
+  ([Creating an invoice](creating.md#checked-and-added)).
 
 ## Peppol BIS Billing 3.0
 
@@ -107,6 +147,12 @@ whether it falls under the reform - the standard itself says there is no simple 
 `$invoice->toXml(Profile::ExtendedCtcFr)` writes an invoice of EXTENDED-CTC-FR, in CII or UBL;
 `toXml($profile, frenchRules: true)` checks an invoice of another profile with the French rules as well
 ([Creating an invoice](creating.md)).
+
+In CII the profile EXTENDED-CTC-FR is Factur-X 1.09.2, the release the rules of FNFE-MPE come with (their release
+1.4.0.04 names no other): it is checked with the schema EXTENDED of 1.09.2 and written with its fields, whatever
+the day and whatever `facturXRelease` - so it needs its delivery element, also empty, as before. That changes with
+a release of FNFE-MPE for Factur-X 1.10.0. An invoice of EN 16931 or of a profile of ZUGFeRD / Factur-X that only
+declares the reform (a note BAR, `frenchRules`) is checked in the release of the day or the one given, like any other.
 
 ## RO e-Factura (Romania)
 
@@ -184,21 +230,23 @@ published by the Nederlandse Peppol Autoriteit (NPa) with the rules of EN 16931 
 
 The rules are the official Schematron stylesheets - EN 16931 1.3.16 of CEN and XRechnung 3.0.2 of the KoSIT
 validator configuration of 2026-08-31, EN 16931 1.3.16 of CEN and 1.3.17 with the corrections of OpenPeppol from the
-releases 3.0.21 and 3.1.0 of Peppol BIS Billing 3.0, ZUGFeRD 2.5.2 / Factur-X 1.09.2 of FeRD, the French rules
+releases 3.0.21 and 3.1.0 of Peppol BIS Billing 3.0, ZUGFeRD 2.5.2 / Factur-X 1.09.2 and ZUGFeRD 2.6.0 /
+Factur-X 1.10.0 of FeRD, the French rules
 1.4.0.04 of FNFE-MPE, the rules 1.0.9 of RO e-Factura of the Romanian Ministry of Finance, the rules of NLCIUS of the
 releases of 2026-05-21 and 2026-11-27 of the Nederlandse Peppol Autoriteit with the rules of EN 16931 1.3.16 and
 1.3.17 they bring -, compiled from Saxon's execution plan and executed with Saxon's rules of evaluation, down to its
 errors and its comparisons of `-0` and `NaN`. The XML is read as the XML parser of Java reads it, the parser of the
 official tools, and libxml checks the schemas with the verdict of Xerces where the two differ (decimals of more than
 24 digits; the values of anyURI, date, time and dateTime; `xsi:type`; the locations of `xsi:schemaLocation`, which
-libxml does not check).
+libxml does not check; the length of a value with characters beyond the Basic Multilingual Plane, which Xerces
+counts in the code units of UTF-16).
 
-This is proven for 3,192 documents (the official samples, the unit tests of CEN, the test documents of the
+This is proven for 3,257 documents (the official samples, the unit tests of CEN, the test documents of the
 Nederlandse Peppol Autoriteit and variants made to fire every rule): every finding equals Saxon's, every schema
 verdict Xerces', every report the KoSIT validator's; checked with the rules of RO e-Factura, each of the 1,056 UBL
 documents among them gets the answer of the validator of the Romanian Ministry of Finance; the reading of XML and the
 values of the schemas are held to the parser and the schema validator of Java (138 documents, each made for one of its
-rules, and 15,968 values).
+rules, 15,968 values and the lengths of 525 more).
 
 Saxon evaluates a variable eagerly once it has needed its value twenty times - in earlier documents or earlier in the
 same one - and may then stop at an error in a value the rule does not need; the validator evaluates it only when it

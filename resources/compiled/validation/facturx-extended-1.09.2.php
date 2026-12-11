@@ -1,6 +1,6 @@
 <?php
 
-// Rule set facturx-extended: resources/ferd/schema/EXTENDED/FACTUR-X_EXTENDED.xslt compiled for Dealerweb\EInvoice\Validation\Schematron\Engine - rules of FeRD / FNFE-MPE, Apache License 2.0 (see NOTICE).
+// Rule set facturx-extended-1.09.2: resources/ferd/schema/1.09.2/EXTENDED/FACTUR-X_EXTENDED.xslt compiled for Dealerweb\EInvoice\Validation\Schematron\Engine - rules of FeRD / FNFE-MPE, Apache License 2.0 (see NOTICE).
 // Generated - do not edit.
 
 return [
@@ -10,7 +10,7 @@ return [
     'compiler' => 'skeleton',
     'title' => 'Schema for Factur-X; 1.09.2; EN16931-CONFORMANT-EXTENDED',
     'documents' => [
-        'FACTUR-X_EXTENDED_codedb.xml' => 'resources/ferd/schema/EXTENDED/FACTUR-X_EXTENDED_codedb.xml',
+        'FACTUR-X_EXTENDED_codedb.xml' => 'resources/ferd/schema/1.09.2/EXTENDED/FACTUR-X_EXTENDED_codedb.xml',
     ],
     'globals' => [],
     'functions' => [],

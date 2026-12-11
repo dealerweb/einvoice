@@ -37,3 +37,9 @@ profile in CII - the column EXTENDED-CTC-FR of the field list of Factur-X withou
 and those the annex adds - make the part
 EXTENDED-CTC-FR of `resources/compiled/cii-tree.php`, their places in UBL the part EXTENDED-CTC-FR of
 `resources/compiled/ubl-invoice-tree.php` and `ubl-creditnote-tree.php`. The annex itself is not in the package.
+
+In CII the profile is Factur-X 1.09.2: the XML schemas the release ships for it are those of CII D22B
+(`FNFE_RFE_INVOICE/CII/1xsd-CII_D22B_uncoupled`) and of Factur-X EXTENDED 1.09.2
+(`FNFE_RFE_INVOICE/Factur-X/EXTENDED/1xsd`). The package checks the profile with the schema EXTENDED of that release
+of FeRD (`resources/ferd/schema/1.09.2/EXTENDED`) and writes it with the fields of that release, also while a newer
+release of ZUGFeRD / Factur-X applies - until a release of FNFE-MPE names it.

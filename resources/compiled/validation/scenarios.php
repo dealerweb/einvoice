@@ -139,34 +139,14 @@ return [
         ],
     ],
     'ferd' => [
-        'MINIMUM' => [
-            'version' => '1.09.2',
-            'schema' => 'resources/ferd/schema/MINIMUM/Factur-X_1.09.2_MINIMUM.xsd',
-            'rules' => ['facturx-minimum'],
-        ],
-        'BASIC WL' => [
-            'version' => '1.09.2',
-            'schema' => 'resources/ferd/schema/BASICWL/Factur-X_1.09.2_BASICWL.xsd',
-            'rules' => ['facturx-basicwl'],
-        ],
-        'BASIC' => [
-            'version' => '1.09.2',
-            'schema' => 'resources/ferd/schema/BASIC/Factur-X_1.09.2_BASIC.xsd',
-            'rules' => ['facturx-basic'],
-        ],
-        'EN16931' => [
-            'version' => '1.09.2',
-            'schema' => 'resources/ferd/schema/EN16931/Factur-X_1.09.2_EN16931.xsd',
-            'rules' => ['facturx-en16931'],
-        ],
-        'EXTENDED' => [
-            'version' => '1.09.2',
-            'schema' => 'resources/ferd/schema/EXTENDED/Factur-X_1.09.2_EXTENDED.xsd',
-            'rules' => ['facturx-extended'],
+        'releases' => [
+            '1.09.2' => ['from'=>'2026-09-01','zugferd'=>'2.5.2','profiles'=>['MINIMUM'=>['schema'=>'resources/ferd/schema/1.09.2/MINIMUM/Factur-X_1.09.2_MINIMUM.xsd','rules'=>['facturx-minimum-1.09.2']],'BASIC WL'=>['schema'=>'resources/ferd/schema/1.09.2/BASICWL/Factur-X_1.09.2_BASICWL.xsd','rules'=>['facturx-basicwl-1.09.2']],'BASIC'=>['schema'=>'resources/ferd/schema/1.09.2/BASIC/Factur-X_1.09.2_BASIC.xsd','rules'=>['facturx-basic-1.09.2']],'EN16931'=>['schema'=>'resources/ferd/schema/1.09.2/EN16931/Factur-X_1.09.2_EN16931.xsd','rules'=>['facturx-en16931-1.09.2']],'EXTENDED'=>['schema'=>'resources/ferd/schema/1.09.2/EXTENDED/Factur-X_1.09.2_EXTENDED.xsd','rules'=>['facturx-extended-1.09.2']]]],
+            '1.10.0' => ['from'=>'2027-01-04','zugferd'=>'2.6.0','profiles'=>['MINIMUM'=>['schema'=>'resources/ferd/schema/1.10.0/MINIMUM/Factur-X_1.10.0_MINIMUM.xsd','rules'=>['facturx-minimum-1.10.0']],'BASIC WL'=>['schema'=>'resources/ferd/schema/1.10.0/BASICWL/Factur-X_1.10.0_BASICWL.xsd','rules'=>['facturx-basicwl-1.10.0']],'BASIC'=>['schema'=>'resources/ferd/schema/1.10.0/BASIC/Factur-X_1.10.0_BASIC.xsd','rules'=>['facturx-basic-1.10.0']],'EN16931'=>['schema'=>'resources/ferd/schema/1.10.0/EN16931/Factur-X_1.10.0_EN16931.xsd','rules'=>['facturx-en16931-1.10.0']],'EXTENDED'=>['schema'=>'resources/ferd/schema/1.10.0/EXTENDED/Factur-X_1.10.0_EXTENDED.xsd','rules'=>['facturx-extended-1.10.0']]]],
         ],
     ],
     'france' => [
         'version' => '1.4.0.04',
+        'facturx' => '1.09.2',
         'ubl' => 'france-ubl',
         'cii' => 'france-cii',
         'extended' => [

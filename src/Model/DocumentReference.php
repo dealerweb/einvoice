@@ -18,7 +18,7 @@ use DateTimeInterface;
  *  - invoice.invoicedObject
  *  - invoice.delivery.despatchAdvice
  *  - invoice.delivery.receivingAdvice
- *  - and 15 more (MODEL.md)
+ *  - and 16 more (MODEL.md)
  *
  * Generated from resources/model/mapping.php - do not edit.
  */

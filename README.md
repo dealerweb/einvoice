@@ -29,7 +29,7 @@ Every format is read, checked and shown; the last column writes it.
 | Format | Syntax | Checked with | Written with |
 |---|---|---|---|
 | XRechnung 3.0, with its extension | CII, UBL | the rules of EN 16931 and of XRechnung, as the KoSIT validator applies them | `toXml(Profile::XRechnung)` |
-| ZUGFeRD 2.x / Factur-X: MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED | CII, as XML or PDF | the rules of FeRD for the profile - EN 16931 in the XML of a PDF; as XML of its own it is checked as EN 16931 (next row) | `toPdf(Profile::En16931, pdf: $yourPdf)` |
+| ZUGFeRD 2.x / Factur-X: MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED | CII, as XML or PDF | the rules of FeRD for the profile, of the release that applies on the day - EN 16931 in the XML of a PDF; as XML of its own it is checked as EN 16931 (next row) | `toPdf(Profile::En16931, pdf: $yourPdf)` |
 | EN 16931 | UBL, CII | the rules of CEN, as the KoSIT validator applies them | `toXml(Profile::Core)` |
 | Peppol BIS Billing 3.0 | UBL, CII | the rules of the release in force on the day - an own implementation with the verdicts of the official ones | `toXml(Profile::Peppol)` |
 | RO e-Factura of Romania (CIUS-RO) | UBL | the rules of the Romanian Ministry of Finance, as its validator applies them | `toXml(Profile::CiusRo)` |
@@ -68,7 +68,8 @@ $invoice->totals->grossAmount;                    // "119.00"
 // check: with the official rules of its format
 $report = (new Validator())->validateFile('zugferd.pdf');
 $report->isValid();                               // true
-$report->scenario();                              // "ZUGFeRD / Factur-X EN 16931 (Factur-X 1.09.2)"
+$report->scenario();                              // "ZUGFeRD / Factur-X EN 16931 (Factur-X 1.09.2)" - the release
+                                                  // of the day: "(Factur-X 1.10.0)" from 2027-01-04
 
 // show: a readable page in de, en, fr, nl, hr or ro
 $html = (new HtmlRenderer('de'))->render($invoice);
@@ -125,8 +126,8 @@ terms are reproduced with the permission of CEN and DIN, the owners of the copyr
 Third-party material keeps its own license - see [`NOTICE`](NOTICE):
 
 - what is compiled from the XRechnung visualization of KoSIT (`resources/compiled`, Apache License 2.0),
-- the XML schemas of the FeRD release package and what is compiled from it (`resources/ferd`, `resources/compiled`:
-  FeRD rights of use, schemas and rules Apache License 2.0),
+- the XML schemas of the FeRD release packages ZUGFeRD 2.5.2 and 2.6.0 and what is compiled from them
+  (`resources/ferd`, `resources/compiled`: FeRD rights of use, schemas and rules Apache License 2.0),
 - the validator configuration of KoSIT (`resources/kosit-validator`: its scenarios and the rules of XRechnung Apache
   License 2.0; the rules of EN 16931 of CEN, compiled into `resources/compiled/validation/en16931-*.php`, European
   Union Public Licence 1.2; the schemas of OASIS UBL 2.1 and UN/CEFACT CII D16B, unchanged with their notices),

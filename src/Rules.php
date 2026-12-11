@@ -15,10 +15,10 @@ use DOMElement;
  */
 final class Rules
 {
-    /** UNTDID 1001 codes that the EN 16931 code lists (v17b, 2026-05-15) interpret as credit note. */
+    /** UNTDID 1001 codes that the EN 16931 code lists (v18, 2026-11-15) interpret as credit note. */
     public const CREDIT_NOTE_CODES = ['81', '83', '261', '262', '296', '308', '381', '396', '420', '458', '502', '503', '532'];
 
-    /** Self-billing codes of UNTDID 1001 (EN 16931 code lists v17b): the buyer issues the document on behalf of the seller. */
+    /** Self-billing codes of UNTDID 1001 (EN 16931 code lists v18): the buyer issues the document on behalf of the seller. */
     public const SELF_BILLED_CODES = ['261', '389', '471', '473', '500', '501', '502', '527'];
 
     /** Attributes that only tell where a code or identifier comes from. */
