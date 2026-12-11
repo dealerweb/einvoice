@@ -7,6 +7,15 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-11
+
+### Fixed
+
+- With OPcache, a check of an invoice could fail in an application that turns warnings into exceptions, as
+  frameworks do: the optimizer of OPcache warned while compiling `Validation\Xerces` ("Narrowing occurred during
+  type inference", PHP 8.2 to 8.6; since 1.10.0) - at the first check after PHP started and, with the JIT, also at
+  later ones. The method it could not follow is split in two, what it does is unchanged.
+
 ## [1.10.0] - 2026-12-11
 
 ### Added
@@ -625,7 +634,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/dealerweb/einvoice/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/dealerweb/einvoice/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/dealerweb/einvoice/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/dealerweb/einvoice/compare/v1.7.0...v1.8.0

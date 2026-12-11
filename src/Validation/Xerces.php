@@ -8,6 +8,7 @@ use Closure;
 use DOMAttr;
 use DOMDocument;
 use DOMElement;
+use DOMNode;
 use DOMText;
 use LibXMLError;
 use RuntimeException;
@@ -177,24 +178,7 @@ final class Xerces
         $undo = [];
         $node = $document->documentElement;
         while ($node !== null) {
-            if ($node instanceof DOMElement) {
-                foreach ($node->attributes as $attribute) {
-                    $value = $attribute->value;
-                    if (preg_match('/[\xF0-\xF4]/', $value) === 1) {
-                        $replace($attribute, preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', $standIn, $value) ?? $value);
-                        $undo[] = static function () use ($replace, $attribute, $value): void {
-                            $replace($attribute, $value);
-                        };
-                    }
-                }
-            } elseif ($node instanceof DOMText && preg_match('/[\xF0-\xF4]/', $node->data) === 1) {
-                $data = $node->data;
-                $text = $node;
-                $node->data = preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', $standIn, $data) ?? $data;
-                $undo[] = static function () use ($text, $data): void {
-                    $text->data = $data;
-                };
-            }
+            array_push($undo, ...self::standInNode($node, $standIn, $replace));
             // the next node of the document
             $next = $node->firstChild;
             while ($next === null && $node !== null) {
@@ -202,6 +186,40 @@ final class Xerces
                 $node = $next === null ? $node->parentNode : $node;
             }
             $node = $next;
+        }
+
+        return $undo;
+    }
+
+    /**
+     * The stand-ins in one node: its attributes or its text, and how to undo them. A method of its own: in the loop of
+     * standIn() the type inference of the optimizer of OPcache warned ("Narrowing occurred during type inference",
+     * PHP 8.2 to 8.6) - a framework that turns warnings into errors failed the first check after a reload.
+     *
+     * @param Closure(array<array-key, string>): string $standIn
+     * @param Closure(DOMAttr, string): void $replace
+     *
+     * @return list<Closure(): void>
+     */
+    private static function standInNode(DOMNode $node, Closure $standIn, Closure $replace): array
+    {
+        $undo = [];
+        if ($node instanceof DOMElement) {
+            foreach ($node->attributes as $attribute) {
+                $value = $attribute->value;
+                if (preg_match('/[\xF0-\xF4]/', $value) === 1) {
+                    $replace($attribute, preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', $standIn, $value) ?? $value);
+                    $undo[] = static function () use ($replace, $attribute, $value): void {
+                        $replace($attribute, $value);
+                    };
+                }
+            }
+        } elseif ($node instanceof DOMText && preg_match('/[\xF0-\xF4]/', $node->data) === 1) {
+            $data = $node->data;
+            $node->data = preg_replace_callback('/[\x{10000}-\x{10FFFF}]/u', $standIn, $data) ?? $data;
+            $undo[] = static function () use ($node, $data): void {
+                $node->data = $data;
+            };
         }
 
         return $undo;
