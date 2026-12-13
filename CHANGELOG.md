@@ -7,6 +7,27 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-13
+
+### Added
+
+- The validator checks the PDF around the XML of a ZUGFeRD / Factur-X invoice: how the XML is embedded and what the
+  metadata says about it (BR-HYBRID-03 to -16 of the specification), and the rules of PDF/A-3 that PDFs break in practice
+  (BR-HYBRID-02) - fonts that are not embedded, colours without a colour profile, pictures, scripts, forms, annotations,
+  embedded files. `Report::pdfWarnings()` has what it found. Whether a PDF is PDF/A-3 still says a PDF validator such as
+  veraPDF ([The PDF around the XML](guide/checking.md#the-pdf-around-the-xml)).
+- An example: `examples/check/check-the-pdf-around-the-xml.php`.
+
+### Changed
+
+- The report on a PDF may have more `warnings()` than before, those on the PDF itself (source `pdf`); they do not count
+  for `isValid()`. Its first note says what was checked of the PDF in other words.
+
+### Fixed
+
+- The invoice of a PDF is found where another embedded file is damaged, and where the embedded files list its name
+  without a file but the document is associated with it.
+
 ## [1.11.0] - 2026-12-13
 
 ### Added
@@ -655,7 +676,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/dealerweb/einvoice/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/dealerweb/einvoice/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/dealerweb/einvoice/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/dealerweb/einvoice/compare/v1.9.0...v1.10.0

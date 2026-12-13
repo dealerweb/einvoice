@@ -162,38 +162,98 @@ final class HybridPdf
      */
     public static function invoiceXml(string $pdf): string
     {
+        $document = self::open($pdf);
+
+        return Filter::decode(self::invoiceFiles($document)[0]->stream, Filter::LIMIT, $document->resolve(...));
+    }
+
+    /**
+     * @throws InvalidPdf the content is no PDF, or the PDF is damaged beyond repair or encrypted
+     */
+    public static function open(string $pdf): Document
+    {
         if (! self::isPdf($pdf)) {
             throw new InvalidPdf('The content is no PDF.');
         }
         $document = Parser::parse($pdf);
-        $catalog = $document->resolve($document->trailer->get('Root'));
-        if (! $catalog instanceof Dictionary) {
-            throw new InvalidPdf('The PDF has no document catalog.');
-        }
+        self::catalog($document);
 
-        $found = [];
+        return $document;
+    }
+
+    /**
+     * @throws InvalidPdf the PDF has none
+     */
+    public static function catalog(Document $document): Dictionary
+    {
+        $catalog = $document->resolve($document->trailer->get('Root'));
+
+        return $catalog instanceof Dictionary ? $catalog : throw new InvalidPdf('The PDF has no document catalog.');
+    }
+
+    /**
+     * The invoice files a PDF carries, each once: the one that is read first.
+     *
+     * @return non-empty-list<InvoiceFile>
+     * @throws InvalidPdf the PDF has no document catalog, or the file of the invoice is damaged
+     * @throws UnsupportedDocument the PDF carries no invoice file
+     */
+    public static function invoiceFiles(Document $document): array
+    {
+        $catalog = self::catalog($document);
         $names = $document->resolve($catalog->get('Names'));
         $associated = $document->resolve($catalog->get('AF'));
         $files = [
-            ...array_map(static fn(array $pair): array => [$pair[0]->utf8(), $pair[1]], $names instanceof Dictionary ? self::namesOf($document, $names->get('EmbeddedFiles')) : []),
-            ...array_map(static fn(mixed $specification): array => ['', $specification], is_array($associated) ? $associated : []),
+            ...array_map(static fn(array $pair): array => [$pair[0]->utf8(), $pair[1], true], $names instanceof Dictionary ? self::namesOf($document, $names->get('EmbeddedFiles')) : []),
+            ...array_map(static fn(mixed $specification): array => ['', $specification, false], is_array($associated) ? $associated : []),
         ];
-        foreach ($files as [$name, $specification]) {
-            $invoiceFile = self::invoiceFile($document, $name, $specification);
-            if ($invoiceFile !== null) {
-                $found[$invoiceFile] ??= $specification;
+        $found = [];
+        $damage = null;
+        foreach ($files as [$name, $specification, $isNamed]) {
+            try {
+                $invoiceFile = self::invoiceFile($document, $name, $specification);
+                $specification = $document->resolve($specification);
+                foreach ($isNamed ? [] : $found as $file) {
+                    // Also where only the embedded files call it an invoice.
+                    $file->isAssociated = $file->isAssociated || $file->specification === $specification;
+                }
+                $embedded = $invoiceFile !== null && $specification instanceof Dictionary ? $document->resolve($specification->get('EF')) : null;
+                $stream = $embedded instanceof Dictionary ? $document->resolve($embedded->get('F') ?? $embedded->get('UF')) : null;
+            } catch (InvalidPdf $exception) {
+                // Another file may be damaged, the invoice is read all the same.
+                $damage ??= $exception;
+
+                continue;
             }
+            if ($invoiceFile === null || ! $specification instanceof Dictionary || ! $stream instanceof Stream) {
+                continue;
+            }
+            $file = $found[spl_object_id($stream)] ??= new InvoiceFile($invoiceFile, self::fileName($document, $specification) ?? $name, $specification, $stream);
+            $file->isNamed = $file->isNamed || $isNamed;
+            $file->isAssociated = $file->isAssociated || ! $isNamed;
         }
-        foreach (self::INVOICE_FILES as $invoiceFile) {
-            $specification = $document->resolve($found[$invoiceFile] ?? null);
-            $embedded = $specification instanceof Dictionary ? $document->resolve($specification->get('EF')) : null;
-            $stream = $embedded instanceof Dictionary ? $document->resolve($embedded->get('F') ?? $embedded->get('UF')) : null;
-            if ($stream instanceof Stream) {
-                return Filter::decode($stream, Filter::LIMIT, $document->resolve(...));
+        if ($found === [] && $damage !== null) {
+            throw $damage;
+        }
+        $rank = array_flip(self::INVOICE_FILES);
+        usort($found, static fn(InvoiceFile $a, InvoiceFile $b): int => $rank[$a->kind] <=> $rank[$b->kind]);
+
+        return $found !== [] ? $found : throw new UnsupportedDocument('The PDF carries no invoice - no embedded ' . implode(', ', self::INVOICE_FILES) . '.');
+    }
+
+    /**
+     * The name a file specification gives its file, null for none: the one in F, which the specification names.
+     */
+    private static function fileName(Document $document, Dictionary $specification): ?string
+    {
+        foreach (['F', 'UF'] as $key) {
+            $name = $document->resolve($specification->get($key));
+            if ($name instanceof Text) {
+                return $name->utf8();
             }
         }
 
-        throw new UnsupportedDocument('The PDF carries no invoice - no embedded ' . implode(', ', self::INVOICE_FILES) . '.');
+        return null;
     }
 
     /**
@@ -625,7 +685,7 @@ final class HybridPdf
      *
      * @return list<array{Text, mixed}>
      */
-    private static function namesOf(Document $document, mixed $root): array
+    public static function namesOf(Document $document, mixed $root): array
     {
         $pairs = [];
         $seen = [];

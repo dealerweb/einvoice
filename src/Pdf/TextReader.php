@@ -15,39 +15,10 @@ use Dealerweb\EInvoice\Exception\InvalidPdf;
  *
  * @internal
  */
-final class TextReader
+final class TextReader extends ContentReader
 {
-    private const WHITESPACE = "\0\t\n\f\r ";
-
-    private const DELIMITERS = '()<>[]{}/%';
-
-    /** Forms in forms deeper than this, and more graphics states saved than these, are no page but an attack. */
-    private const MAX_FORMS = 16;
-
-    private const MAX_STATES = 1000;
-
     /** A text in a content is no longer (bytes): the format allows half of it. */
     private const MAX_TEXT = 65535;
-
-    /** No operator takes as many operands. */
-    private const MAX_OPERANDS = 512;
-
-    /** Nor do the operands of one hold more values, with those in arrays and dictionaries. */
-    private const MAX_VALUES = 200000;
-
-    /** How much is read of a PDF: bytes of content (128 MiB), and operators and characters. */
-    private const MAX_BYTES = 134217728;
-
-    /** How much the content of one page may hold (32 MiB): it is read as one. */
-    private const MAX_CONTENT = 33554432;
-
-    private const MAX_STEPS = 5000000;
-
-    /** What running through a content costs at least, as operators: that of a form may be shown over and over. */
-    private const RUN = 100;
-
-    /** After this many damaged places the rest of a content is not read. */
-    private const MAX_DAMAGES = 100;
 
     private const IDENTITY = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 
@@ -66,23 +37,12 @@ final class TextReader
 
     private readonly Fonts $fonts;
 
-    /** @var array<int, true> the streams that cannot be decoded, by their ids */
-    private array $damaged = [];
-
     /** @var array<int, true> the forms being read */
     private array $forms = [];
 
-    /** Whether all of the page could be read so far. */
-    private bool $isComplete = true;
-
-    private int $bytes = 0;
-
-    private int $steps = 0;
-
-    private int $damages = 0;
-
-    private function __construct(private readonly Document $document)
+    private function __construct(Document $document)
     {
+        parent::__construct($document);
         $this->page = new PageText(0.0, 0.0, 0.0, 0.0);
         $this->state = new TextState();
         $this->fonts = new Fonts($document);
@@ -97,7 +57,7 @@ final class TextReader
         $reader = new self($document);
         $text = new DocumentText();
         try {
-            foreach ($reader->pages() as $page) {
+            foreach ($reader->pages() as [$page]) {
                 $reader->readPage($page);
                 $text->add($reader->page, $reader->isComplete);
             }
@@ -111,41 +71,6 @@ final class TextReader
         return $text;
     }
 
-    /**
-     * The pages in their order, with the entries they inherit from the nodes of the page tree above them.
-     *
-     * @return list<Dictionary>
-     */
-    private function pages(): array
-    {
-        $catalog = $this->document->resolve($this->document->trailer->get('Root'));
-        $pages = [];
-        $seen = [];
-        $pending = [[$catalog instanceof Dictionary ? $catalog->get('Pages') : null, []]];
-        while ($pending !== []) {
-            [$node, $inherited] = array_pop($pending);
-            $node = $this->document->resolve($node);
-            if (! $node instanceof Dictionary || isset($seen[spl_object_id($node)])) {
-                continue;
-            }
-            $seen[spl_object_id($node)] = true;
-            $entries = array_filter($node->entries, static fn(mixed $value): bool => $value !== null) + $inherited;
-            $kids = $this->document->resolve($node->get('Kids'));
-            if (! is_array($kids) || $node->name('Type') === 'Page') {
-                $pages[] = new Dictionary($entries);
-
-                continue;
-            }
-            $inherited = array_intersect_key($entries, ['Resources' => true, 'MediaBox' => true, 'CropBox' => true]);
-            $this->spend(10 * count($kids));
-            foreach (array_reverse($kids) as $kid) {
-                $pending[] = [$kid, $inherited];
-            }
-        }
-
-        return $pages;
-    }
-
     private function readPage(Dictionary $page): void
     {
         $this->page = new PageText(...($this->rectangle($page->get('CropBox')) ?? $this->rectangle($page->get('MediaBox')) ?? [0.0, 0.0, 612.0, 792.0]));
@@ -155,108 +80,16 @@ final class TextReader
 
         $resources = $this->document->resolve($page->get('Resources'));
         $resources = $resources instanceof Dictionary ? $resources : new Dictionary();
-        $contents = $this->document->resolve($page->get('Contents'));
-        // The content may be divided anywhere between two tokens: its parts are read as one.
-        $content = '';
-        foreach (is_array($contents) ? $contents : [$contents] as $part) {
-            $this->spend(1);
-            $part = $this->document->resolve($part);
-            $content .= ($part instanceof Stream ? $this->decode($part) : '') . "\n";
-            if (strlen($content) > self::MAX_CONTENT) {
-                throw new InvalidPdf('A page of the PDF holds more than can be read.');
-            }
-        }
-        $this->run($content, $resources);
+        $this->run($this->content($page), $resources);
         $this->readAnnotations($page, $resources);
     }
 
     /**
-     * Runs through the operators of a content.
-     */
-    private function run(string $content, Dictionary $resources): void
-    {
-        $length = strlen($content);
-        $this->spend(self::RUN);
-        $lexer = new Lexer($content, isContent: true);
-        $operands = [];
-        $values = 0;
-        $position = 0;
-        while (true) {
-            $position += strspn($content, self::WHITESPACE, $position);
-            if ($position >= $length) {
-                return;
-            }
-            $size = strspn($content, '0123456789.+-', $position);
-            if ($size > 0) {
-                if (count($operands) < self::MAX_OPERANDS) {
-                    $operands[] = (float) substr($content, $position, $size);
-                }
-                $position += $size;
-
-                continue;
-            }
-            $size = strcspn($content, self::WHITESPACE . self::DELIMITERS, $position);
-            if ($size > 0) {
-                $this->spend(1);
-                $operator = substr($content, $position, $size);
-                $position += $size;
-                if ($operator === 'BI') {
-                    $this->addPicture(false);
-                    $position = $this->endOfPicture($content, $position);
-                } else {
-                    $this->operate($operator, $operands, $resources);
-                }
-                $operands = [];
-                $values = 0;
-
-                continue;
-            }
-            $character = $content[$position];
-            if ($character === '%') {
-                $position += strcspn($content, "\r\n", $position);
-            } elseif (str_contains('(</[', $character) && count($operands) < self::MAX_OPERANDS) {
-                $start = $position;
-                try {
-                    $operands[] = $lexer->value($position);
-                } catch (InvalidPdf) {
-                    // What can be read after the damage is.
-                    $this->isComplete = false;
-                    if (++$this->damages > self::MAX_DAMAGES || $lexer->exhausted()) {
-                        return;
-                    }
-                    $position = max($start, min($position, $length)) + 1;
-                }
-                $values += $lexer->values();
-                $this->bytes += 20 * $lexer->values();
-                $this->spend(0);
-                if ($values > self::MAX_VALUES) {
-                    throw new InvalidPdf('A page of the PDF holds more than can be read.');
-                }
-            } else {
-                $position++;
-            }
-        }
-    }
-
-    /**
-     * Counts what is read: a small file can hold pages without end.
-     *
-     * @throws InvalidPdf the pages hold more than can be read
-     */
-    private function spend(int $steps): void
-    {
-        $this->steps += $steps;
-        if ($this->steps > self::MAX_STEPS || $this->bytes > self::MAX_BYTES) {
-            throw new InvalidPdf('The pages of the PDF hold more than can be read.');
-        }
-    }
-
-    /**
-     * Does what an operator says with the operands before it; one that has nothing to do with text is passed over.
+     * One that has nothing to do with text is passed over.
      *
      * @param list<mixed> $operands
      */
-    private function operate(string $operator, array $operands, Dictionary $resources): void
+    protected function operate(string $operator, array $operands, Dictionary $resources): void
     {
         $state = $this->state;
         switch ($operator) {
@@ -509,6 +342,11 @@ final class TextReader
         }
     }
 
+    protected function showInlinePicture(string $entries, Dictionary $resources): void
+    {
+        $this->addPicture(false);
+    }
+
     /**
      * A picture fills the unit square of the coordinates.
      */
@@ -516,26 +354,6 @@ final class TextReader
     {
         [$a, $b, $c, $d] = $this->state->matrix;
         $this->page->picture(abs($a * $d - $b * $c), $isOpaque && ! $this->state->isTranslucent);
-    }
-
-    /**
-     * The place after a picture in the content itself (BI ... ID ... EI): its data may hold anything, its end is an EI
-     * after which content follows.
-     */
-    private function endOfPicture(string $content, int $position): int
-    {
-        if (preg_match('/[\0\t\n\f\r >\])]ID[\0\t\n\f\r ]/', $content, $match, PREG_OFFSET_CAPTURE, $position) === 1) {
-            $position = $match[0][1] + 4;
-            while (preg_match('/[\0\t\n\f\r >]EI(?=[\0\t\n\f\r \/(<\[]|$)/', $content, $match, PREG_OFFSET_CAPTURE, $position) === 1) {
-                $position = $match[0][1] + 3;
-                if (preg_match('/[^\t\n\f\r -~]/', substr($content, $position, 16)) === 0) {
-                    return $position;
-                }
-            }
-        }
-        $this->isComplete = false;
-
-        return strlen($content);
     }
 
     /**
@@ -638,48 +456,6 @@ final class TextReader
         $this->states = [];
         $this->state->matrix = [$across, 0.0, 0.0, $up, $place[0] - min($x) * $across, $place[1] - min($y) * $up];
         $this->readForm($form, $resources);
-    }
-
-    /**
-     * The entry of a kind of resources that the operands name.
-     *
-     * @param list<mixed> $operands
-     */
-    private function resource(Dictionary $resources, string $kind, array $operands): mixed
-    {
-        $entries = $this->document->resolve($resources->get($kind));
-        foreach ($operands as $operand) {
-            if ($entries instanceof Dictionary && $operand instanceof Name) {
-                return $this->document->resolve($entries->get($operand->value));
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The decoded content of a stream, empty where it cannot be decoded. What decoding takes counts as read, also that
-     * of a form shown over and over.
-     *
-     * @throws InvalidPdf the pages hold more than can be read
-     */
-    private function decode(Stream $stream): string
-    {
-        $id = spl_object_id($stream);
-        $content = '';
-        $work = 0;
-        try {
-            $content = isset($this->damaged[$id]) ? '' : Filter::decode($stream, Filter::LIMIT, $this->document->resolve(...), $work);
-        } catch (InvalidPdf) {
-            $this->damaged[$id] = true;
-            // How much it gave before the damage is not known; a page too large to be read is no reason to read no other.
-            $work += min(100 * strlen($stream->data), intdiv(Filter::LIMIT, 8));
-        }
-        $this->isComplete = $this->isComplete && ! isset($this->damaged[$id]);
-        $this->bytes += $work;
-        $this->spend(10);
-
-        return $content;
     }
 
     /**

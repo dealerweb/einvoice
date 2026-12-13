@@ -105,9 +105,10 @@ $pdf = $invoice->toPdf(Profile::En16931, pdf: $yourPdf);   // ZUGFeRD / Factur-X
 
 ## Not included
 
-- **No check of the PDF itself:** of a ZUGFeRD / Factur-X PDF the validator checks the XML it carries, not the PDF
-  (PDF/A-3, the embedding) - that is the job of a PDF validator such as veraPDF. What its pages show is compared on
-  request ([The pages of a PDF](guide/checking.md#the-pages-of-a-pdf)).
+- **No full check of PDF/A-3:** of a ZUGFeRD / Factur-X PDF the validator checks the XML, how it is embedded and the
+  rules of PDF/A-3 that PDFs break in practice - fonts that are not embedded, colours without a profile, scripts
+  ([The PDF around the XML](guide/checking.md#the-pdf-around-the-xml)). Whether a PDF is PDF/A-3 says a PDF validator
+  such as veraPDF. Nor does the package turn a PDF into PDF/A.
 - **No own rules of other specifications:** another CIUS of EN 16931 (Peppol BIS Self-Billing, a national one) is
   checked against EN 16931 itself - the rules of XRechnung, Peppol, the French reform, RO e-Factura and NLCIUS are
   included.

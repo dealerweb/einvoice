@@ -264,7 +264,9 @@ given (the layout of `PdfRenderer`, see [Showing an invoice](showing.md)):
 - The PDF is written anew in one revision and gets what PDF/A asks of the file: the binary comment after the header,
   an output intent with an sRGB profile, the resources of each page in its own dictionary, the document information in
   agreement with the XMP metadata, a file identifier. What PDF/A asks of the content - fonts embedded, no JavaScript,
-  transparency only with its colour space - your own PDF has to meet; it keeps the conformance level it declares
+  transparency only with its colour space - your own PDF has to meet: the package does not turn a PDF into PDF/A, which
+  takes a program such as Ghostscript. `(new Validator())->validatePdf($written)->pdfWarnings()` names what it broke
+  ([The PDF around the XML](checking.md#the-pdf-around-the-xml)). It keeps the conformance level it declares
   (PDF/A-3b otherwise). The rendered invoice is PDF/A-3u as long as its text stays within the characters of the font
   DejaVu Sans (Latin, Greek, Cyrillic): Chinese, Japanese or Korean characters and emoji it cannot show, and the PDF
   then misses PDF/A.

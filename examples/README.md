@@ -47,6 +47,7 @@ together.
 | `check/check-every-input-file.php` | every example file checked, one line each |
 | `check/check-an-invalid-invoice.php` | an invalid invoice: the rules it breaks, where, and the report as JSON |
 | `check/check-against-a-profile.php` | checked against a profile given instead of the one the document names, and against a coming release of Peppol |
+| `check/check-the-pdf-around-the-xml.php` | what is wrong with the PDF of a ZUGFeRD / Factur-X invoice: rules of PDF/A-3 it breaks, how the XML is embedded |
 | `check/compare-pdf-with-xml.php` | whether the pages of a PDF show what the XML says - and what is missing with the XML of another invoice |
 | `convert/zugferd-pdf-to-xrechnung.php` | a ZUGFeRD / Factur-X PDF written as XRechnung in CII and UBL |
 | `convert/ubl-to-cii.php` | UBL written as CII, and CII as UBL |

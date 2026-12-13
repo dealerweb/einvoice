@@ -14,7 +14,7 @@ use Dealerweb\EInvoice\Syntax;
 final readonly class Report
 {
     /**
-     * @param list<Message> $messages in the order of the checks: document, schema, rule sets
+     * @param list<Message> $messages in the order of the checks: document, schema, rule sets, PDF
      * @param list<string> $ruleSets the rule sets applied, e.g. "en16931-ubl", "xrechnung-ubl"
      * @param list<string> $notes remarks of the validator on the choice of the rules (no findings)
      */
@@ -122,6 +122,18 @@ final readonly class Report
     }
 
     /**
+     * The warnings on the PDF around the XML (warnings() has them too): rules of PDF/A-3 it breaks and what is wrong
+     * with the way the XML is embedded, by the rules BR-HYBRID of ZUGFeRD / Factur-X. None for an XML. None does not
+     * say that the PDF is PDF/A-3 - that takes a PDF validator such as veraPDF.
+     *
+     * @return list<Message>
+     */
+    public function pdfWarnings(): array
+    {
+        return array_values(array_filter($this->messages, static fn(Message $message): bool => $message->source === Message::SOURCE_PDF));
+    }
+
+    /**
      * Remarks of the validator on the rules it chose, e.g. that a specification's own rules are not included - and on
      * what it checked of a PDF.
      *
@@ -133,13 +145,14 @@ final readonly class Report
     }
 
     /**
-     * The report with a remark in front of the others.
+     * The report with a remark in front of the others - and with what was found about the PDF that carries the XML.
      *
-     * @internal used by the validator for the XML of a PDF
+     * @internal used by the validator and the generator
+     * @param list<Message> $pdfMessages
      */
-    public function withNote(string $note): self
+    public function withNote(string $note, array $pdfMessages = []): self
     {
-        return new self($this->profile, $this->scenario, $this->syntax, $this->specification, $this->schema, $this->ruleSets, $this->messages, [$note, ...$this->notes]);
+        return new self($this->profile, $this->scenario, $this->syntax, $this->specification, $this->schema, $this->ruleSets, [...$this->messages, ...$pdfMessages], [$note, ...$this->notes]);
     }
 
     /**

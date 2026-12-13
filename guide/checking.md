@@ -25,17 +25,18 @@ $report->ruleSets();       // e.g. ["en16931-ubl", "xrechnung-ubl"] - empty when
 foreach ($report->errors() as $message) {   // also warnings(), messages(Severity::Information), messages()
     $message->code;        // rule id ("BR-CO-10") - or SCHEMA, NOT_WELL_FORMED, NO_SCENARIO, PROCESSING_ERROR, ...
     $message->text;        // the text of the rule or of the error
-    $message->source;      // "schema", "document" or the rule set, e.g. "xrechnung-ubl"
+    $message->source;      // "schema", "document", "pdf" or the rule set, e.g. "xrechnung-ubl"
     $message->location;    // XPath of the node a rule fired on
     $message->line;        // line of a schema error
 }
+$report->pdfWarnings();    // of a ZUGFeRD / Factur-X PDF: what is wrong with the PDF around the XML
 $report->notes();          // e.g. that the own rules of another CIUS are not included, or what was checked of a PDF
 $report->toArray();        // everything as nested arrays, e.g. for JSON
 ```
 
 Of a ZUGFeRD / Factur-X PDF the XML it carries is checked (`validatePdf()`, or `validate()` and `validateFile()`,
-which see that it is a PDF), not the PDF itself - PDF/A-3 and the embedding are the job of a PDF validator such as
-veraPDF, and the report says so in its notes. A PDF that cannot be read or carries no invoice is reported
+which see that it is a PDF) - it decides whether the invoice is valid. What is wrong with the PDF around it comes as
+warnings: [The PDF around the XML](#the-pdf-around-the-xml). A PDF that cannot be read or carries no invoice is reported
 (`INVALID_PDF`, `NO_INVOICE`). Whether its pages show what the XML says: [The pages of a PDF](#the-pages-of-a-pdf).
 
 ## Which rules apply
@@ -225,6 +226,46 @@ published by the Nederlandse Peppol Autoriteit (NPa) with the rules of EN 16931 
   `new Validator(frenchRules: true)` does. `$invoice->toXml(Profile::NlCius)` writes an invoice of NLCIUS in UBL, with
   `Syntax::Cii` in CII ([Creating an invoice](creating.md)); the extension G-account is checked, not written - the
   model has no place for its fields (two payment instructions with their amounts).
+
+## The PDF around the XML
+
+The PDF of a ZUGFeRD / Factur-X invoice has to be PDF/A-3 - or PDF/A-4f -, with the XML embedded and described in a set
+way: the rules BR-HYBRID of the specification (Factur-X 1.10.0, annex 4.g). What a PDF breaks of them is in
+`pdfWarnings()`:
+
+```php
+$report = (new Validator())->validatePdf($pdf);
+
+$report->isValid();                                 // the invoice, which is the XML
+foreach ($report->pdfWarnings() as $warning) {      // warnings() has them too
+    $warning->code;                                 // "BR-HYBRID-02"
+    $warning->text;                                 // "A font is not embedded: Helvetica (page 1) (ISO 19005-3, 6.2.11.4.1)."
+}
+```
+
+- **They are warnings,** also where the specification calls the rule fatal: the XML is the invoice, and a PDF that is
+  not quite PDF/A-3 does not make it invalid. Whoever wants to refuse such a PDF asks whether the list is empty.
+- **PDF/A-3 (BR-HYBRID-02):** the rules that PDFs break in practice, each with the clause of ISO 19005-3 - fonts that
+  are not embedded, colours without a colour profile or with one for other colours, pictures to be smoothed, scripts and
+  other actions, forms, annotations, files embedded without their type, LZW, how the PDF names itself. veraPDF checks
+  more: whether every letter is in the embedded font and as wide as the PDF says, for one. No warning therefore does not
+  say that the PDF is PDF/A-3. A PDF/A-4f is recognized, its own rules are not checked.
+- **What the metadata says (BR-HYBRID-03 to -10, -14, -15):** the extension schema of Factur-X with its namespace and
+  prefix, the kind of document, the profile, the file name and the version - and whether the profile is that of the XML.
+- **How the XML is embedded (BR-HYBRID-11 to -13, -16):** its name, its MIME type, that the document lists it and is
+  associated with it, what it is to the PDF - `Data` for MINIMUM and BASIC WL, `Alternative` for an XRechnung and from a
+  seller in Germany, otherwise also `Source` or `Data` -, and that there is only one.
+- **A damaged PDF:** where a rule asks for something that cannot be read, it is passed over, and the first note says "as
+  far as the PDF could be read" - also where the PDF holds more than is looked at. Only metadata that is no XML is a
+  warning (BR-HYBRID-03). The invoice is checked all the same, as long as its own file and the lists of the embedded
+  files are whole.
+- **Your own PDF:** `toPdf()` writes the XML into the PDF you give it, whatever it is like. Check the result, and you
+  know whether your PDF brought what PDF/A-3 asks of it.
+
+Checked against veraPDF 1.30.2: 402 public PDFs and 126 made to break one rule each, or to look like it. It has the same
+findings, but for scripts that only the names of a document list, which it passes over. Not looked for is what veraPDF
+also checks: the ends of lines around streams and their lengths, further properties in the metadata, transparency without
+a colour space, and how the fonts are made.
 
 ## The pages of a PDF
 

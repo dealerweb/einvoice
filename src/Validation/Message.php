@@ -16,6 +16,9 @@ final readonly class Message
     /** The XML schema of the profile (source of the message). */
     public const SOURCE_SCHEMA = 'schema';
 
+    /** The PDF around the XML, whether it is PDF/A-3 and how the XML is embedded - always a warning (source of the message). */
+    public const SOURCE_PDF = 'pdf';
+
     /** The document is not well-formed XML (code). */
     public const NOT_WELL_FORMED = 'NOT_WELL_FORMED';
 
@@ -45,9 +48,9 @@ final readonly class Message
 
     public function __construct(
         public Severity $severity,
-        /** SOURCE_DOCUMENT, SOURCE_SCHEMA or the rule set, e.g. "en16931-ubl", "xrechnung-cii", "facturx-extended-1.10.0". */
+        /** SOURCE_DOCUMENT, SOURCE_SCHEMA, SOURCE_PDF or the rule set, e.g. "en16931-ubl", "xrechnung-cii", "facturx-extended-1.10.0". */
         public string $source,
-        /** The id of the rule (e.g. "BR-CO-10"), otherwise one of the constants above. */
+        /** The id of the rule (e.g. "BR-CO-10", of the PDF "BR-HYBRID-02"), otherwise one of the constants above. */
         public string $code,
         /** The text of the rule or the error, whitespace normalized. */
         public string $text,

@@ -62,6 +62,17 @@ final class Document
     }
 
     /**
+     * The value of a key of a dictionary if it is a name - also one that stands in an object of its own, which
+     * Dictionary::name() does not see.
+     */
+    public function name(Dictionary $dictionary, string $key): ?string
+    {
+        $value = $this->resolve($dictionary->get($key));
+
+        return $value instanceof Name ? $value->value : null;
+    }
+
+    /**
      * Adds an object and returns the reference to it.
      */
     public function add(mixed $value): Reference

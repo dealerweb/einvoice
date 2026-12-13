@@ -8,6 +8,7 @@ use Dealerweb\EInvoice\Exception\InvalidPdf;
 use Dealerweb\EInvoice\Exception\InvalidXml;
 use Dealerweb\EInvoice\Exception\UnsupportedDocument;
 use Dealerweb\EInvoice\Generation\HybridPdf;
+use Dealerweb\EInvoice\Pdf\Filter;
 use Dealerweb\EInvoice\Profile;
 use Dealerweb\EInvoice\Rules;
 use Dealerweb\EInvoice\Specification;
@@ -142,23 +143,39 @@ final class Validator
     /**
      * Validates the invoice a ZUGFeRD / Factur-X PDF carries: the XML embedded in it (factur-x.xml, xrechnung.xml or
      * zugferd-invoice.xml), as validate() checks XML - but with the plain EN 16931 identifier as the profile
-     * ZUGFeRD / Factur-X EN 16931, which it names in such a PDF (Scenario::select()). The PDF itself - PDF/A-3, the
-     * embedding - is the job of a PDF validator such as veraPDF; the report says so in its notes. A PDF that cannot be
-     * read (INVALID_PDF) or carries no invoice (NO_INVOICE) is reported, not thrown.
+     * ZUGFeRD / Factur-X EN 16931, which it names in such a PDF (Scenario::select()). What is wrong with the PDF around
+     * it - the rules of PDF/A-3 that PDFs break in practice, how the XML is embedded (BR-HYBRID-02 to -16) - comes as
+     * warnings (Report::pdfWarnings()): the XML decides what is valid. Whether the PDF is PDF/A-3 says a PDF validator
+     * such as veraPDF, which checks more; the notes of the report say so. A PDF that cannot be read (INVALID_PDF) or
+     * carries no invoice (NO_INVOICE) is reported, not thrown.
      *
      * @param Profile|null $profile the profile to check against; null: the one the XML names (BT-24)
      */
     public function validatePdf(string $pdf, ?Profile $profile = null): Report
     {
         try {
-            $xml = HybridPdf::invoiceXml($pdf);
+            $document = HybridPdf::open($pdf);
+            $files = HybridPdf::invoiceFiles($document);
+            $xml = Filter::decode($files[0]->stream, Filter::LIMIT, $document->resolve(...));
         } catch (InvalidPdf $e) {
             return self::rejected(Message::INVALID_PDF, $e->getMessage());
         } catch (UnsupportedDocument $e) {
             return self::rejected(Message::NO_INVOICE, $e->getMessage());
         }
 
-        return $this->validateXml($xml, $profile, true)->withNote('The XML the PDF carries was checked, not the PDF itself (PDF/A-3, the embedding) - that is the job of a PDF validator such as veraPDF.');
+        $report = $this->validateXml($xml, $profile, true);
+        $specification = $report->specification();
+        try {
+            $result = $specification === null ? null : HybridRules::check($pdf, $document, $files, $xml, $specification);
+        } catch (InvalidPdf) {
+            // The PDF is damaged somewhere else than where the invoice is.
+            $result = null;
+        }
+
+        return $result === null
+            ? $report->withNote('The XML the PDF carries was checked, not the PDF itself.')
+            : $report->withNote('The XML the PDF carries was checked, how it is embedded, and whether the PDF breaks one of the rules of PDF/A-3 that '
+                . 'PDFs break in practice' . ($result['isComplete'] ? '' : ', as far as the PDF could be read') . '. Whether it is PDF/A-3 says a PDF validator such as veraPDF.', $result['messages']);
     }
 
     /**
