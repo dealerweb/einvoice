@@ -5,7 +5,7 @@
 
 ## Reading
 
-Reading - `Invoice::fromFile()`, `fromXml()`, `fromPdf()` and `xmlFromPdf()` - throws a subclass of
+Reading - `Invoice::fromFile()`, `fromXml()`, `fromPdf()`, `xmlFromPdf()` and `textFromPdf()` - throws a subclass of
 `Dealerweb\EInvoice\Exception\EInvoiceException`:
 
 - `InvalidXml` - the file cannot be read, or the document is empty, is not well-formed XML as the XML parser of Java
@@ -13,9 +13,12 @@ Reading - `Invoice::fromFile()`, `fromXml()`, `fromPdf()` and `xmlFromPdf()` - t
   elements deeper than 257 levels (`documentLine` names the line where the parser stopped, where it is known),
 - `UnsupportedDocument` - the document is no EN 16931 invoice in a supported syntax (an order, a ZUGFeRD 1.0
   invoice, ...), declares a DOCTYPE, or is a PDF that carries no invoice,
-- `InvalidPdf` - the PDF is damaged beyond repair or encrypted (or what `fromPdf()` got is no PDF).
+- `InvalidPdf` - the PDF is damaged beyond repair or encrypted (or what `fromPdf()` got is no PDF); for
+  `textFromPdf()` also when its pages hold more than can be read - millions of characters, or pages built to waste time.
 
-Reading does not throw for content the model has no place for, it names it in `unread()`.
+Reading does not throw for content the model has no place for, it names it in `unread()`. Pages of a PDF that cannot be
+read - a picture, a font that does not say what its characters are - are no error of `textFromPdf()` either: their text
+is missing, or U+FFFD.
 
 ## Writing
 
@@ -42,6 +45,10 @@ file is no valid base64, there is none to save, or a file cannot be read or is o
 by reading), `NO_INVOICE`, `INVALID_PDF`. `Validator::validateFile()` throws `InvalidXml` when the file cannot be
 read. A schema of the package that cannot be read is a `RuntimeException` - an installation problem, not an error of
 the invoice.
+
+`compareWithPdf()` throws `InvalidPdf` where the PDF cannot be opened; what it cannot read of its pages is no error, the
+values are unclear then. It and `compareWithOcrText()` throw an `InvalidArgumentException` when a list of the invoice holds
+an item of the wrong kind.
 
 The validator throws an `InvalidArgumentException` for a release of Peppol BIS Billing 3.0, of NLCIUS or of
 ZUGFeRD / Factur-X it does not have (the message names those it has), the renderers for a language the package does

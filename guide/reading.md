@@ -14,6 +14,7 @@ $invoice = Invoice::fromFile('invoice.xml');      // XML or ZUGFeRD / Factur-X P
 $invoice = Invoice::fromXml($xml);                // from a string (a PDF given here is read as a PDF)
 $invoice = Invoice::fromPdf($pdf);                // from the content of a ZUGFeRD / Factur-X PDF
 $xml = Invoice::xmlFromPdf($pdf);                 // the XML such a PDF carries, byte for byte as embedded
+$text = Invoice::textFromPdf($pdf);               // the text on the pages of a PDF - of any PDF
 
 $invoice->number;                                 // BT-1: "R-2026-0001" - MODEL.md names every property
 $invoice->issueDate;                              // "2026-09-26"
@@ -54,6 +55,11 @@ $summary->toArray();                              // nested arrays, e.g. for JSO
 - **From a PDF:** a ZUGFeRD / Factur-X PDF carries the invoice as an embedded XML file - `factur-x.xml`,
   `zugferd-invoice.xml` or `xrechnung.xml`. That file is the invoice and is read; the pages show it to a person.
   `Invoice::xmlFromPdf()` gives the file itself, byte for byte as the sender embedded it - the original to store.
+- **The text of a PDF:** `Invoice::textFromPdf()` gives the text on the pages of any PDF, with an invoice in it or
+  not - to search it, or to capture one that came without XML: the lines as a reader sees them, the columns of a line
+  divided by a tab, the pages by a form feed. Reading an invoice does not need it. The picture of a scanned page has no
+  text, unless a text recognition (OCR) wrote it behind the picture; a character the PDF does not name reads as U+FFFD.
+  Whether the pages show what the invoice says: [The pages of a PDF](checking.md#the-pages-of-a-pdf).
 - **Reading does not validate:** an invoice is read as far as its elements can be mapped; missing mandatory fields do
   not stop the reading - check it with `Validator` where that matters ([Checking an invoice](checking.md)).
 

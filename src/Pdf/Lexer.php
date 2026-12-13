@@ -24,6 +24,12 @@ final class Lexer
     /** Nesting deeper than this is no document but an attack on the stack. */
     private const MAX_DEPTH = 100;
 
+    /** More values in one object - the items of arrays and dictionaries in it - are no document but an attack on the memory. */
+    private const MAX_VALUES = 1000000;
+
+    /** The same for an operand in the content of a page. */
+    private const MAX_OPERAND = 100000;
+
     /** How often the data may be read over: a whole file needs about one pass, a damaged one a few. */
     private const PASSES = 16;
 
@@ -40,7 +46,13 @@ final class Lexer
 
     private int $budget;
 
-    public function __construct(public readonly string $data)
+    /** How many values the object read last has. */
+    private int $values = 0;
+
+    /**
+     * @param bool $isContent whether the data is the content of a page: it has no references to objects
+     */
+    public function __construct(public readonly string $data, private readonly bool $isContent = false)
     {
         $this->length = strlen($data);
         $this->budget = max(self::MINIMUM_BUDGET, self::PASSES * $this->length);
@@ -57,6 +69,14 @@ final class Lexer
         if ($this->budget < 0) {
             throw new InvalidPdf('The PDF is damaged beyond repair.');
         }
+    }
+
+    /**
+     * How many values the object read last has: itself and, of an array or a dictionary, what is in it.
+     */
+    public function values(): int
+    {
+        return $this->values;
     }
 
     /**
@@ -153,6 +173,10 @@ final class Lexer
         if ($depth > self::MAX_DEPTH) {
             throw new InvalidPdf('The objects of the PDF are nested too deeply.');
         }
+        $this->values = $depth === 0 ? 1 : $this->values + 1;
+        if ($this->values > ($this->isContent ? self::MAX_OPERAND : self::MAX_VALUES)) {
+            throw new InvalidPdf('An object of the PDF holds more than can be read.');
+        }
         $this->skipSpace($position);
         if ($position >= $this->length) {
             throw new InvalidPdf('The PDF ends in the middle of an object.');
@@ -202,7 +226,7 @@ final class Lexer
                 return new Real($token);
             }
             // An integer, or the object number of a reference "12 0 R".
-            if ($token[0] !== '-' && $token[0] !== '+') {
+            if ($token[0] !== '-' && $token[0] !== '+' && ! $this->isContent) {
                 $next = $position;
                 $generation = $this->integer($next);
                 if ($generation !== null && $this->keyword($next, 'R')) {

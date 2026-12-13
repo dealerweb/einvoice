@@ -42,10 +42,12 @@ together.
 | `read/read-an-invoice.php` | an invoice read: parties, lines, VAT, totals, payment - and what was not read |
 | `read/read-a-zugferd-pdf.php` | a ZUGFeRD / Factur-X PDF read, with the fields only EXTENDED has, and its XML as embedded |
 | `read/read-every-input-file.php` | every example file read, its key facts on one line |
+| `read/read-the-text-of-a-pdf.php` | the text on the pages of a PDF, line by line with its columns |
 | `check/check-a-file.php` | the report of the validator for one file: verdict, profile, rules, messages |
 | `check/check-every-input-file.php` | every example file checked, one line each |
 | `check/check-an-invalid-invoice.php` | an invalid invoice: the rules it breaks, where, and the report as JSON |
 | `check/check-against-a-profile.php` | checked against a profile given instead of the one the document names, and against a coming release of Peppol |
+| `check/compare-pdf-with-xml.php` | whether the pages of a PDF show what the XML says - and what is missing with the XML of another invoice |
 | `convert/zugferd-pdf-to-xrechnung.php` | a ZUGFeRD / Factur-X PDF written as XRechnung in CII and UBL |
 | `convert/ubl-to-cii.php` | UBL written as CII, and CII as UBL |
 | `convert/xml-into-your-pdf.php` | an XML you already have embedded into your PDF, exactly as it is |

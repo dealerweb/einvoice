@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Dealerweb\EInvoice\Model\Behavior;
 
+use Dealerweb\EInvoice\Comparison\Comparer;
+use Dealerweb\EInvoice\Comparison\Comparison;
 use Dealerweb\EInvoice\Exception\InvalidInvoice;
 use Dealerweb\EInvoice\Exception\InvalidPdf;
 use Dealerweb\EInvoice\Exception\InvalidXml;
@@ -13,6 +15,9 @@ use Dealerweb\EInvoice\Generation\HybridPdf;
 use Dealerweb\EInvoice\Invoice;
 use Dealerweb\EInvoice\Model\Calculator;
 use Dealerweb\EInvoice\Model\Reader;
+use Dealerweb\EInvoice\Pdf\DocumentText;
+use Dealerweb\EInvoice\Pdf\Parser;
+use Dealerweb\EInvoice\Pdf\TextReader;
 use Dealerweb\EInvoice\Profile;
 use Dealerweb\EInvoice\Rules;
 use Dealerweb\EInvoice\Summary;
@@ -22,8 +27,8 @@ use InvalidArgumentException;
 
 /**
  * What the invoice does besides holding its values: reading it - from XML or from a ZUGFeRD / Factur-X PDF -, writing
- * it - as XML or as ZUGFeRD / Factur-X PDF -, completing it (calculate()) and what can be said about it (isCreditNote(),
- * summary()).
+ * it - as XML or as ZUGFeRD / Factur-X PDF -, completing it (calculate()), comparing it with the pages of a PDF
+ * (compareWithPdf()) and what can be said about it (isCreditNote(), summary()).
  *
  * @internal part of Invoice
  */
@@ -78,6 +83,20 @@ trait InvoiceBehavior
     public static function xmlFromPdf(string $pdf): string
     {
         return HybridPdf::invoiceXml($pdf);
+    }
+
+    /**
+     * The text on the pages of a PDF - any PDF, with an invoice in it or not: line by line as a reader sees it, the
+     * columns of a line divided by a tab, the pages by a form feed. Text behind the picture of a scanned page, which a
+     * text recognition (OCR) wrote there, is part of it; a picture without it has none. A character the PDF does not
+     * name reads as U+FFFD.
+     *
+     * @throws InvalidPdf the content is no PDF, or the PDF is damaged beyond repair or encrypted, or holds more than can
+     *                    be read
+     */
+    public static function textFromPdf(string $pdf): string
+    {
+        return TextReader::read(Parser::parse($pdf))->text();
     }
 
     /**
@@ -164,6 +183,32 @@ trait InvoiceBehavior
     public function toPdf(Profile $profile, string $language = 'en', ?string $pdf = null, bool $frenchRules = false, ?string $facturXRelease = null): string
     {
         return (new Generator($profile, syntax: Syntax::Cii, frenchRules: $frenchRules, facturXRelease: $facturXRelease))->pdf($this, $pdf, $language);
+    }
+
+    /**
+     * Compares the invoice with the pages of a PDF: whether they show its number, its issue date, its amounts without
+     * VAT, of the VAT and with VAT, and the account to pay to. For the PDF that carries the invoice, whose pages may say
+     * something else than its XML, or one sent along with the XML. Of a scanned page the text that a text recognition
+     * wrote behind its picture is taken - what is not found there is unclear, not missing.
+     *
+     * @throws InvalidPdf the content is no PDF, or the PDF is damaged beyond repair or encrypted
+     * @throws InvalidArgumentException a list of the invoice holds an item of the wrong kind, with its path
+     */
+    public function compareWithPdf(string $pdf): Comparison
+    {
+        return (new Comparer(TextReader::read(Parser::parse($pdf), inPart: true)))->compare($this);
+    }
+
+    /**
+     * Compares the invoice with what your own text recognition (OCR) read from its pages, as compareWithPdf() does with
+     * a PDF. Characters it mistakes for others (O for 0, l for 1) count as right, and a value not found is unclear, never
+     * missing: the text says nothing about what it does not hold.
+     *
+     * @throws InvalidArgumentException a list of the invoice holds an item of the wrong kind, with its path
+     */
+    public function compareWithOcrText(string $text): Comparison
+    {
+        return (new Comparer(DocumentText::ofOcr($text)))->compare($this);
     }
 
     /**

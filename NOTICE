@@ -222,6 +222,19 @@ https://github.com/saucecontrol/Compact-ICC-Profiles, Creative Commons Zero v1.0
 dedicated to the public domain. Embedded as the output intent of the ZUGFeRD / Factur-X PDFs of the generator.
 
 
+Widths of the standard fonts
+============================
+
+src/Pdf/StandardFont.php holds the widths of the characters of ASCII in Helvetica, Helvetica-Bold, Times-Roman and
+Times-Bold, taken from the Core 14 AFM files of Adobe:
+Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated. All Rights Reserved.
+"This file and the 14 PostScript(R) AFM files it accompanies may be used, copied, and distributed for any purpose and
+without charge, with or without modification, provided that all copyright notices are retained; that the AFM files are
+not distributed without this file; that all modifications to this file or any of the AFM files are prominently noted in
+the modified file(s); and that this paragraph is not modified. Adobe Systems has no responsibility or obligation to
+support the use of the AFM files." Only the widths are used, none of the files is part of this package.
+
+
 Dependencies
 ============
 

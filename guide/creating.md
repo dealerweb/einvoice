@@ -268,6 +268,9 @@ given (the layout of `PdfRenderer`, see [Showing an invoice](showing.md)):
   (PDF/A-3b otherwise). The rendered invoice is PDF/A-3u as long as its text stays within the characters of the font
   DejaVu Sans (Latin, Greek, Cyrillic): Chinese, Japanese or Korean characters and emoji it cannot show, and the PDF
   then misses PDF/A.
+- What your PDF shows and what the XML says come from two places of your system. `$invoice->compareWithPdf($pdf)`
+  says whether the pages show the number, the date, the amounts and the account of the invoice
+  ([The pages of a PDF](checking.md#the-pages-of-a-pdf)).
 - Encrypted and signed PDFs are refused - writing the invoice into a signed PDF would break the signature. Peppol BIS
   Billing 3.0, NLCIUS and EXTENDED-CTC-FR are XML only, RO e-Factura is UBL.
 

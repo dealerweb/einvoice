@@ -12,7 +12,8 @@ With the verdicts of the official validators - no Java, no XSLT processor.
 
 - **Read** an XML invoice or a ZUGFeRD / Factur-X PDF into one model, every field under a readable name:
   `$invoice->buyer->address->city`.
-- **Check** it with the rules of its format, with the verdicts of the official validators.
+- **Check** it with the rules of its format, with the verdicts of the official validators - and whether the pages of a
+  PDF show what its XML says.
 - **Show** it as a readable PDF or HTML page in German, English, French, Dutch, Croatian or Romanian.
 - **Create** the XML of XRechnung, ZUGFeRD / Factur-X, EN 16931, Peppol BIS, RO e-Factura, NLCIUS and
   EXTENDED-CTC-FR and the ZUGFeRD / Factur-X PDF (PDF/A-3), from your own PDF or without one - checked before it is
@@ -71,6 +72,9 @@ $report->isValid();                               // true
 $report->scenario();                              // "ZUGFeRD / Factur-X EN 16931 (Factur-X 1.09.2)" - the release
                                                   // of the day: "(Factur-X 1.10.0)" from 2027-01-04
 
+// compare: what the pages of the PDF do not show of the invoice - another amount, another account
+$invoice->compareWithPdf(file_get_contents('zugferd.pdf'))->differences();   // [] - nothing is missing
+
 // show: a readable page in de, en, fr, nl, hr or ro
 $html = (new HtmlRenderer('de'))->render($invoice);
 
@@ -86,11 +90,11 @@ $pdf = $invoice->toPdf(Profile::En16931, pdf: $yourPdf);   // ZUGFeRD / Factur-X
 ## Documentation
 
 - [Reading an invoice](guide/reading.md) - XML and PDF, the model, what a document holds beyond it, attachments, the
-  key facts for capturing it.
+  key facts for capturing it, the text of a PDF.
 - [Creating an invoice](guide/creating.md) - every format and its call, building the invoice, what is calculated,
   checked and added, the ZUGFeRD / Factur-X PDF, writing by the ids of the fields.
 - [Checking an invoice](guide/checking.md) - which rules apply to which document, Peppol, the French reform,
-  RO e-Factura and NLCIUS, the report, how the verdicts are proven.
+  RO e-Factura and NLCIUS, the report, comparing the pages of a PDF with the invoice, how the verdicts are proven.
 - [Showing an invoice](guide/showing.md) - the PDF and HTML page, the names of fields and codes in six languages.
 - [Errors](guide/errors.md) - what reading, writing and checking throw or report.
 - [How it works](guide/how-it-works.md) - the official mapping and rules compiled to PHP, secure parsing, the PDF
@@ -102,7 +106,8 @@ $pdf = $invoice->toPdf(Profile::En16931, pdf: $yourPdf);   // ZUGFeRD / Factur-X
 ## Not included
 
 - **No check of the PDF itself:** of a ZUGFeRD / Factur-X PDF the validator checks the XML it carries, not the PDF
-  (PDF/A-3, the embedding) - that is the job of a PDF validator such as veraPDF.
+  (PDF/A-3, the embedding) - that is the job of a PDF validator such as veraPDF. What its pages show is compared on
+  request ([The pages of a PDF](guide/checking.md#the-pages-of-a-pdf)).
 - **No own rules of other specifications:** another CIUS of EN 16931 (Peppol BIS Self-Billing, a national one) is
   checked against EN 16931 itself - the rules of XRechnung, Peppol, the French reform, RO e-Factura and NLCIUS are
   included.

@@ -27,6 +27,12 @@
 - **The ZUGFeRD / Factur-X PDF** is written with an own PDF layer: it reads the structure of any PDF -
   cross-reference tables and streams, object streams, hybrid files, incremental updates, offsets that point to the
   wrong places - and writes the document anew in one revision.
+- **The text of a PDF** is read by the same layer: a PDF knows no lines, it places words or single characters in any
+  order. The operators of the pages, the encodings and the character maps of the fonts say which characters stand where
+  - also of fonts that Ghostscript converted for PDF/A without a map to Unicode -, their places put them together to
+  words, columns and lines. What a reader does not see (invisible text, text beside the page or under a picture of the
+  whole page) is kept apart for the comparison with the invoice. How much is read of a file is limited: a few kilobytes can hold pages
+  without end.
 - **Names and code lists** are the package's own - names from the properties of its model, codes from the official
   code lists, Unicode CLDR and own translations: [Showing an invoice](showing.md#names-of-fields-and-codes). The
   layout of the PDF and HTML page: [Showing an invoice](showing.md#the-layout).

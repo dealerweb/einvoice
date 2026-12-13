@@ -8,8 +8,9 @@ use Closure;
 use Dealerweb\EInvoice\Exception\InvalidPdf;
 
 /**
- * Decodes the data of a stream as far as reading the structure of a PDF and its attachments needs it: FlateDecode,
- * with or without the PNG predictors of cross-reference streams, one filter or a chain.
+ * Decodes the data of a stream as far as reading the structure of a PDF, its attachments and its text needs it:
+ * FlateDecode and LZWDecode, with or without the PNG predictors of cross-reference streams, ASCII85Decode,
+ * ASCIIHexDecode and RunLengthDecode, one filter or a chain. The filters of images are none of them.
  *
  * The data decoded is limited: a few kilobytes of compressed data can hold gigabytes (a "zip bomb"), and a limit
  * refuses them before the memory runs out.
@@ -24,28 +25,55 @@ final class Filter
     /** Compressed data is inflated in pieces of this size - one piece holds at most about 1,000 times as much. */
     private const CHUNK = 4096;
 
+    /** More filters one after the other than these are no stream of a document: each one may expand the data again. */
+    private const MAX_FILTERS = 8;
+
+    /** What the filters of a stream may have cost before the next one: bytes, some of them counted several times. */
+    private const MAX_WORK = 134217728;
+
     /**
      * @param int $limit the most bytes the data may decode to
      * @param (Closure(mixed): mixed)|null $resolve the object a reference refers to - a filter and its parameters may
      *                                              be indirect objects of the document
+     * @param int $work is raised by the bytes each filter takes and gives - for a caller that counts what it costs
      * @throws InvalidPdf an unsupported filter, damaged data or more data than the limit
      */
-    public static function decode(Stream $stream, int $limit = self::LIMIT, ?Closure $resolve = null): string
+    public static function decode(Stream $stream, int $limit = self::LIMIT, ?Closure $resolve = null, int &$work = 0): string
     {
         $resolve ??= static fn(mixed $value): mixed => $value;
         $filters = $resolve($stream->dictionary->get('Filter'));
         $parameters = $resolve($stream->dictionary->get('DecodeParms'));
         $filters = $filters === null ? [] : (is_array($filters) ? $filters : [$filters]);
         $parameters = is_array($parameters) ? $parameters : [$parameters];
+        if (count($filters) > self::MAX_FILTERS) {
+            throw new InvalidPdf('The PDF uses more filters for a stream than can be read.');
+        }
 
         $data = $stream->data;
+        $before = $work;
         foreach ($filters as $index => $filter) {
+            if ($index > 0 && $work - $before > self::MAX_WORK) {
+                throw new InvalidPdf('A stream of the PDF holds more data than can be read.');
+            }
             $filter = $resolve($filter);
             $name = $filter instanceof Name ? $filter->value : '';
-            if ($name !== 'FlateDecode' && $name !== 'Fl') {
-                throw new InvalidPdf("The PDF uses the filter $name, which cannot be read.");
-            }
-            $data = self::unpredict(self::inflate($data, $limit), $resolve($parameters[$index] ?? null), $resolve);
+            $settings = $resolve($parameters[$index] ?? null);
+            // Those that work byte by byte take several times as long, a predictor still longer.
+            $effort = match (true) {
+                $settings instanceof Dictionary && ($resolve($settings->get('Predictor')) ?? 1) !== 1 => 16,
+                in_array($name, ['FlateDecode', 'Fl', 'ASCIIHexDecode', 'AHx'], true) => 1,
+                default => 4,
+            };
+            $work += $effort * strlen($data);
+            $data = match ($name) {
+                'FlateDecode', 'Fl' => self::unpredict(self::inflate($data, $limit), $settings, $resolve),
+                'LZWDecode', 'LZW' => self::unpredict(self::expand($data, $limit, $settings instanceof Dictionary && $resolve($settings->get('EarlyChange')) === 0 ? 0 : 1), $settings, $resolve),
+                'ASCII85Decode', 'A85' => self::ascii85($data, $limit),
+                'ASCIIHexDecode', 'AHx' => self::hexadecimal($data),
+                'RunLengthDecode', 'RL' => self::runLengths($data, $limit),
+                default => throw new InvalidPdf("The PDF uses the filter $name, which cannot be read."),
+            };
+            $work += $effort * strlen($data);
         }
 
         return $data;
@@ -91,9 +119,137 @@ final class Filter
     }
 
     /**
-     * Reverses a predictor (DecodeParms /Predictor): none (1), or one of the PNG predictors (10 to 15) per row.
+     * Expands LZW data (LZWDecode), the compression of PDFs before FlateDecode: codes of 9 to 12 bits for the byte
+     * sequences met so far.
+     *
+     * @param int $early 1 where the codes get longer one code early (EarlyChange, the default of the format), 0 where not
      */
+    private static function expand(string $data, int $limit, int $early): string
+    {
+        $output = '';
+        $sequences = [];
+        $next = 258;
+        $width = 9;
+        $previous = null;
+        $buffer = 0;
+        $bits = 0;
+        $length = strlen($data);
+        for ($i = 0; $i < $length; $i++) {
+            $buffer = (($buffer << 8) | ord($data[$i])) & 0xFFFFFF;
+            $bits += 8;
+            if ($bits < $width) {
+                continue;
+            }
+            $bits -= $width;
+            $code = ($buffer >> $bits) & ((1 << $width) - 1);
+            if ($code === 256) {
+                [$sequences, $next, $width, $previous] = [[], 258, 9, null];
+
+                continue;
+            }
+            if ($code === 257) {
+                break;
+            }
+            $sequence = match (true) {
+                $code < 256 => chr($code),
+                isset($sequences[$code]) => $sequences[$code],
+                // The sequence being added: the one before with its own first byte.
+                $previous !== null && $code === $next => $previous . $previous[0],
+                default => throw new InvalidPdf('A compressed stream of the PDF is damaged.'),
+            };
+            $output .= $sequence;
+            if (strlen($output) > $limit) {
+                throw new InvalidPdf('A compressed stream of the PDF holds more data than can be read.');
+            }
+            if ($previous !== null && $next < 4096) {
+                $sequences[$next++] = $previous . $sequence[0];
+            }
+            $width = match (true) {
+                $next + $early >= 2048 => 12,
+                $next + $early >= 1024 => 11,
+                $next + $early >= 512 => 10,
+                default => 9,
+            };
+            $previous = $sequence;
+        }
+
+        return $output;
+    }
+
     /**
+     * Five characters of "!" to "u" for four bytes (ASCII85Decode), "z" for four zero bytes, up to "~>".
+     */
+    private static function ascii85(string $data, int $limit): string
+    {
+        $data = preg_replace('/[\0\t\n\f\r ]+/', '', $data) ?? '';
+        $data = explode('~', str_starts_with($data, '<~') ? substr($data, 2) : $data, 2)[0];
+        if (preg_match('/[^!-uz]/', $data) === 1) {
+            throw new InvalidPdf('An encoded stream of the PDF is damaged.');
+        }
+        if (intdiv(strlen($data) + 4 * substr_count($data, 'z'), 5) * 4 > $limit) {
+            throw new InvalidPdf('An encoded stream of the PDF holds more data than can be read.');
+        }
+        $data = str_replace('z', '!!!!!', $data);
+        // The last group may be shorter: n characters for n - 1 bytes.
+        $missing = (5 - strlen($data) % 5) % 5;
+        $data .= str_repeat('u', $missing);
+        $output = '';
+        for ($start = 0, $length = strlen($data); $start < $length; $start += 5) {
+            $value = 0;
+            for ($i = $start; $i < $start + 5; $i++) {
+                $value = $value * 85 + ord($data[$i]) - 33;
+            }
+            $output .= pack('N', $value & 0xFFFFFFFF);
+        }
+
+        return $missing === 0 ? $output : substr($output, 0, -$missing);
+    }
+
+    /**
+     * Two hexadecimal digits for a byte (ASCIIHexDecode), up to ">".
+     */
+    private static function hexadecimal(string $data): string
+    {
+        $digits = explode('>', preg_replace('/[\0\t\n\f\r ]+/', '', $data) ?? '', 2)[0];
+        if (preg_match('/[^0-9A-Fa-f]/', $digits) === 1) {
+            throw new InvalidPdf('An encoded stream of the PDF is damaged.');
+        }
+
+        return (string) hex2bin(strlen($digits) % 2 === 1 ? $digits . '0' : $digits);
+    }
+
+    /**
+     * Runs of bytes (RunLengthDecode): a length up to 127 and one more bytes as they are, or a length from 129 and one
+     * byte that stands 257 less the length times, up to the length 128.
+     */
+    private static function runLengths(string $data, int $limit): string
+    {
+        $output = '';
+        $length = strlen($data);
+        $position = 0;
+        while ($position < $length) {
+            $run = ord($data[$position++]);
+            if ($run === 128) {
+                break;
+            }
+            if ($run < 128) {
+                $output .= substr($data, $position, $run + 1);
+                $position += $run + 1;
+            } else {
+                $output .= str_repeat($data[$position] ?? '', 257 - $run);
+                $position++;
+            }
+            if (strlen($output) > $limit) {
+                throw new InvalidPdf('A compressed stream of the PDF holds more data than can be read.');
+            }
+        }
+
+        return $output;
+    }
+
+    /**
+     * Reverses a predictor (DecodeParms /Predictor): none (1), or one of the PNG predictors (10 to 15) per row.
+     *
      * @param Closure(mixed): mixed $resolve
      */
     private static function unpredict(string $data, mixed $parameters, Closure $resolve): string

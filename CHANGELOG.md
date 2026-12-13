@@ -7,6 +7,27 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-13
+
+### Added
+
+- `Invoice::compareWithPdf()` compares the invoice with the pages of a PDF - the one that carries its XML or one sent
+  along with it: whether they show its number, its issue date, its amounts without VAT, of the VAT and with VAT and the
+  account to pay to. `differences()` names what is missing, for an account also the ones the pages show instead;
+  `matches()` says whether everything is there. A value that cannot be told - on a scan, in the text of a text
+  recognition - is unclear, not missing. `Invoice::compareWithOcrText()` does the same with the text of your own OCR
+  ([The pages of a PDF](guide/checking.md#the-pages-of-a-pdf)).
+- `Invoice::textFromPdf()` gives the text on the pages of any PDF, line by line, the columns of a line divided by a tab,
+  the pages by a form feed - also of fonts that Ghostscript converted for PDF/A without a map to Unicode.
+- Two examples: `examples/check/compare-pdf-with-xml.php` and `examples/read/read-the-text-of-a-pdf.php`.
+
+### Changed
+
+- The embedded invoice of a PDF is read as well where its stream is compressed or encoded with LZWDecode,
+  ASCII85Decode, ASCIIHexDecode or RunLengthDecode ("The PDF uses the filter ..., which cannot be read." before).
+- A PDF made to exhaust the memory is refused earlier (`InvalidPdf`): one object with more than a million values, or a
+  stream whose filters expand the data again and again.
+
 ## [1.10.1] - 2026-12-11
 
 ### Fixed
@@ -634,7 +655,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.10.1...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/dealerweb/einvoice/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/dealerweb/einvoice/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/dealerweb/einvoice/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/dealerweb/einvoice/compare/v1.8.0...v1.9.0

@@ -36,7 +36,7 @@ $report->toArray();        // everything as nested arrays, e.g. for JSON
 Of a ZUGFeRD / Factur-X PDF the XML it carries is checked (`validatePdf()`, or `validate()` and `validateFile()`,
 which see that it is a PDF), not the PDF itself - PDF/A-3 and the embedding are the job of a PDF validator such as
 veraPDF, and the report says so in its notes. A PDF that cannot be read or carries no invoice is reported
-(`INVALID_PDF`, `NO_INVOICE`).
+(`INVALID_PDF`, `NO_INVOICE`). Whether its pages show what the XML says: [The pages of a PDF](#the-pages-of-a-pdf).
 
 ## Which rules apply
 
@@ -225,6 +225,57 @@ published by the Nederlandse Peppol Autoriteit (NPa) with the rules of EN 16931 
   `new Validator(frenchRules: true)` does. `$invoice->toXml(Profile::NlCius)` writes an invoice of NLCIUS in UBL, with
   `Syntax::Cii` in CII ([Creating an invoice](creating.md)); the extension G-account is checked, not written - the
   model has no place for its fields (two payment instructions with their amounts).
+
+## The pages of a PDF
+
+The invoice is the XML, but a person reads the pages of the PDF around it or sent along with it - and the two may
+differ: by a mistake of the software that made them, or on purpose, with another account on the pages. No validator
+sees that. `compareWithPdf()` looks on the pages for the values that make out the invoice:
+
+```php
+$invoice = Invoice::fromPdf($pdf);                  // or fromXml($xml), for the PDF sent along with it
+$comparison = $invoice->compareWithPdf($pdf);
+
+$comparison->matches();                             // the pages show every value looked for
+foreach ($comparison->differences() as $value) {    // the values that are missing on them
+    $value->label('de');                            // "Summen › Bruttobetrag"
+    $value->value;                                  // "261.80"
+    $value->instead;                                // of an account: the other ones the pages show
+}
+foreach ($comparison->values as $value) {           // every value looked for
+    $value->outcome;                                // Outcome::Shown, Missing or Unclear
+}
+$comparison->toArray();                             // nested arrays, e.g. for JSON
+
+$invoice->compareWithOcrText($text);                // with what your own text recognition (OCR) read from the pages
+```
+
+- **What is looked for:** the number (BT-1), the issue date (BT-2), the amounts without VAT, of the VAT and with VAT
+  (BT-109, BT-110, BT-112; one of zero is left out) and the accounts to pay to (BT-84, where it is an IBAN) - in the
+  notations in use: "1.234,56", "1,234.56", "1 234,56"; "11.12.2026", "11.12.26", "12/11/2026", "11 décembre 2026";
+  "RE-2026/0815", "RE 2026 0815". A number or a date may go on in the next line. The amounts of each VAT rate stand for
+  their sum, and an amount counts with or without its minus.
+- **Missing:** the pages can be read, do not show the value and nothing that could be it. An account is missing only if
+  the pages name another one that the invoice names nowhere; `instead` says which.
+- **Unclear:** not found, but that says little -
+  - a page is a picture, its text comes from a text recognition, which mistakes characters, or a font does not say what
+    its characters are,
+  - the pages show something like it: a letter O for a 0; a date in another notation or language ("11 grudnia 2026"),
+    or its day, month and year close together in the cells of a table; an amount after a figure that may be its
+    thousands ("1 234,56" for 234.56); a number that goes on ("RE-2026-100-K1" for RE-2026-100); a number of one or
+    two characters,
+  - a receipt leaves out the amount without VAT, or names the VAT rate alone in place of both amounts,
+  - the pages name no account, as a letterhead that is a picture, or one that may be the buyer's (direct debit).
+- **A hint for a person, no proof:** a PDF does not say what its texts mean. A value that is there may stand for
+  something else (a date of delivery like the issue date, a small amount like that of a line), and what the pages say
+  beyond these values is not compared. Invisible text, text beside the page and text under a picture of the whole page
+  do not count as shown; white text, text under a drawn area and text of a layer switched off do.
+- **Scans:** of a page that is a picture the text behind it is taken, if a text recognition wrote one - characters it
+  often mistakes (O for 0, l for 1) count as right there, another digit never does. `compareWithOcrText()` does the same
+  for the text of your own OCR, as the OCR writes it - an amount without its point or comma is not found. Nothing is ever
+  missing there, so `differences()` is empty: ask `matches()`, and `values` for those that are unclear.
+- It takes a few milliseconds for a page. An encrypted PDF is refused (`InvalidPdf`); of one whose pages hold more than
+  can be read - drawings of many megabytes - the rest is unclear.
 
 ## The verdicts of the official tools
 
