@@ -15,8 +15,8 @@ namespace Dealerweb\EInvoice\Model;
  *  - invoice.delivery.shipTo (BG-13)
  *  - invoice.delivery.ultimateShipTo (BG-X-27)
  *  - invoice.delivery.shipFrom (BG-X-30)
- *  - invoice.lines.manufacturer (BG-X-93)
- *  - and 12 more (MODEL.md)
+ *  - invoice.delivery.carrier (IT-2.1.9.1)
+ *  - and 13 more (MODEL.md)
  *
  * Generated from resources/model/mapping.php - do not edit.
  */
@@ -28,6 +28,8 @@ final class Party extends Element
         'address' => Address::class,
         'contact' => Contact::class,
         'legalAddress' => Address::class,
+        'permanentEstablishment' => Address::class,
+        'person' => Person::class,
     ];
 
     protected const LISTS = [
@@ -64,5 +66,11 @@ final class Party extends Element
         public ?string $roleCode = null,
         /** Postal address of the legal organization (EXTENDED) */
         public Address $legalAddress = new Address(),
+        /** Tax regime of the seller (Peppol in Italy: RegimeFiscale of FatturaPA, e.g. RF01 the ordinary one) */
+        public ?string $taxRegime = null,
+        /** Address of the permanent establishment in Italy of a party from elsewhere (Peppol in Italy: of the seller and the buyer) */
+        public Address $permanentEstablishment = new Address(),
+        /** The natural person by name, where the party is one (Peppol in Italy: the invoicer, the tax representative of the buyer, the carrier) */
+        public Person $person = new Person(),
     ) {}
 }

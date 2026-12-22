@@ -28,6 +28,7 @@ use Dealerweb\EInvoice\Model\Project;
 use Dealerweb\EInvoice\Model\ThirdPartyPayment;
 use Dealerweb\EInvoice\Model\Totals;
 use Dealerweb\EInvoice\Model\VatBreakdown;
+use Dealerweb\EInvoice\Model\WithholdingTax;
 
 /**
  * An electronic invoice or credit note: every field of EN 16931, of the XRechnung extension and of ZUGFeRD /
@@ -71,6 +72,7 @@ final class Invoice extends Element
         'quotation' => DocumentReference::class,
         'deliveryTerms' => DeliveryTerms::class,
         'currencyExchange' => CurrencyExchange::class,
+        'mainInvoice' => Attachment::class,
     ];
 
     protected const LISTS = [
@@ -90,6 +92,9 @@ final class Invoice extends Element
         'ultimateCustomerOrders' => DocumentReference::class,
         'logisticsServiceCharges' => LogisticsServiceCharge::class,
         'advancePayments' => AdvancePayment::class,
+        'withholdingTaxes' => WithholdingTax::class,
+        'grossTotalAllowances' => AllowanceCharge::class,
+        'grossTotalCharges' => AllowanceCharge::class,
     ];
 
     /**
@@ -109,6 +114,9 @@ final class Invoice extends Element
      * @param list<DocumentReference> $ultimateCustomerOrders Ultimate customer order (BG-X-23)
      * @param list<LogisticsServiceCharge> $logisticsServiceCharges Logistics service charge (BG-X-42)
      * @param list<AdvancePayment> $advancePayments Advance payment (BG-X-45)
+     * @param list<WithholdingTax> $withholdingTaxes Withholding taxes, at most two (Peppol in Italy)
+     * @param list<AllowanceCharge> $grossTotalAllowances Allowances on the total of the document including VAT (Peppol in Italy: ScontoMaggiorazione of FatturaPA)
+     * @param list<AllowanceCharge> $grossTotalCharges Charges on the total of the document including VAT (Peppol in Italy: ScontoMaggiorazione of FatturaPA)
      */
     public function __construct(
         /** Invoice number (BT-1) */
@@ -225,5 +233,18 @@ final class Invoice extends Element
         /** Tax currency exchange (BG-X-41) */
         public CurrencyExchange $currencyExchange = new CurrencyExchange(),
         public array $advancePayments = [],
+        /** Name of the system that issued the invoice (Peppol in Italy: SistemaEmittente of FatturaPA) (IT-0) */
+        public ?string $issuingSystem = null,
+        /** Who issued the invoice where the seller did not: CC the buyer, TZ a third party (Peppol in Italy: SoggettoEmittente of FatturaPA) (IT-1.6) */
+        public ?string $issuerCode = null,
+        /** Type of the document in FatturaPA, in an invoice only (Peppol in Italy: TipoDocumento, e.g. TD01 an invoice, TD24 a deferred invoice) (IT-2.1.1.1) */
+        public ?string $fatturaPaDocumentType = null,
+        /** SI where the document is issued under Art. 73 of DPR 633/72, now Art. 91 of D.Lgs. 10/2026 (Peppol in Italy) (IT-2.1.1.12) */
+        public ?string $article73 = null,
+        public array $withholdingTaxes = [],
+        public array $grossTotalAllowances = [],
+        public array $grossTotalCharges = [],
+        /** Main invoice of an invoice for the transport of goods (Peppol in Italy: FatturaPrincipale of FatturaPA) - its number, date and the document itself or where it is found */
+        public Attachment $mainInvoice = new Attachment(),
     ) {}
 }

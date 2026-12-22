@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Dealerweb\EInvoice;
 
+use Dealerweb\EInvoice\Generation\Tree;
+use Dealerweb\EInvoice\Generation\TreeReader;
 use Dealerweb\EInvoice\Kosit\NodeIndex;
 use Dealerweb\EInvoice\Kosit\Transformer;
 use DOMAttr;
@@ -34,7 +36,14 @@ use DOMXPath;
  *  - the UBL version;
  *  - a CII net price base quantity equal to the gross one KoSIT took for BT-149/BT-150;
  *  - within payment means, which KoSIT groups by their code: repetitions of a value that is
- *    covered at the same path.
+ *    covered at the same path;
+ *  - in a UBL document of EXTENDED-CTC-FR or Peppol in Italy: the fixed values of the places these
+ *    profiles have of their own (the URI of an extension of AgID, the tax scheme of a withholding
+ *    tax) and "NA" where UBL requires an element without a value - the name of the field says it.
+ *    Another value than the fixed one is reported, by its element names.
+ *
+ * The values at these places are named as the fields of the model they are (UnmappedValue::$ublField), with the
+ * number of their item where the document has several (UnmappedValue::$number): the URI of an extension says so.
  *
  * One kind of value is reported although KoSIT wrote it to the output: the base quantity of a price of
  * a CII line that gives several gross or several net prices or a price with a type (ZUGFeRD / Factur-X
@@ -69,6 +78,9 @@ final class Coverage
      */
     private const MISLEADING_GROUPS = ['ApplicableHeaderTradeSettlement' => 'BG-19'];
 
+    /** @var array<string, array{0: string|null, 1: int|null}> elements and attributes at the own places of a profile of UBL, by node key: the field, null for a fixed value, and the number of the item of a list it belongs to */
+    private array $ownPlaces = [];
+
     /**
      * @param array<string, DOMNode> $consumed source nodes written to the output, by node key
      * @param list<string> $currencies invoice and VAT accounting currency
@@ -77,15 +89,18 @@ final class Coverage
         private readonly NodeIndex $index,
         private readonly array $consumed,
         private readonly array $currencies,
+        private readonly ?string $profile,
     ) {}
 
     /**
      * @param array<string, DOMNode> $consumed source nodes written to the output, by their key in $index
+     * @param string|null $profile the profile whose own places of UBL the document has (TreeReader::NAMED_ONLY), null: the
+     *                             one its specification identifier names
      * @return list<UnmappedValue>
      */
-    public static function unmapped(DOMDocument $source, DOMDocument $intermediate, array $consumed, NodeIndex $index): array
+    public static function unmapped(DOMDocument $source, DOMDocument $intermediate, array $consumed, NodeIndex $index, ?string $profile = null): array
     {
-        return (new self($index, $consumed, self::currencies($intermediate)))->find($source);
+        return (new self($index, $consumed, self::currencies($intermediate), $profile))->find($source);
     }
 
     /**
@@ -96,6 +111,7 @@ final class Coverage
         $xpath = new DOMXPath($source);
         // The official field list (and so the field ids) exists for CII only.
         $cii = $source->documentElement?->localName === 'CrossIndustryInvoice';
+        $this->ownPlaces = $cii ? [] : $this->ownPlaces($source, $xpath);
 
         $covered = [];
         foreach ($this->consumed as $node) {
@@ -114,7 +130,7 @@ final class Coverage
 
             $decided[$this->index->key($element)] = true;
 
-            if ($this->isStructural($element) || $this->isRepetition($element, self::value($element), $covered)) {
+            if ($this->isStructural($element) || $this->isFixed($element) || $this->isRepetition($element, self::value($element), $covered)) {
                 continue;
             }
 
@@ -132,6 +148,7 @@ final class Coverage
                 $attributes,
                 $cii ? Labels::ciiId($element) : null,
                 $cii ? self::groups($element) : [],
+                ...$this->ownPlaces[$this->index->key($element)] ?? [],
             );
         }
 
@@ -142,6 +159,7 @@ final class Coverage
                 || isset($decided[$this->index->key($attribute->ownerElement)])
                 || $this->isNoise($attribute)
                 || $this->describesMappedValue($attribute)
+                || $this->isFixed($attribute)
                 || $this->isRepetition($attribute, $attribute->value, $covered)) {
                 continue;
             }
@@ -153,10 +171,66 @@ final class Coverage
                 [],
                 $cii ? Labels::ciiId($attribute) : null,
                 $cii ? self::groups($attribute->ownerElement) : [],
+                ...$this->ownPlaces[$this->index->key($attribute)] ?? [],
             );
         }
 
         return $unmapped;
+    }
+
+    /**
+     * The elements and attributes of a UBL document at the places only the profile it names has (EXTENDED-CTC-FR,
+     * AgID's extension for FatturaPA in Peppol in Italy) with their field - null for one of a fixed value and for "NA"
+     * in place of none - and the number of the item where they belong to one of several of a list an extension holds a
+     * value of (AgID's withholding type and rounding: Tree::linkedItems()).
+     *
+     * @return array<string, array{0: string|null, 1: int|null}> by node key
+     */
+    private function ownPlaces(DOMDocument $source, DOMXPath $xpath): array
+    {
+        $identifier = $xpath->evaluate('string(/*/*[local-name() = "CustomizationID"])');
+        $profile = $this->profile ?? (is_string($identifier) ? TreeReader::named(trim($identifier)) : null);
+        if (! in_array($profile, TreeReader::NAMED_ONLY, true)) {
+            return [];
+        }
+
+        $tree = Tree::of($source->documentElement?->localName === 'CreditNote' ? Syntax::UblCreditNote : Syntax::UblInvoice);
+        $lists = $tree->linkedItems();
+        $counts = [];
+        $highest = [];
+        $items = [];
+        $places = [];
+        (new TreeReader($tree))->read($source, function (DOMElement|DOMAttr $node, string $id, bool $isFixed, ?int $number) use ($tree, $lists, &$counts, &$highest, &$items, &$places): void {
+            // An item of such a list by its place, or by the number in the URI of the extension that holds a value of it.
+            $list = $number !== null ? $tree->linkedAbove($id)[1] ?? null : (in_array($id, $lists, true) ? $id : null);
+            if ($list !== null) {
+                $number ??= $counts[$list] = ($counts[$list] ?? 0) + 1;
+                $highest[$list] = max($highest[$list] ?? 0, $number);
+                $items[$this->index->key($node)] = [$list, $number];
+            }
+
+            $place = $tree->node($id);
+            // A fixed value that is another than the tree's says something: it stays, by its element names.
+            if (array_diff($place['profiles'], TreeReader::NAMED_ONLY) === [] && (! isset($place['fixed']) || $isFixed)) {
+                $item = null;
+                for ($current = $node; $current !== null && $item === null; $current = $current instanceof DOMAttr ? $current->ownerElement : $current->parentNode) {
+                    $item = $items[$this->index->key($current)] ?? null;
+                }
+                $places[$this->index->key($node)] = [$isFixed || self::value($node) === ($place['default'] ?? null) ? null : $tree->field($id), $item];
+            }
+        }, $profile);
+
+        return array_map(static fn(array $place): array => [$place[0], $place[1] !== null && $highest[$place[1][0]] > 1 ? $place[1][1] : null], $places);
+    }
+
+    /**
+     * A fixed value, or none, at a place only the profile of the document has (ownPlaces()).
+     */
+    private function isFixed(DOMNode $node): bool
+    {
+        $key = $this->index->key($node);
+
+        return isset($this->ownPlaces[$key]) && $this->ownPlaces[$key][0] === null;
     }
 
     private function isConsumed(DOMNode $node): bool

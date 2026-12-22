@@ -23,6 +23,11 @@ final readonly class UnmappedValue implements JsonSerializable
      * @param string|null $id field id of the Factur-X / ZUGFeRD field list (CII only), e.g. BT-X-92
      * @param list<string> $groups field ids of the enclosing groups, outermost first (CII only) - they tell
      *                             whose value it is, e.g. BG-X-36 (invoicee) for a postcode
+     * @param string|null $ublField id of the field of the model a value of a UBL document is, where UBL has a place for it
+     *                              in the profile the document names only (EXTENDED-CTC-FR, Peppol in Italy): for its
+     *                              name and type, the place it is shown at stays the one of a value without an id
+     * @param int|null $number the number of the item of the list its field begins with, where the document has several -
+     *                         "Quellensteuer 2 › Art"
      */
     public function __construct(
         public string $path,
@@ -31,10 +36,12 @@ final readonly class UnmappedValue implements JsonSerializable
         public array $attributes = [],
         public ?string $id = null,
         public array $groups = [],
+        public ?string $ublField = null,
+        public ?int $number = null,
     ) {}
 
     /**
-     * Name of the field (de, en, fr, nl, hr, ro) where it has an id - e.g. "Lieferung › Lieferschein › Nummer"
+     * Name of the field in a language of the package where it has an id - e.g. "Lieferung › Lieferschein › Nummer"
      * (Labels::name()) -, otherwise a readable form of the element names ("Contact › Telefax").
      *
      * @param int $skip element names down to the element the value is shown in, e.g. 3 for the seller's block of a CII
@@ -43,9 +50,24 @@ final readonly class UnmappedValue implements JsonSerializable
      */
     public function label(string $language = 'en', int $skip = 0): string
     {
-        $parts = $this->id !== null ? Labels::parts($this->id, $language, $skip) : [];
+        $parts = match (true) {
+            $this->id !== null => Labels::parts($this->id, $language, $skip),
+            $this->ublField !== null => Labels::ublParts($this->ublField, $language, $skip),
+            default => [],
+        };
+        if ($this->number !== null && $this->ublField !== null && $parts !== [] && count($parts) === count(Labels::ublParts($this->ublField, $language))) {
+            $parts[0] .= " $this->number";
+        }
 
         return $parts !== [] ? implode(Labels::SEPARATOR, $parts) : $this->technicalLabel($skip);
+    }
+
+    /**
+     * The semantic data type of the field (Labels::dataType()), null where the value has none.
+     */
+    public function dataType(): ?string
+    {
+        return $this->id !== null ? Labels::dataType($this->id) : ($this->ublField !== null ? Labels::ublDataType($this->ublField) : null);
     }
 
     /**

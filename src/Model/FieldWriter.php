@@ -111,8 +111,18 @@ final class FieldWriter
      */
     private function object(Element $object, MappedObject $mapped, string $path): array
     {
+        // A value at a property its place does not have (a class serves several places: the tax regime is the
+        // seller's, a buyer has none) is refused, not dropped - the preview of the renderers shows what has a place.
+        foreach ($this->preview ? [] : get_object_vars($object) as $name => $value) {
+            if (! isset($mapped->properties[$name]) && ! self::nothing($value)) {
+                $at = $path === '' ? $name : "$path.$name";
+                throw new InvalidArgumentException("$at is no field of " . ($path === '' ? 'the invoice' : $path) . ' - MODEL.md lists the properties of each place.');
+            }
+        }
         $fields = [];
         $continued = [];
+        $given = [];
+        $missing = [];
         foreach ($mapped->properties as $name => $property) {
             $value = $object->$name;
             $at = $path === '' ? $name : "$path.$name";
@@ -121,7 +131,15 @@ final class FieldWriter
                     /** @var list<mixed> $value */
                     $this->values($fields, $property, $value, $at);
                 } else {
+                    $count = count($fields);
                     $this->value($fields, $property->ids, $value, $at);
+                    if (count($fields) > $count) {
+                        $given[(string) array_key_last($fields)] = $at;
+                    } else {
+                        foreach ($property->ids as $id) {
+                            $missing[$this->at($id)] = $at;
+                        }
+                    }
                 }
             } elseif (! $property->list) {
                 /** @var Element $value */
@@ -142,6 +160,7 @@ final class FieldWriter
                 }
             }
         }
+        $this->attributesWithoutValue($given, $missing, $fields);
         foreach ($continued as [$property, $instances, $at]) {
             $node = $this->at((string) $property->node);
             $first = [];
@@ -162,6 +181,52 @@ final class FieldWriter
         }
 
         return $fields;
+    }
+
+    /**
+     * A value of an object that is an attribute of another value of the object, which is not given (the unit of a line
+     * without its quantity): refused by the paths of this object - the fields name it by the first path of each field,
+     * which may be another line.
+     *
+     * @param array<string, string> $given the fields of the values given, with their paths
+     * @param array<string, string> $missing the fields of the values not given, with their paths
+     * @param array<string, mixed> $fields
+     */
+    private function attributesWithoutValue(array $given, array $missing, array $fields): void
+    {
+        foreach ($given as $id => $at) {
+            $node = $this->tree->node($id);
+            $owner = $node['parent'];
+            if (! str_starts_with($node['name'], '@') || $owner === null || ! isset($missing[$owner]) || array_key_exists($owner, $fields)) {
+                continue;
+            }
+            // as the fields judge it (Fields::prune()): a value element that is no attribute and no codec
+            $value = $this->tree->node($owner);
+            if ($this->tree->isLeaf($owner) && ! str_starts_with($value['name'], '@') && ! isset($value['codec'])) {
+                throw new InvalidArgumentException("$at ($id) goes with a value of {$missing[$owner]} ($owner), which is not given.");
+            }
+        }
+    }
+
+    /**
+     * Whether a value of the model holds nothing: null, an empty text, an empty list, an object without a value.
+     */
+    private static function nothing(mixed $value): bool
+    {
+        if ($value instanceof Element) {
+            return $value->isEmpty();
+        }
+        if (is_array($value)) {
+            foreach ($value as $item) {
+                if (! self::nothing($item)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return $value === null || $value === '';
     }
 
     /**
@@ -348,6 +413,16 @@ final class FieldWriter
      */
     private function field(array $ids, string $path): string
     {
+        // Of several fields of the syntax the one of the profile: AgID's extension places the name of the invoicer
+        // elsewhere than EXTENDED-CTC-FR.
+        foreach ($ids as $id) {
+            $id = $this->at($id);
+            if ($this->tree->has($id) && in_array($this->profile, $this->tree->node($id)['profiles'], true)) {
+                $this->check($id, $path);
+
+                return $id;
+            }
+        }
         foreach ($ids as $id) {
             $id = $this->at($id);
             if ($this->tree->has($id)) {

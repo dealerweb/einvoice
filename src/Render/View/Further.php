@@ -9,7 +9,8 @@ use Dealerweb\EInvoice\UnmappedValue;
 
 /**
  * "Further information": the unmapped values without a place of their own, under the title of the block they
- * belong to ("Verkäufer", "Pos. 1") or, where they belong to none, under the name of their group.
+ * belong to ("Verkäufer", "Pos. 1") or, where they belong to none, under the name of their group - those of neither
+ * first, right below the heading, where no title above them claims them.
  *
  * @internal
  */
@@ -25,6 +26,7 @@ final class Further extends Section
             $groups[$key . "\0" . $this->parentPath($value)][] = [$key, $value];
         }
 
+        $untitled = [];
         $sections = [];
         foreach ($groups as $group) {
             $key = $group[0][0];
@@ -38,6 +40,10 @@ final class Further extends Section
                 $title = $this->blockTitle($key);
                 $rows = $this->extraRows($values, $this->extras->depth($key));
             }
+            if ($title === null) {
+                array_push($untitled, ...$rows);
+                continue;
+            }
             $last = count($sections) - 1;
 
             if ($last >= 0 && $sections[$last]['title'] === $title) {
@@ -47,7 +53,7 @@ final class Further extends Section
             }
         }
 
-        return $sections;
+        return $untitled === [] ? $sections : [['title' => null, 'rows' => $untitled], ...$sections];
     }
 
     /**

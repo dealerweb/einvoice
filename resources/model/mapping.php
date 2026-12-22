@@ -1,10 +1,12 @@
 <?php
 
 /**
- * The invoice model with readable names: every field of EN 16931, of the XRechnung extension and of ZUGFeRD /
- * Factur-X EXTENDED by the path a user gives it ($invoice->buyer->address->city) and the id of the Factur-X field
- * list it stands for. The classes in src/Model and the documentation MODEL.md are generated from it; at run time
- * Model\Mapping reads it (writing and reading).
+ * The invoice model with readable names: every field of EN 16931, of the XRechnung extension, of ZUGFeRD / Factur-X
+ * EXTENDED and of AgID's extension for FatturaPA (Peppol in Italy, UBL) by the path a user gives it
+ * ($invoice->buyer->address->city) and the id of the Factur-X field list it stands for - for a field of AgID's
+ * extension that EXTENDED does not have, the number of its field in FatturaPA ("IT-2.1.1.1", resources/model/ubl.php).
+ * The classes in src/Model and the documentation MODEL.md are generated from it; at run time Model\Mapping reads it
+ * (writing and reading).
  *
  * Notation: a key is a property; "name[]" is a list; a value is the field id, a list of ids where one property covers
  * several fields, or an array for an object. In an object, "@type" names its class, "@group" the group id(s) of the
@@ -25,12 +27,13 @@ declare(strict_types=1);
 
 /**
  * A postal address (EN 16931: BG-5, BG-8, BG-12, BG-15) - the ids in the order of the field list: post code, line 1,
- * line 2, line 3, city, country, subdivision.
+ * line 2, line 3, city, country, subdivision - null for a line the address has no field of (the permanent
+ * establishment of Peppol in Italy).
  *
- * @param list<string> $ids
+ * @param list<string|null> $ids
  * @return array<string, mixed>
  */
-$address = static fn(string $group, array $ids): array => [
+$address = static fn(string $group, array $ids): array => array_filter([
     '@type' => 'Address',
     '@group' => $group,
     'line1' => $ids[1],
@@ -40,7 +43,7 @@ $address = static fn(string $group, array $ids): array => [
     'city' => $ids[4],
     'subdivision' => $ids[6],
     'country' => $ids[5],
-];
+], static fn(?string $item): bool => $item !== null);
 
 /** Seven consecutive ids of the EXTENDED field list, in the order of $address. */
 $addressX = static fn(string $group, int $first): array => $address($group, array_map(static fn(int $n): string => "BT-X-$n", range($first, $first + 6)));
@@ -159,6 +162,19 @@ $paymentCondition = static fn(string $group, array $ids): array => [
 $tax = static fn(string $group, array $ids): array => ['@type' => 'Tax', '@group' => $group] + $ids;
 
 /**
+ * A natural person by name (Peppol in Italy: FatturaPA Nome and Cognome, UBL cac:Person) - of the carrier also the
+ * number of the driving licence (FatturaPA NumeroLicenzaGuida).
+ *
+ * @return array<string, mixed>
+ */
+$person = static fn(string $firstName, string $familyName, ?string $drivingLicence = null): array => array_filter([
+    '@type' => 'Person',
+    'firstName' => $firstName,
+    'familyName' => $familyName,
+    'drivingLicence' => $drivingLicence,
+], static fn(?string $item): bool => $item !== null);
+
+/**
  * An EXTENDED party of the usual shape, by the numbers of its fields BT-X-n: id and global id (its scheme n-0), name,
  * role, registration (its scheme n-0), trading name, legal address, contact, address, electronic address (its scheme
  * n-0), VAT identifier.
@@ -194,6 +210,9 @@ $seller = $party('BG-4', [
     'contact' => $contact('BG-6', ['BT-41', 'BT-41-0', 'BT-X-317', 'BT-42', 'BT-X-107', 'BT-43']),
     'roleCode' => 'BT-X-543',
     'legalAddress' => $addressX('BG-X-14', 100),
+    // Peppol in Italy
+    'taxRegime' => 'IT-1.2.1.8',
+    'permanentEstablishment' => $address('IT-1.2.3', ['IT-1.2.3.3', 'IT-1.2.3.1', null, null, 'IT-1.2.3.4', 'IT-1.2.3.6', 'IT-1.2.3.5']),
 ]);
 
 $buyer = $party('BG-7', [
@@ -208,6 +227,8 @@ $buyer = $party('BG-7', [
     'contact' => $contact('BG-9', ['BT-56', 'BT-56-0', 'BT-X-318', 'BT-57', 'BT-X-115', 'BT-58']),
     'roleCode' => 'BT-X-544',
     'legalAddress' => $addressX('BG-X-15', 108),
+    // Peppol in Italy
+    'permanentEstablishment' => $address('IT-1.4.3', ['IT-1.4.3.3', 'IT-1.4.3.1', null, null, 'IT-1.4.3.4', 'IT-1.4.3.6', 'IT-1.4.3.5']),
 ]);
 
 $payee = $party('BG-10', [
@@ -462,12 +483,15 @@ $line = [
         'includedTax' => $tax('BG-X-4', ['category' => 'BT-X-40', 'rate' => 'BT-X-42', 'amount' => 'BT-X-37', 'exemptionReason' => 'BT-X-39', 'exemptionReasonCode' => 'BT-X-41']),
     ],
     'additionalPrecedingInvoices[]' => ['@note' => ['en' => 'More preceding invoices of the line - the first is `precedingInvoice`.', 'de' => 'Weitere vorausgegangene Rechnungen der Position - die erste ist `precedingInvoice`.']] + $reference('BG-X-48', 'BT-X-331', 'BT-X-333', 'BT-X-540', 'BT-X-332'),
+    // Peppol in Italy: any number of despatch advices of a line (AgID's extension)
+    'additionalDespatchAdvices[]' => ['@note' => ['en' => 'More despatch advices of the line (Peppol in Italy) - the first is `despatchAdvice`.', 'de' => 'Weitere Lieferscheine der Position (Peppol in Italien) - der erste ist `despatchAdvice`.']] + $reference('BG-X-13', 'BT-X-86', 'BT-X-88', 'BT-X-87'),
 ];
 
 // ---------------------------------------------------------------- the invoice
 
-$earlyPaymentDiscount = $paymentCondition('BG-X-44', ['BT-X-282', 'BT-X-283', 'BT-X-284', 'BT-X-285', 'BT-X-286', 'BT-X-287']);
-$latePaymentPenalty = $paymentCondition('BG-X-43', ['BT-X-276', 'BT-X-277', 'BT-X-278', 'BT-X-279', 'BT-X-280', 'BT-X-281']);
+// With the last day of the discount and the first of the penalty that FatturaPA gives (Peppol in Italy).
+$earlyPaymentDiscount = $paymentCondition('BG-X-44', ['BT-X-282', 'BT-X-283', 'BT-X-284', 'BT-X-285', 'BT-X-286', 'BT-X-287']) + ['endDate' => 'IT-2.4.2.18'];
+$latePaymentPenalty = $paymentCondition('BG-X-43', ['BT-X-276', 'BT-X-277', 'BT-X-278', 'BT-X-279', 'BT-X-280', 'BT-X-281']) + ['startDate' => 'IT-2.4.2.20'];
 
 return [
     '@type' => 'Invoice',
@@ -508,6 +532,26 @@ return [
         'transportModeCodes[]' => 'BT-X-152',
         'ultimateShipTo' => $partyX('BG-X-27', 162, 163, 164, 551, 165, 166, 'BG-X-68', 440, 'BG-X-28', [167, 168, 322, 169, 170, 171], 'BG-X-29', 172, 179, 180),
         'shipFrom' => $partyX('BG-X-30', 181, 182, 183, 552, 184, 185, 'BG-X-69', 447, 'BG-X-31', [186, 187, 323, 188, 189, 190], 'BG-X-32', 191, 198, 199),
+        // Peppol in Italy (AgID's extension for FatturaPA): the carrier, the despatch and the shipment
+        'carrier' => $party('IT-2.1.9.1', [
+            'name' => 'IT-2.1.9.1.3.1',
+            'identifiers[]' => ['IT-2.1.9.1.2', 'IT-2.1.9.1.2-1'],
+            'vatId' => 'IT-2.1.9.1.1',
+            'person' => $person('IT-2.1.9.1.3.2', 'IT-2.1.9.1.3.3', 'IT-2.1.9.1.4'),
+        ]),
+        'transportReason' => 'IT-2.1.9.3',
+        'pickupDate' => 'IT-2.1.9.9',
+        'pickupTime' => 'IT-2.1.9.9-1',
+        'transportStartDate' => 'IT-2.1.9.10',
+        'shipmentId' => 'IT-2.1.9-0',
+        'grossWeight' => 'IT-2.1.9.7',
+        'grossWeightUnit' => 'IT-2.1.9.7-1',
+        'netWeight' => 'IT-2.1.9.8',
+        'netWeightUnit' => 'IT-2.1.9.8-1',
+        'packageCount' => 'IT-2.1.9.4',
+        'packageCountUnit' => 'IT-2.1.9.4-1',
+        'goodsDescription' => 'IT-2.1.9.5',
+        'transportMeans' => 'IT-2.1.9.2',
     ],
     'invoicingPeriod' => ['@type' => 'Period', '@group' => 'BG-14', 'startDate' => 'BT-73', 'endDate' => 'BT-74', 'description' => 'BT-X-264'],
     'paymentMeans[]' => [
@@ -551,6 +595,8 @@ return [
         'paidAmount' => 'BT-113',
         'roundingAmount' => 'BT-114',
         'dueAmount' => 'BT-115',
+        // Peppol in Italy
+        'withholdingTaxAmount' => 'IT-2.1.1.5-0',
     ],
     'vatBreakdown[]' => [
         '@type' => 'VatBreakdown',
@@ -564,6 +610,8 @@ return [
         'lineTotalBasisAmount' => 'BT-X-262',
         'allowanceChargeBasisAmount' => 'BT-X-263',
         'taxableAmountIncludingVat' => 'BT-X-629',
+        // Peppol in Italy
+        'rounding' => 'IT-2.2.2.4',
     ],
     'attachments[]' => [
         '@type' => 'Attachment',
@@ -615,11 +663,13 @@ return [
         'latePaymentPenalty' => $latePaymentPenalty,
         'payee' => $paymentTermsPayee,
     ],
-    'buyerTaxRepresentative' => $partyX('BG-X-54', 364, 365, 362, 546, 366, 363, 'BG-X-57', 382, 'BG-X-55', [369, 370, 371, 372, 373, 374], 'BG-X-56', 375, 368, 367),
+    'buyerTaxRepresentative' => [...$partyX('BG-X-54', 364, 365, 362, 546, 366, 363, 'BG-X-57', 382, 'BG-X-55', [369, 370, 371, 372, 373, 374], 'BG-X-56', 375, 368, 367), 'person' => $person('IT-1.4.4.3', 'IT-1.4.4.4')],
     'salesAgent' => $partyX('BG-X-49', 337, 338, 335, 545, 339, 336, 'BG-X-53', 355, 'BG-X-51', [342, 343, 347, 344, 345, 346], 'BG-X-52', 348, 341, 340),
     'buyerAgent' => $partyX('BG-X-62', 408, 409, 406, 549, 410, 407, 'BG-X-66', 426, 'BG-X-64', [413, 414, 415, 416, 417, 418], 'BG-X-65', 419, 412, 411),
     'productEndUser' => $partyX('BG-X-18', 126, 127, 128, 548, 129, 130, 'BG-X-60', 396, 'BG-X-20', [131, 132, 320, 133, 134, 135], 'BG-X-21', 136, 143, 144),
-    'invoicer' => $partyX('BG-X-33', 205, 206, 207, 553, 208, 209, 'BG-X-70', 454, 'BG-X-34', [210, 211, 324, 212, 213, 214], 'BG-X-35', 215, 222, 223),
+    // Peppol in Italy: the invoicer is the third party that issues the invoice for the seller, its name has a field of
+    // AgID's extension
+    'invoicer' => [...$partyX('BG-X-33', 205, 206, 207, 553, 208, 209, 'BG-X-70', 454, 'BG-X-34', [210, 211, 324, 212, 213, 214], 'BG-X-35', 215, 222, 223), 'name' => ['BT-X-207', 'IT-1.5.1.3.1'], 'person' => $person('IT-1.5.1.3.2', 'IT-1.5.1.3.3')],
     'invoicee' => $partyX('BG-X-36', 224, 225, 226, 554, 227, 228, 'BG-X-71', 461, 'BG-X-37', [229, 230, 325, 231, 232, 233], 'BG-X-38', 234, 241, 242),
     'payer' => $partyX('BG-X-73', 478, 479, 476, 483, 480, 477, 'BG-X-76', 497, 'BG-X-74', [484, 485, 486, 487, 488, 489], 'BG-X-75', 490, 482, 481),
     'quotation' => $reference('BG-X-61', 'BT-X-403', 'BT-X-404'),
@@ -641,5 +691,33 @@ return [
         'date' => 'BT-X-292',
         'taxes[]' => $tax('BG-X-46', ['category' => 'BT-X-296', 'rate' => 'BT-X-298', 'amount' => 'BT-X-293', 'exemptionReason' => 'BT-X-295', 'exemptionReasonCode' => 'BT-X-297']),
         'precedingInvoice' => $reference('BG-X-85', 'BT-X-558', 'BT-X-560', null, 'BT-X-559'),
+    ],
+    // Peppol in Italy: AgID's extension for FatturaPA
+    'issuingSystem' => 'IT-0',
+    'issuerCode' => 'IT-1.6',
+    'fatturaPaDocumentType' => 'IT-2.1.1.1',
+    'article73' => 'IT-2.1.1.12',
+    'withholdingTaxes[]' => [
+        '@type' => 'WithholdingTax',
+        '@group' => 'IT-2.1.1.5',
+        'typeCode' => 'IT-2.1.1.5.1',
+        'rate' => 'IT-2.1.1.5.3',
+        'taxableAmount' => 'IT-2.1.1.5-1',
+        'amount' => 'IT-2.1.1.5.2',
+        'paymentReasonCode' => 'IT-2.1.1.5.4',
+    ],
+    'grossTotalAllowances[]' => $allowanceCharge('IT-2.1.1.8-SC', ['amount' => 'IT-2.1.1.8.3-SC', 'percentage' => 'IT-2.1.1.8.2-SC']),
+    'grossTotalCharges[]' => $allowanceCharge('IT-2.1.1.8-MG', ['amount' => 'IT-2.1.1.8.3-MG', 'percentage' => 'IT-2.1.1.8.2-MG']),
+    // the main invoice with the document itself or where it is found, as AgID's rules ask (BR-IT-360)
+    'mainInvoice' => [
+        '@type' => 'Attachment',
+        '@group' => 'IT-2.1.10',
+        'id' => 'IT-2.1.10.1',
+        'description' => 'IT-2.1.10-1',
+        'url' => 'IT-2.1.10-3',
+        'base64' => 'IT-2.1.10-2',
+        'mimeCode' => 'IT-2.1.10-2-1',
+        'filename' => 'IT-2.1.10-2-2',
+        'date' => 'IT-2.1.10.2',
     ],
 ];

@@ -6,15 +6,16 @@
 [![License](https://img.shields.io/packagist/l/dealerweb/einvoice)](https://github.com/dealerweb/einvoice/blob/main/LICENSE)
 
 **E-invoicing in pure PHP** - validator, viewer and generator for the electronic invoices of EN 16931 (in Germany:
-E-Rechnung): XRechnung, ZUGFeRD / Factur-X, Peppol BIS Billing 3.0, RO e-Factura of Romania, NLCIUS of the
-Netherlands and EXTENDED-CTC-FR of the French e-invoicing reform, in UBL and CII, as XML or as ZUGFeRD / Factur-X PDF.
+E-Rechnung): XRechnung, ZUGFeRD / Factur-X, Peppol BIS Billing 3.0 - in Italy with the rules of AgID -, RO e-Factura
+of Romania, NLCIUS of the Netherlands and EXTENDED-CTC-FR of the French e-invoicing reform, in UBL and CII, as XML or as
+ZUGFeRD / Factur-X PDF; FatturaPA, the format of the Italian SdI, is read and checked against its schema.
 With the verdicts of the official validators - no Java, no XSLT processor.
 
-- **Read** an XML invoice or a ZUGFeRD / Factur-X PDF into one model, every field under a readable name:
-  `$invoice->buyer->address->city`.
+- **Read** an XML invoice - also FatturaPA, also signed (.p7m) - or a ZUGFeRD / Factur-X PDF into one model, every
+  field under a readable name: `$invoice->buyer->address->city`.
 - **Check** it with the rules of its format, with the verdicts of the official validators - and whether the pages of a
   PDF show what its XML says.
-- **Show** it as a readable PDF or HTML page in German, English, French, Dutch, Croatian or Romanian.
+- **Show** it as a readable PDF or HTML page in German, English, French, Dutch, Croatian, Romanian or Italian.
 - **Create** the XML of XRechnung, ZUGFeRD / Factur-X, EN 16931, Peppol BIS, RO e-Factura, NLCIUS and
   EXTENDED-CTC-FR and the ZUGFeRD / Factur-X PDF (PDF/A-3), from your own PDF or without one - checked before it is
   returned.
@@ -33,13 +34,16 @@ Every format is read, checked and shown; the last column writes it.
 | ZUGFeRD 2.x / Factur-X: MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED | CII, as XML or PDF | the rules of FeRD for the profile, of the release that applies on the day - EN 16931 in the XML of a PDF; as XML of its own it is checked as EN 16931 (next row) | `toPdf(Profile::En16931, pdf: $yourPdf)` |
 | EN 16931 | UBL, CII | the rules of CEN, as the KoSIT validator applies them | `toXml(Profile::Core)` |
 | Peppol BIS Billing 3.0 | UBL, CII | the rules of the release in force on the day - an own implementation with the verdicts of the official ones | `toXml(Profile::Peppol)` |
+| Peppol BIS Billing 3.0 in Italy, with AgID's extension for FatturaPA | UBL | the rules of AgID, as its validation applies them: its versions of the rules of CEN and of Peppol, the Italian CIUS and the extension for FatturaPA | `toXml(Profile::PeppolIt)` |
 | RO e-Factura of Romania (CIUS-RO) | UBL | the rules of the Romanian Ministry of Finance, as its validator applies them | `toXml(Profile::CiusRo)` |
 | NLCIUS of the Netherlands (SI-UBL 2.0, NLCIUS-CII) | UBL, CII | the rules of the Nederlandse Peppol Autoriteit of the release in effect on the day | `toXml(Profile::NlCius)` |
 | The French e-invoicing reform (EXTENDED-CTC-FR, the rules BR-FR) | UBL, CII | the rules of FNFE-MPE | `toXml(Profile::ExtendedCtcFr)` |
 | Another specification of EN 16931 (Peppol BIS Self-Billing, another CIUS) | UBL, CII | the rules of CEN | - |
+| FatturaPA of the Italian SdI: the ordinary invoice (FPA12, FPR12); the simplified one (FSM10) is checked only | FatturaPA, also signed (.p7m) | the schema of the Agenzia delle Entrate of the release the SdI takes on the day - not the checks of the SdI | - |
 
 Every call, also of the other profiles of ZUGFeRD / Factur-X and of XRechnung in a PDF:
-[Creating an invoice](guide/creating.md).
+[Creating an invoice](guide/creating.md). An invoice read from FatturaPA has the fields of Peppol BIS in Italy and can
+be written as that, with what Peppol asks for beyond FatturaPA: [Reading an invoice](guide/reading.md#fatturapa).
 
 ## Installation
 
@@ -75,7 +79,7 @@ $report->scenario();                              // "ZUGFeRD / Factur-X EN 1693
 // compare: what the pages of the PDF do not show of the invoice - another amount, another account
 $invoice->compareWithPdf(file_get_contents('zugferd.pdf'))->differences();   // [] - nothing is missing
 
-// show: a readable page in de, en, fr, nl, hr or ro
+// show: a readable page in de, en, fr, nl, hr, ro or it
 $html = (new HtmlRenderer('de'))->render($invoice);
 
 // create: built with the same names, written in the format its recipient needs
@@ -90,12 +94,13 @@ $pdf = $invoice->toPdf(Profile::En16931, pdf: $yourPdf);   // ZUGFeRD / Factur-X
 ## Documentation
 
 - [Reading an invoice](guide/reading.md) - XML and PDF, the model, what a document holds beyond it, attachments, the
-  key facts for capturing it, the text of a PDF.
+  key facts for capturing it, the text of a PDF, FatturaPA.
 - [Creating an invoice](guide/creating.md) - every format and its call, building the invoice, what is calculated,
   checked and added, the ZUGFeRD / Factur-X PDF, writing by the ids of the fields.
-- [Checking an invoice](guide/checking.md) - which rules apply to which document, Peppol, the French reform,
-  RO e-Factura and NLCIUS, the report, comparing the pages of a PDF with the invoice, how the verdicts are proven.
-- [Showing an invoice](guide/showing.md) - the PDF and HTML page, the names of fields and codes in six languages.
+- [Checking an invoice](guide/checking.md) - which rules apply to which document, Peppol, Peppol in Italy, the
+  French reform, RO e-Factura, NLCIUS and FatturaPA, the report, comparing the pages of a PDF with the invoice, how the
+  verdicts are proven.
+- [Showing an invoice](guide/showing.md) - the PDF and HTML page, the names of fields and codes in seven languages.
 - [Errors](guide/errors.md) - what reading, writing and checking throw or report.
 - [How it works](guide/how-it-works.md) - the official mapping and rules compiled to PHP, secure parsing, the PDF
   layer, the names of fields and codes.
@@ -110,8 +115,11 @@ $pdf = $invoice->toPdf(Profile::En16931, pdf: $yourPdf);   // ZUGFeRD / Factur-X
   ([The PDF around the XML](guide/checking.md#the-pdf-around-the-xml)). Whether a PDF is PDF/A-3 says a PDF validator
   such as veraPDF. Nor does the package turn a PDF into PDF/A.
 - **No own rules of other specifications:** another CIUS of EN 16931 (Peppol BIS Self-Billing, a national one) is
-  checked against EN 16931 itself - the rules of XRechnung, Peppol, the French reform, RO e-Factura and NLCIUS are
-  included.
+  checked against EN 16931 itself - the rules of XRechnung, Peppol, AgID for Peppol in Italy, the French reform,
+  RO e-Factura and NLCIUS are included.
+- **No checks of the SdI, no FatturaPA written:** FatturaPA is checked against its schema - the checks of the SdI are
+  published as a table only, and some need the SdI's own data (whether a VAT number exists, whether a file was sent
+  before). An invoice read from FatturaPA is written as Peppol BIS in Italy, not as FatturaPA.
 
 ## Versioning
 
@@ -147,8 +155,13 @@ Third-party material keeps its own license - see [`NOTICE`](NOTICE):
 - the rules of NLCIUS of the Nederlandse Peppol Autoriteit (`resources/netherlands`, compiled into
   `resources/compiled/validation/nlcius-*.php`: MIT License, the rules of EN 16931 and of NLCIUS-CII in them European
   Union Public Licence 1.2),
-- the names of Unicode CLDR in the code lists (Unicode License V3) and the sRGB colour profile (`resources/icc`,
-  CC0 1.0).
+- the rules of AgID for Peppol BIS Billing 3.0 in Italy (`resources/italy`, compiled into
+  `resources/compiled/validation/agid-*.php`: its version of the rules of EN 16931 European Union Public Licence 1.2,
+  the others the package's own implementation under the MIT License),
+- the schemas of FatturaPA of the Agenzia delle Entrate (`resources/fatturapa`, open data under Art. 52(2) of the
+  Codice dell'Amministrazione Digitale),
+- the names of Unicode CLDR in the code lists and the categories, blocks and case variants of the Unicode Character
+  Database for regular expressions (Unicode License V3), and the sRGB colour profile (`resources/icc`, CC0 1.0).
 
 The PDF output uses dompdf (LGPL-2.1) and the libraries it needs (LGPL and MIT); Composer installs them as separate
 packages, they are not part of this package.

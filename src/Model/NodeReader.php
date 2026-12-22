@@ -87,7 +87,9 @@ final class NodeReader
             $key = $this->mapping->alternativeOf($node->id);
             if (! str_starts_with($name, '@') && ! ($row['virtual'] ?? false) && ($row['max'] !== 1 || isset($this->elements()[$key]))) {
                 $counts[$key] = ($counts[$key] ?? 0) + 1;
-                $nodeChain[] = [$key, $counts[$key] - 1];
+                // An extension of UBL that holds a value of an item of a list elsewhere stands for that item (AgID's
+                // withholding type for the withholding its URI numbers).
+                $nodeChain[] = isset($row['linked']) && $node->number !== null ? [$row['linked'], $node->number - 1] : [$key, $counts[$key] - 1];
                 $nodePath .= "[{$counts[$key]}]";
             }
             $placed = true;

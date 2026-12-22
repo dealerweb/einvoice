@@ -117,10 +117,10 @@ final class ViewBuilder
             ],
             'end' => [
                 'readingAid' => $texts->get('footer.reading_aid'),
-                'format' => $texts->get('footer.format', [
+                'format' => $texts->get('footer.format', $this->invoice->fatturaPa() === null ? [
                     'specification' => $this->invoice->specification()->name() ?: '-',
                     'syntax' => self::SYNTAX_NAMES[$this->invoice->syntax()->value],
-                ]),
+                ] : ['specification' => $this->invoice->fatturaPa(), 'syntax' => 'FatturaPA']),
                 'standard' => $texts->get('footer.standard'),
             ],
         ];

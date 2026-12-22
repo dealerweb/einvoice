@@ -7,7 +7,7 @@ namespace Dealerweb\EInvoice\Render\View;
 use Dealerweb\EInvoice\CodeList;
 use Dealerweb\EInvoice\CodeLists;
 use Dealerweb\EInvoice\Document;
-use Dealerweb\EInvoice\Labels;
+use Dealerweb\EInvoice\Model\Attachment;
 use Dealerweb\EInvoice\ModelValues;
 use Dealerweb\EInvoice\Render\Decimal;
 use Dealerweb\EInvoice\Render\Format;
@@ -28,7 +28,7 @@ abstract class Section
     /** Longest name of a scheme that still serves as label of a row; longer ones follow the value. */
     private const MAX_LABEL = 24;
 
-    /** Data types of fields (Labels::dataType()) whose values are numbers. */
+    /** Data types of fields (UnmappedValue::dataType()) whose values are numbers. */
     private const NUMBER_TYPES = ['Amount', 'Unit Price Amount', 'Quantity', 'Percentage', 'Rate'];
 
     protected readonly Document $invoice;
@@ -466,6 +466,21 @@ abstract class Section
         return [null, $value . ' (' . $short . ')'];
     }
 
+    /**
+     * An attached file in one line: "invoice.pdf, PDF, 20 KB" - what is known of it, null for nothing.
+     */
+    protected function fileText(Attachment $file): ?string
+    {
+        $size = $file->size();
+        $parts = array_filter([
+            $file->filename,
+            $file->mimeCode === null ? null : $this->codeName(CodeList::MimeType, $file->mimeCode),
+            $size === null ? null : $this->format->size($size),
+        ]);
+
+        return $parts === [] ? null : implode(', ', $parts);
+    }
+
     private function schemeName(string $scheme): string
     {
         return $this->shortName(CodeLists::name(CodeList::IdentifierScheme, $scheme, $this->language)
@@ -592,12 +607,12 @@ abstract class Section
     }
 
     /**
-     * Whether an unmapped value is a number: by the data type of its field where the field list knows it (CII),
-     * otherwise by its text - an identifier like "12.50" of a batch stays as written.
+     * Whether an unmapped value is a number: by the data type of its field where it is known, otherwise by its text -
+     * an identifier like "12.50" of a batch stays as written.
      */
     private function isNumber(UnmappedValue $value): bool
     {
-        $type = $value->id === null ? null : Labels::dataType($value->id);
+        $type = $value->dataType();
 
         return $type === null || in_array($type, self::NUMBER_TYPES, true);
     }
@@ -616,6 +631,13 @@ abstract class Section
             unset($attributes['currencyID']);
         } elseif (in_array($last, ['DateTimeString', 'DateString'], true)) {
             $text = $this->extensionDate($text);
+        } elseif ($value->ublField !== null && $value->dataType() === 'Date') {
+            // xsd:date may carry a time zone: the day as written, as the model reads it
+            $text = $this->format->date(preg_replace('/^(\d{4}-\d{2}-\d{2})(?:Z|[+-]\d{2}:\d{2})$/', '$1', $text) ?? $text);
+        } elseif ($value->ublField !== null && $value->dataType() === 'Binary Object') {
+            // the file as among the attachments, not its base64 text
+            $text = $this->fileText(new Attachment(base64: $value->value, mimeCode: $attributes['mimeCode'] ?? null, filename: $attributes['filename'] ?? null)) ?? $text;
+            unset($attributes['filename'], $attributes['mimeCode']);
         } elseif (Decimal::isDecimal($text) && $this->isNumber($value)) {
             $text = $this->format->number($text, Decimal::places($text));
         }

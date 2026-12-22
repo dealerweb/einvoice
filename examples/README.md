@@ -31,6 +31,7 @@ together.
 | `create/peppol-cii.php` | Peppol BIS Billing 3.0 in CII |
 | `create/ro-efactura.php` | RO e-Factura of Romania (CIUS-RO) in UBL - with the county of a Romanian address and the fiscal codes (CUI) |
 | `create/nlcius.php` | NLCIUS of the Netherlands (SI-UBL 2.0) in UBL - with the numbers of the Chamber of Commerce (KVK) |
+| `create/peppol-italy.php` | Peppol BIS Billing 3.0 in Italy (AgID) in UBL - with the document type of FatturaPA, the tax regime and a withholding tax |
 | `create/extended-ctc-fr.php` | EXTENDED-CTC-FR of the French e-invoicing reform in CII and UBL - with the framework of invoicing, the SIREN and the mandatory notes |
 | `create/from-an-array.php` | an invoice from an array with the names of the model - and as JSON |
 | `create/by-field-ids.php` | an invoice by the ids of the fields (BT-1, BG-4 ...), without the validator, and the PDF of its XML |
@@ -43,6 +44,7 @@ together.
 | `read/read-a-zugferd-pdf.php` | a ZUGFeRD / Factur-X PDF read, with the fields only EXTENDED has, and its XML as embedded |
 | `read/read-every-input-file.php` | every example file read, its key facts on one line |
 | `read/read-the-text-of-a-pdf.php` | the text on the pages of a PDF, line by line with its columns |
+| `read/read-fatturapa.php` | an invoice of FatturaPA, the format of the Italian SdI, read and checked - and written as Peppol BIS in Italy |
 | `check/check-a-file.php` | the report of the validator for one file: verdict, profile, rules, messages |
 | `check/check-every-input-file.php` | every example file checked, one line each |
 | `check/check-an-invalid-invoice.php` | an invalid invoice: the rules it breaks, where, and the report as JSON |
@@ -52,11 +54,11 @@ together.
 | `convert/zugferd-pdf-to-xrechnung.php` | a ZUGFeRD / Factur-X PDF written as XRechnung in CII and UBL |
 | `convert/ubl-to-cii.php` | UBL written as CII, and CII as UBL |
 | `convert/xml-into-your-pdf.php` | an XML you already have embedded into your PDF, exactly as it is |
-| `show/show-as-html.php` | an invoice as HTML page to read, in German, English, French, Dutch, Croatian and Romanian |
-| `show/show-as-pdf.php` | an invoice as PDF to read, in German, English, French, Dutch, Croatian and Romanian |
+| `show/show-as-html.php` | an invoice as HTML page to read, in German, English, French, Dutch, Croatian, Romanian and Italian |
+| `show/show-as-pdf.php` | an invoice as PDF to read, in German, English, French, Dutch, Croatian, Romanian and Italian |
 | `attachments/attach-files.php` | a file and the address of a document attached to an invoice |
 | `attachments/save-attachments.php` | the attachments of an invoice saved, under safe names |
-| `more/names-and-codes.php` | the names of fields and code values in German, English, French, Dutch, Croatian and Romanian |
+| `more/names-and-codes.php` | the names of fields and code values in German, English, French, Dutch, Croatian, Romanian and Italian |
 | `more/errors.php` | what is thrown when reading or writing fails, and what it says |
 
 ## Example files
@@ -82,8 +84,11 @@ together.
 | `input/peppol-cii.xml` | Peppol BIS Billing 3.0 in CII |
 | `input/ro-efactura.xml` | RO e-Factura of Romania (CIUS-RO) in UBL |
 | `input/nlcius.xml` | NLCIUS of the Netherlands (SI-UBL 2.0) in UBL |
+| `input/peppol-italy.xml` | Peppol BIS Billing 3.0 in Italy (AgID) in UBL |
 | `input/extended-ctc-fr-cii.xml` | EXTENDED-CTC-FR of the French e-invoicing reform in CII |
 | `input/extended-ctc-fr-ubl.xml` | EXTENDED-CTC-FR of the French e-invoicing reform in UBL |
+| `input/fatturapa.xml` | FatturaPA, the format of the Italian SdI - an invoice between two companies in Italy |
 | `input/invalid-xrechnung.xml` | an XRechnung without the name of the seller - invalid on purpose |
 
-The invoice files are written by the scripts in `create/` and `attachments/` themselves.
+The invoice files are written by the scripts in `create/` and `attachments/` themselves - but `fatturapa.xml`: the
+package reads FatturaPA, it does not write it.

@@ -15,10 +15,11 @@ $report = (new Validator(frenchRules: true))->validate($xml); // with the French
 $report = (new Validator(peppolRelease: '3.1.0'))->validate($xml); // Peppol BIS with a release given instead of the one in force (below)
 $report = (new Validator(nlciusRelease: '2026-11-27'))->validate($xml); // NLCIUS likewise (below)
 $report = (new Validator(facturXRelease: '1.10.0'))->validate($xml); // ZUGFeRD / Factur-X likewise (below)
+$report = (new Validator(fatturaPaRelease: '1.2.4'))->validate($xml); // FatturaPA likewise (below)
 
-$report->isValid();        // meets its profile: no message is an error (the KoSIT validator's "accept")
+$report->isValid();        // meets its profile - FatturaPA its schema: no message is an error (KoSIT's "accept")
 $report->isEInvoice();     // valid and an invoice in the sense of EN 16931 - ZUGFeRD MINIMUM and BASIC WL are not
-$report->profile();        // Profile::XRechnung, Profile::Extended, ... - null when no rules apply
+$report->profile();        // Profile::XRechnung, Profile::Extended, ... - null when no rules apply and for FatturaPA
 $report->scenario();       // e.g. "EN16931 XRechnung (UBL Invoice)", "ZUGFeRD / Factur-X EXTENDED (Factur-X 1.10.0)"
 $report->ruleSets();       // e.g. ["en16931-ubl", "xrechnung-ubl"] - empty when the schema already failed
 
@@ -38,6 +39,8 @@ Of a ZUGFeRD / Factur-X PDF the XML it carries is checked (`validatePdf()`, or `
 which see that it is a PDF) - it decides whether the invoice is valid. What is wrong with the PDF around it comes as
 warnings: [The PDF around the XML](#the-pdf-around-the-xml). A PDF that cannot be read or carries no invoice is reported
 (`INVALID_PDF`, `NO_INVOICE`). Whether its pages show what the XML says: [The pages of a PDF](#the-pages-of-a-pdf).
+A signed file (CAdES, `.p7m` - DER, BER or Base64), as the SdI delivers FatturaPA, is checked by the XML it carries,
+not its signature - `notes()` says so.
 
 ## Which rules apply
 
@@ -50,11 +53,13 @@ The rules come from the specification identifier (BT-24):
 | ZUGFeRD / Factur-X EN 16931: EN 16931 (`urn:cen.eu:en16931:2017`) in the XML of a ZUGFeRD / Factur-X PDF | `En16931` | FeRD schema EN16931 | FeRD rules EN16931, likewise |
 | EN 16931 as XML of its own, UBL or CII | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) |
 | Peppol BIS Billing 3.0 (UBL or CII): every identifier that begins with the one of Peppol | `Peppol` | UBL 2.1 / CII D16B | the release of Peppol BIS Billing 3.0 in force on the day of the check, or the one given: the package's own implementation of its rules, with the rules of EN 16931 (CEN) in the version of the release ([below](#peppol-bis-billing-30)) |
+| Peppol BIS Billing 3.0 in Italy (UBL): every identifier that begins with one of the two of AgID | `PeppolIt` | UBL 2.1 | the rules of AgID, as its validation 3.2.1 applies them: its versions of the rules of EN 16931 and of Peppol BIS Billing 3.0, the Italian CIUS and the extension for FatturaPA, whichever release of Peppol is in force ([below](#peppol-in-italy-agid)) |
 | Factur-X EXTENDED-CTC-FR of the French e-invoicing reform (UBL or CII) | `ExtendedCtcFr` | UBL 2.1 / FeRD schema EXTENDED of Factur-X 1.09.2 | the rules of FNFE-MPE for the profile and the French rules BR-FR ([below](#the-french-e-invoicing-reform)) |
 | RO e-Factura of Romania (CIUS-RO, UBL): every identifier that begins with the one of CIUS-RO | `CiusRo` | UBL 2.1 | the rules of CIUS-RO and of EN 16931 in the version of the Romanian Ministry of Finance and the check of the identifiers of seller and buyer, as its validator applies them ([below](#ro-e-factura-romania)) |
 | NLCIUS of the Netherlands (UBL, SI-UBL 2.0): every identifier that begins with the one of NLCIUS, whitespace around it aside - with the rules of its extension G-account where it begins with the identifier of that | `NlCius` | UBL 2.1 | the rules of SI-UBL 2.0 (or G-account) of the Nederlandse Peppol Autoriteit with the rules of EN 16931 in their version, of the release in effect on the day of the check or the one given ([below](#nlcius-netherlands)) |
 | NLCIUS of the Netherlands (CII, NLCIUS-CII): the identifier of NLCIUS or of its extension G-account, whitespace around it aside | `NlCius` | CII D16B | the rules of NLCIUS-CII of the Nederlandse Peppol Autoriteit with the rules of EN 16931 in their version, likewise |
 | another specification based on EN 16931 (Peppol BIS Self-Billing, another CIUS, XRechnung 2.x) | `Core` | UBL 2.1 / CII D16B | EN 16931 (CEN) - the report notes that the own rules of the specification are not included |
+| FatturaPA of the Italian SdI: the ordinary invoice (FPA12, FPR12), the simplified one (FSM10) | - | the schema of the Agenzia delle Entrate of the release the SdI takes on the day, or of the one given | none: not the checks of the SdI ([below](#fatturapa)) |
 | anything else | - | - | none: rejected (`NO_SCENARIO`), as by the KoSIT validator |
 
 Factur-X is the PDF with its XML (BR-HYBRID-01 of the Factur-X specification). An XML of its own with the plain
@@ -63,8 +68,10 @@ identifier of EN 16931 is therefore an invoice of EN 16931, checked like the KoS
 VAT category B (split payment) - apply to the XML of a ZUGFeRD / Factur-X PDF, or with `Profile::En16931`.
 
 A given profile decides instead - `Profile::Core` checks a CII document like the KoSIT validator's scenario
-"EN16931 (CII)", `Profile::XRechnung`, `Profile::Peppol`, `Profile::CiusRo` (UBL only), `Profile::NlCius` and
-`Profile::ExtendedCtcFr` a document with another identifier with the rules of the profile and a note. The rules of NLCIUS refuse a UBL document
+"EN16931 (CII)", `Profile::XRechnung`, `Profile::Peppol`, `Profile::PeppolIt` (UBL only), `Profile::CiusRo` (UBL
+only), `Profile::NlCius` and `Profile::ExtendedCtcFr` a document with another identifier with the rules of the profile
+and a note;
+`Profile::Peppol` checks an invoice of Peppol in Italy with the rules of Peppol. The rules of NLCIUS refuse a UBL document
 with another identifier for it (SI-V20-INV-R000) and check its rest only if the identifier names NLCIUS; with
 `Profile::NlCius` a CII document with another identifier gets no scenario - beyond those of EN 16931, the rules of
 NLCIUS-CII apply to their two identifiers only.
@@ -134,6 +141,44 @@ rule set that cannot be applied to the document gives a `PROCESSING_ERROR` - bot
   rest as the Peppol network does - it accepts a specification of Peppol (`...billing:3.0#compliant#...`) and
   rejects a version appended (`...billing:3.0::2.1`): an appended version is no way past the rules of Peppol to those
   of EN 16931 alone.
+
+## Peppol in Italy (AgID)
+
+AgID, the Peppol Authority of Italy, checks an invoice or credit note of Peppol BIS Billing 3.0 in Italy with rules of
+its own, for UBL. A document names them with its specification identifier - a Seller outside Italy with
+`urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0#compliant#urn:www.agid.gov.it:trns:fattura:3`,
+a Seller in Italy with `...billing:3.0#conformant#urn:www.agid.gov.it:trns:fattura:3` -; every identifier that begins
+with one of them gets them, and so does `...trns:nota_credito:3.0` for `...trns:fattura:3`, which AgID's description
+of the syntax of a credit note names (its examples do not).
+
+- **As AgID's validation checks it:** with its version 3.2.1 of the rules of EN 16931 and of Peppol BIS Billing 3.0,
+  the Italian CIUS (`BR-IT-*`) and the Italian extension for FatturaPA (`BR-IT-DE-*`), whichever release of Peppol is
+  in force - AgID's version builds on release 3.0.21. The scenario is "Peppol BIS Billing 3.0 Italy (UBL Invoice,
+  AgID 3.2.1)", the profile `PeppolIt`. In every document of the tests, in AgID's examples and in the unit tests and
+  examples of release 3.0.21 of Peppol, each of the four parts finds what AgID's validation finds, at the same nodes.
+- **AgID's versions of the rules of CEN and Peppol** take what an Italian invoice has and those rules refuse: more
+  than one object identifier of a line (an invoice of several orders) and more than one VAT breakdown of the category
+  "Exempt from VAT" are warnings, with `-NA` added to the identifier of the rule; the electronic address schemes 0202
+  (certified email, PEC) and 0205 (recipient code of the SdI) are valid. They have older code lists - the electronic
+  address scheme 0246 (GEBA) is not valid there - and parts of release 3.0.20 of Peppol;
+  [resources/italy/SOURCE.md](../resources/italy/SOURCE.md) lists every change.
+- **What the Italian rules check:** the characters and lengths of texts and identifiers (references in Basic Latin, at
+  most 20 characters), the formats of amounts (two decimals) and of quantities and prices (two to eight), the address
+  of a party in Italy with street, city, postcode and the code of an Italian province, the identifiers of Italian
+  parties (codice fiscale, the codes of the SdI), payment instructions and payment terms, and the elements of the
+  extension for FatturaPA. They apply to every document checked with them, whatever its Seller. As in AgID's
+  validation, some never fire - the specification identifier itself is not checked; `SOURCE.md` names them.
+- **A note with the subject code BAR** adds no French rules - AgID's validation has none -, only the option
+  `frenchRules` does.
+- **`Profile::Peppol`** checks an Italian invoice with the rules of Peppol of the release instead, and
+  `toXml(Profile::Peppol)` writes the identifier of Peppol in place of AgID's; `toXml(Profile::PeppolIt)` writes an
+  invoice of Peppol in Italy with AgID's extension for FatturaPA ([what the model writes](creating.md#what-some-formats-ask-for)).
+  By the ids of the fields an identifier of AgID given to `Profile::Peppol` stays and is checked with the rules of
+  AgID, as the validator does without a profile. A CII document with an identifier of AgID is checked with the rules
+  of Peppol, with a note: AgID publishes no rules for CII; with `Profile::PeppolIt` it gets no scenario.
+- Not included: the Italian CIUS of the Agenzia delle Entrate for invoices of EN 16931 sent to the SdI
+  (`urn:fatturapa.gov.it:CIUS-IT`), checked against EN 16931 with a note. FatturaPA, the national format of the SdI,
+  is no EN 16931: it is checked against its schema ([below](#fatturapa)).
 
 ## The French e-invoicing reform
 
@@ -226,6 +271,24 @@ published by the Nederlandse Peppol Autoriteit (NPa) with the rules of EN 16931 
   `new Validator(frenchRules: true)` does. `$invoice->toXml(Profile::NlCius)` writes an invoice of NLCIUS in UBL, with
   `Syntax::Cii` in CII ([Creating an invoice](creating.md)); the extension G-account is checked, not written - the
   model has no place for its fields (two payment instructions with their amounts).
+
+## FatturaPA
+
+FatturaPA, the format of the Sistema di Interscambio (SdI) of the Agenzia delle Entrate, is no syntax of EN 16931 -
+every invoice between companies in Italy and to consumers goes through the SdI in it. The validator checks an ordinary
+invoice (FPA12, FPR12) or a simplified one (FSM10) against the schema of the Agenzia delle Entrate:
+
+- **The release of the day:** 1.2.3 until 2027-01-10, 1.2.4 - with the tax regime RF21 of the third sector - from
+  2027-01-11, the day the SdI takes it from, in the time zone of PHP; or the one given
+  (`new Validator(fatturaPaRelease: '1.2.4')`). The scenario names it ("FatturaPA 1.2.3 (fattura ordinaria)",
+  "FatturaPA 1.0.2 (fattura semplificata)"), `schema()` the file.
+- **Its schema, not the checks of the SdI:** the SdI checks codes, amounts and VAT numbers as well, partly with data
+  only it has (whether a VAT number exists, whether the file was sent before); the Agenzia delle Entrate publishes
+  them as a table, without a tool. `notes()` says so. `isValid()` is the verdict of the schema; there is no profile
+  (`profile()` and `syntax()` are null), and FatturaPA is no invoice of EN 16931 (`isEInvoice()` is false).
+- **A signed file** (CAdES, `.p7m`), as the SdI delivers one, is checked by the XML it carries; its signature is not.
+- A profile of EN 16931 given (`validate($xml, Profile::En16931)`) gets no scenario (`NO_SCENARIO`).
+- Reading it into the model: [FatturaPA](reading.md#fatturapa).
 
 ## The PDF around the XML
 
@@ -326,16 +389,18 @@ releases 3.0.21 and 3.1.0 of Peppol BIS Billing 3.0, ZUGFeRD 2.5.2 / Factur-X 1.
 Factur-X 1.10.0 of FeRD, the French rules
 1.4.0.04 of FNFE-MPE, the rules 1.0.9 of RO e-Factura of the Romanian Ministry of Finance, the rules of NLCIUS of the
 releases of 2026-05-21 and 2026-11-27 of the Nederlandse Peppol Autoriteit with the rules of EN 16931 1.3.16 and
-1.3.17 they bring -, compiled from Saxon's execution plan and executed with Saxon's rules of evaluation, down to its
+1.3.17 they bring, the version of the rules of EN 16931 of AgID's validation 3.2.1 for Peppol in Italy -, compiled
+from Saxon's execution plan and executed with Saxon's rules of evaluation, down to its
 errors and its comparisons of `-0` and `NaN`. The XML is read as the XML parser of Java reads it, the parser of the
 official tools, and libxml checks the schemas with the verdict of Xerces where the two differ (decimals of more than
 24 digits; the values of anyURI, date, time and dateTime; `xsi:type`; the locations of `xsi:schemaLocation`, which
 libxml does not check; the length of a value with characters beyond the Basic Multilingual Plane, which Xerces
 counts in the code units of UTF-16).
 
-This is proven for 3,257 documents (the official samples, the unit tests of CEN, the test documents of the
+This is proven for 3,264 documents (the official samples, the unit tests of CEN, the test documents of the
 Nederlandse Peppol Autoriteit and variants made to fire every rule): every finding equals Saxon's, every schema
-verdict Xerces', every report the KoSIT validator's; checked with the rules of RO e-Factura, each of the 1,056 UBL
+verdict Xerces', every report the KoSIT validator's; the package's own rules of Peppol and of AgID give the findings
+of the official rules of OpenPeppol and of AgID's validation; checked with the rules of RO e-Factura, each of the 1,056 UBL
 documents among them gets the answer of the validator of the Romanian Ministry of Finance; the reading of XML and the
 values of the schemas are held to the parser and the schema validator of Java (138 documents, each made for one of its
 rules, 15,968 values and the lengths of 525 more).
@@ -344,9 +409,20 @@ Saxon evaluates a variable eagerly once it has needed its value twenty times - i
 same one - and may then stop at an error in a value the rule does not need; the validator evaluates it only when it
 is needed, as Saxon does at first, and gives the findings. Two things depend on the server, as they do with the
 official tools: a date without timezone is compared in the implicit timezone - Saxon takes the one of the JVM, the
-validator the one of PHP (`date.timezone`) -, and where the regular expression library gives up on a text (hundreds
-of thousands of characters), the rule set is reported as not applied (`PROCESSING_ERROR`) instead of deciding the
-rule. Where an official rule is wrong, the validator is wrong with it: it gives the verdict of the official tools.
+validator the one of PHP (`date.timezone`) -, and where the regular expression library cannot follow, the rule set is
+reported as not applied (`PROCESSING_ERROR`) instead of deciding the rule: a pattern beyond its limits (a count above
+65535, groups nested deeper than 250 parentheses - a group around alternatives takes two -, a counted group too large
+once it is copied for each repetition; no rule comes near), a long text in a repeated group with PHP's
+`pcre.recursion_limit` of 100,000 (from about 33,000 characters for `^(a|b)*$`, from fewer the deeper capturing
+groups nest), or a text a pattern backtracks over long with PHP's `pcre.backtrack_limit` of 1,000,000 - of the rules,
+AgID's BR-IT-DC-203 on an address of about 30 characters in many short parts and BR-IT-DC-141 on about 1,400
+characters with a line break; these values are invalid, the invoice is rejected either way. Higher limits in php.ini
+move these bounds; PCRE then takes memory outside PHP's `memory_limit` (about 190 MB at 300,000 characters). A
+regular expression is read and optimized as Saxon does it, with Saxon's own tables of Unicode, and matched by PCRE,
+which follows XPath where Saxon's matcher departs from it in patterns no rule uses (going back into a repeated group,
+for one); every regular expression of the rules gives Saxon's results on the values of the test documents (up to 300
+characters) and on texts derived from them.
+Where an official rule is wrong, the validator is wrong with it: it gives the verdict of the official tools.
 
 A validation takes from a few to a few hundred milliseconds for usual invoices; large ones take about 3 ms per line
 (1,000 lines of XRechnung about 3 s, 1,200 lines of ZUGFeRD EXTENDED about 6 s). The memory needed is about 40 to 60

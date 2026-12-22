@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Names of the fields and of the code values in German, English, French, Dutch, Croatian and Romanian
+// Names of the fields and of the code values in German, English, French, Dutch, Croatian, Romanian and Italian
 // (Labels::LANGUAGES) - e.g. to label values in a view of your own. Fields are named by their id in the Factur-X field
 // list (BT-1, BT-X-202 ...); MODEL.md gives the id of every property of the model.
 //

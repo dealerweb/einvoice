@@ -191,7 +191,8 @@ final class Mapping
      */
     private function treeIdsOf(array $mapping): array
     {
-        return array_values(array_filter(self::ids($mapping), $this->tree->has(...)));
+        // A value an extension of UBL holds for an item of a list elsewhere follows that item (Tree::linkedAbove()).
+        return array_values(array_filter(self::ids($mapping), fn(string $id): bool => $this->tree->has($id) && $this->tree->linkedAbove($id) === null));
     }
 
     /**

@@ -14,18 +14,23 @@ use Dealerweb\EInvoice\Exception\InvalidXml;
 use Dealerweb\EInvoice\Exception\UnsupportedDocument;
 use Dealerweb\EInvoice\Invoice;
 use Dealerweb\EInvoice\Labels;
+use Dealerweb\EInvoice\Model\Element;
 use Dealerweb\EInvoice\Model\FieldWriter;
 use Dealerweb\EInvoice\Profile;
 use Dealerweb\EInvoice\Render\PdfRenderer;
 use Dealerweb\EInvoice\Rules;
 use Dealerweb\EInvoice\Syntax;
+use Dealerweb\EInvoice\Validation\Scenario;
 use Dealerweb\EInvoice\Validation\Validator;
 use InvalidArgumentException;
+use ReflectionNamedType;
+use ReflectionProperty;
 
 /**
  * Generates an electronic invoice: in CII ZUGFeRD / Factur-X in the profiles MINIMUM to EXTENDED, XRechnung, Peppol
- * BIS Billing 3.0 or NLCIUS, in UBL EN 16931, XRechnung with its extension, Peppol BIS Billing 3.0, CIUS-RO of RO
- * e-Factura or NLCIUS - as XML, and in CII also as ZUGFeRD / Factur-X PDF (PDF/A-3 with the XML embedded).
+ * BIS Billing 3.0 or NLCIUS, in UBL EN 16931, XRechnung with its extension, Peppol BIS Billing 3.0, Peppol in Italy
+ * with AgID's extension for FatturaPA, CIUS-RO of RO e-Factura or NLCIUS - as XML, and in CII also as ZUGFeRD /
+ * Factur-X PDF (PDF/A-3 with the XML embedded).
  * Invoice::toXml() and Invoice::toPdf() use it; here the invoice may also be given by the ids of the fields, and the
  * validator may be left out.
  *
@@ -57,7 +62,7 @@ final class Generator
     /**
      * The part of the UBL trees each profile may use - the extension of XRechnung belongs to XRechnung only, CIUS-RO
      * and NLCIUS have the fields of EN 16931, EXTENDED-CTC-FR those of EXTENDED that Annex A of XP Z12-012 places in
-     * UBL.
+     * UBL, Peppol in Italy those of AgID's extension for FatturaPA.
      */
     private const UBL = [
         'CORE' => 'CORE',
@@ -66,7 +71,21 @@ final class Generator
         'CIUS-RO' => 'CORE',
         'NLCIUS' => 'CORE',
         'EXTENDED-CTC-FR' => 'EXTENDED-CTC-FR',
+        'PEPPOL-IT' => 'PEPPOL-IT',
     ];
+
+    /** How many values the preview leaves out at most in one syntax (shown()) - beyond, it fails as the writer does. */
+    private const OMISSIONS = 30;
+
+    /**
+     * The profile whose own places of UBL a preview in UBL can have (shown()): it names none by an identifier.
+     *
+     * @internal used by Document::of()
+     */
+    public const PREVIEW_PLACES = 'PEPPOL-IT';
+
+    /** The specification identifier of Peppol in Italy for a seller in Italy: AgID's extension applies. */
+    private const AGID_DOMESTIC = 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0#conformant#urn:www.agid.gov.it:trns:fattura:3';
 
     /** The specification identifier of an XRechnung that uses the extension (sub lines, third party payments). */
     private const XRECHNUNG_EXTENSION = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0#conformant#urn:xeinkauf.de:kosit:extension:xrechnung_3.0';
@@ -96,7 +115,8 @@ final class Generator
      * @param bool $validate check the invoice with the validator before returning it
      * @param Syntax|null $syntax the syntax to write: CII for the profiles of ZUGFeRD / Factur-X, for XRechnung and for
      *                            Profile::ExtendedCtcFr unless given, UBL for Profile::Core, Profile::Peppol and
-     *                            Profile::NlCius (both syntaxes) and for Profile::CiusRo (UBL only). Either UBL syntax
+     *                            Profile::NlCius (both syntaxes) and for Profile::CiusRo and Profile::PeppolIt (UBL
+     *                            only). Either UBL syntax
      *                            means UBL - a credit note (type code 381 ...) is written as UBL CreditNote, any other
      *                            invoice as UBL Invoice. EN 16931 itself is the same in both: Profile::En16931 in UBL
      *                            is Profile::Core, Profile::Core in CII is Profile::En16931 (the profile of ZUGFeRD /
@@ -109,13 +129,13 @@ final class Generator
      *                                    and its fields before it applies - by default the one that applies on the day
      *                                    (in the time zone of PHP), as the validator's option. EXTENDED-CTC-FR stays
      *                                    in the release the rules of FNFE-MPE come with.
-     * @throws InvalidArgumentException a profile of ZUGFeRD / Factur-X other than EN 16931 in UBL, CIUS-RO in CII, a
-     *                                  release of ZUGFeRD / Factur-X the package does not have
+     * @throws InvalidArgumentException a profile of ZUGFeRD / Factur-X other than EN 16931 in UBL, CIUS-RO or Peppol in
+     *                                  Italy in CII, a release of ZUGFeRD / Factur-X the package does not have
      */
     public function __construct(Profile $profile, private readonly bool $validate = true, ?Syntax $syntax = null, bool $frenchRules = false, private readonly ?string $facturXRelease = null)
     {
         $this->validator = new Validator(frenchRules: $frenchRules, facturXRelease: $facturXRelease);
-        $this->ubl = $syntax === null ? in_array($profile, [Profile::Core, Profile::Peppol, Profile::CiusRo, Profile::NlCius], true) : $syntax !== Syntax::Cii;
+        $this->ubl = $syntax === null ? in_array($profile, [Profile::Core, Profile::Peppol, Profile::CiusRo, Profile::NlCius, Profile::PeppolIt], true) : $syntax !== Syntax::Cii;
         $this->profile = match (true) {
             $this->ubl && $profile === Profile::En16931 => Profile::Core,
             ! $this->ubl && $profile === Profile::Core => Profile::En16931,
@@ -130,11 +150,12 @@ final class Generator
     /**
      * The invoice written to be shown (Render\HtmlRenderer, Render\PdfRenderer) as the model holds it: in CII of
      * ZUGFeRD / Factur-X EXTENDED - where it uses the XRechnung extension (sub lines, the type of a third party payment)
-     * in UBL of XRechnung -, not checked, with no specification identifier (BT-24) other than its own.
+     * in UBL of XRechnung, where it uses AgID's extension for FatturaPA in UBL of Peppol in Italy -, not checked, with
+     * no specification identifier (BT-24) other than its own. Where none of them takes every value together, it is
+     * written in the one that leaves out the fewest, without them (shown()).
      *
      * @internal used by Document::of() for an invoice not read from a document
-     * @throws InvalidArgumentException the invoice holds content no syntax has a place for together, or a value of the
-     *                                  wrong kind
+     * @throws InvalidArgumentException a value none of them takes that no message names by its path
      */
     public static function preview(Invoice $invoice): string
     {
@@ -144,9 +165,96 @@ final class Generator
             try {
                 return (new self(Profile::XRechnung, false, Syntax::UblInvoice))->modelXml($invoice, false);
             } catch (InvalidArgumentException) {
-                throw $cii;
+                try {
+                    return (new self(Profile::PeppolIt, false, Syntax::UblInvoice))->modelXml($invoice, false);
+                } catch (InvalidArgumentException) {
+                    return self::shown($invoice) ?? throw $cii;
+                }
             }
         }
+    }
+
+    /**
+     * The invoice to be shown where no syntax of the preview takes every value together - values for different
+     * syntaxes, a value at a place, of a document type or of a profile the syntax has no field for, a value of the
+     * wrong kind: in the syntax of the preview that leaves out the fewest values, without them (each by the path the
+     * message of the writer names, at most OMISSIONS); null where a message names none. The reader of FatturaPA, whose
+     * invoices are always shown so, reads no value of the wrong kind: unread() names it, the renderers show it under
+     * "Further information".
+     */
+    private static function shown(Invoice $invoice): ?string
+    {
+        $shown = null;
+        foreach ([[Profile::Extended, null], [Profile::XRechnung, Syntax::UblInvoice], [Profile::PeppolIt, Syntax::UblInvoice]] as [$profile, $syntax]) {
+            $generator = new self($profile, false, $syntax);
+            $copy = clone $invoice;
+            for ($left = 0; $shown === null || $left < $shown[0]; $left++) {
+                try {
+                    $shown = [$left, $generator->modelXml($copy, false)];
+                    break;
+                } catch (InvalidArgumentException $e) {
+                    if ($left === self::OMISSIONS || preg_match('/^[a-z]\w*(?:\.\w+)*(?=[ :(])/', $e->getMessage(), $path) !== 1 || ! self::omit($copy, explode('.', $path[0]))) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return $shown[1] ?? null;
+    }
+
+    /**
+     * Leaves out the value at a path of the model ("lines.0.quantity") - a list by its items, an object as an empty one
+     * where its property takes no null; false where the path names no value.
+     *
+     * @param list<string> $steps
+     */
+    private static function omit(Element $owner, array $steps): bool
+    {
+        $name = array_shift($steps);
+        if ($name === null || ! array_key_exists($name, get_object_vars($owner))) {
+            return false;
+        }
+        $value = $owner->$name;
+        if (is_array($value)) {
+            $index = array_shift($steps);
+            if ($index === null) {
+                $owner->$name = [];
+
+                return $value !== [];
+            }
+            if (! ctype_digit($index) || ! isset($value[(int) $index])) {
+                return false;
+            }
+            if ($steps === []) {
+                unset($value[(int) $index]);
+                $owner->$name = array_values($value);
+
+                return true;
+            }
+            $item = $value[(int) $index];
+
+            return $item instanceof Element && self::omit($item, $steps);
+        }
+        if ($steps !== []) {
+            return $value instanceof Element && self::omit($value, $steps);
+        }
+        if ($value === null || ($value instanceof Element && $value->isEmpty())) {
+            return false;
+        }
+        $type = (new ReflectionProperty($owner, $name))->getType();
+        if ($type !== null && $type->allowsNull()) {
+            $owner->$name = null;
+
+            return true;
+        }
+        if ($value instanceof Element && $type instanceof ReflectionNamedType) {
+            $owner->$name = new ($value::class)();
+
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -154,9 +262,11 @@ final class Generator
      * given (Invoice::calculate()), and a message names the path of a value ("lines.2.unit").
      *
      * BT-24 is set from the profile unless the invoice gives it - an XRechnung may name an extension of XRechnung, no
-     * other specification, an invoice of Peppol a specification of Peppol, one of CIUS-RO, NLCIUS or EXTENDED-CTC-FR
-     * the one of its profile only; an XRechnung in UBL that uses the extension (sub lines, third party payments) names
-     * it. The identifier of another profile (of a read invoice) is replaced by the one of this.
+     * other specification, an invoice of Peppol a specification of Peppol, one of Peppol in Italy an identifier of
+     * AgID, one of CIUS-RO, NLCIUS or EXTENDED-CTC-FR the one of its profile only; an XRechnung in UBL that uses the
+     * extension (sub lines, third party payments) names it, an invoice of Peppol in Italy that names none a seller in
+     * Italy or one elsewhere by the seller's country (BT-40). The identifier of another profile (of a read invoice) is
+     * replaced by the one of this, an identifier of AgID for every profile but Peppol in Italy.
      *
      * @param Invoice|array<string, mixed> $invoice the model, an array with its names or the fields by their ids
      * @throws InvalidArgumentException a field is unknown, not part of the profile or in the wrong place, occurs too
@@ -210,7 +320,7 @@ final class Generator
      * of Peppol, of NLCIUS or of EXTENDED-CTC-FR writes none.
      *
      * @param string|Invoice $xml the XML of the invoice, or the invoice as model
-     * @param string $language de, en, fr, nl, hr or ro - of the rendered invoice and of the document title where the
+     * @param string $language de, en, fr, nl, hr, ro or it - of the rendered invoice and of the document title where the
      *                         PDF has none
      * @throws InvalidInvoice the validator rejects the XML (report())
      * @throws InvalidPdf the PDF cannot be read, is encrypted or signed
@@ -258,7 +368,11 @@ final class Generator
      */
     private function modelXml(Invoice $invoice, bool $identify): string
     {
-        if ($identify && in_array($invoice->specification, array_map(static fn(Profile $profile): string => $profile->identifier(), Profile::cases()), true)) {
+        $specification = $invoice->specification;
+        // an identifier of AgID stays for Peppol in Italy - the one of a seller in Italy or of one elsewhere -, for
+        // every other profile it is the identifier of another profile
+        if ($identify && is_string($specification) && ! ($this->profile === Profile::PeppolIt && Scenario::italian($specification))
+            && (in_array($specification, array_map(static fn(Profile $profile): string => $profile->identifier(), Profile::cases()), true) || Scenario::italian($specification))) {
             $invoice = clone $invoice;
             $invoice->specification = null;
         }
@@ -310,24 +424,28 @@ final class Generator
         $part ??= $this->part();
         if ($identify) {
             $identifier = self::given($fields, 'BT-24');
-            $own = $this->profile->identifier();
+            $country = self::given($fields, 'BT-40');
+            $own = $this->profile === Profile::PeppolIt && is_string($country) && strtoupper(trim($country)) === 'IT' ? self::AGID_DOMESTIC : $this->profile->identifier();
             if ($identifier === null) {
                 $fields['BT-24'] = $this->ubl && $this->profile === Profile::XRechnung && self::usesExtension($fields) ? self::XRECHNUNG_EXTENSION : $own;
-            } elseif (in_array($this->profile, [Profile::XRechnung, Profile::Peppol, Profile::CiusRo, Profile::NlCius, Profile::ExtendedCtcFr], true) && (! is_string($identifier) || ($identifier !== $own && (in_array($this->profile, [Profile::CiusRo, Profile::NlCius, Profile::ExtendedCtcFr], true) || ! str_starts_with($identifier, $own . '#'))))) {
+            } elseif ($this->profile === Profile::PeppolIt
+                ? ! is_string($identifier) || ! Scenario::italian($identifier)
+                : in_array($this->profile, [Profile::XRechnung, Profile::Peppol, Profile::CiusRo, Profile::NlCius, Profile::ExtendedCtcFr], true) && (! is_string($identifier) || ($identifier !== $own && (in_array($this->profile, [Profile::CiusRo, Profile::NlCius, Profile::ExtendedCtcFr], true) || ! str_starts_with($identifier, $own . '#'))))) {
                 // The rules of FeRD check the identifier of their profiles, those of XRechnung only warn (BR-DE-21);
                 // those of CIUS-RO accept their own only (BR-RO-001), those of NLCIUS-CII apply to their own and the
                 // one of the G-account extension only, whose fields the model does not have; the French reform tells
-                // its profiles by their identifier. The identifier given is quoted whole: where it differs, often only
-                // its version does, at its end.
+                // its profiles by their identifier, Peppol in Italy by AgID's. The identifier given is quoted whole:
+                // where it differs, often only its version does, at its end.
                 throw new InvalidArgumentException(match ($this->profile) {
                     Profile::XRechnung => "BT-24: an XRechnung names XRechnung ($own) or an extension of it, not ",
                     Profile::Peppol => "BT-24: a Peppol invoice names Peppol BIS Billing 3.0 ($own) or a specification of it, not ",
                     Profile::NlCius => "BT-24: an invoice of NLCIUS names NLCIUS ($own), not ",
                     Profile::ExtendedCtcFr => "BT-24: an invoice of EXTENDED-CTC-FR names EXTENDED-CTC-FR ($own), not ",
+                    Profile::PeppolIt => "BT-24: an invoice of Peppol in Italy names an identifier of AgID ($own), not ",
                     default => "BT-24: an invoice of RO e-Factura names CIUS-RO ($own), not ",
                 } . var_export(is_string($identifier) ? Rules::excerpt($identifier, 200) : $identifier, true) . " - leave it out and the generator writes the profile's own.");
             }
-            if ($this->profile === Profile::Peppol && self::given($fields, 'BT-23') === null) {
+            if (in_array($this->profile, [Profile::Peppol, Profile::PeppolIt], true) && self::given($fields, 'BT-23') === null) {
                 $fields['BT-23'] = self::PEPPOL_PROCESS;
             }
         }
@@ -336,7 +454,8 @@ final class Generator
         $xml = (string) $document->saveXML();
 
         if ($this->validate) {
-            $this->check($xml);
+            $identifier = self::given($fields, 'BT-24');
+            $this->check($xml, $this->ubl && $this->profile === Profile::Peppol && is_string($identifier) && Scenario::italian($identifier));
         }
 
         return $xml;
@@ -346,14 +465,16 @@ final class Generator
      * Checks the XML in the profile, with the French rules where the generator is given them. ZUGFeRD / Factur-X
      * EN 16931 is checked a second time, with the scenario EN16931 (CII) of the KoSIT validator: its XML names EN 16931
      * alone, and a recipient who checks the XML on its own gets that scenario - the CII schema D16B and the rules of CEN
-     * as KoSIT ships them, which may refuse what the rules of FeRD accept.
+     * as KoSIT ships them, which may refuse what the rules of FeRD accept. An invoice of Peppol in Italy - UBL with an
+     * identifier of AgID - is checked as the validator checks it without a profile: with the rules of AgID's
+     * validation, which its recipients apply (Profile::Peppol given would check with the rules of Peppol).
      *
      * @throws InvalidInvoice the validator rejects the XML (report())
      */
-    private function check(string $xml): void
+    private function check(string $xml, bool $italian = false): void
     {
         $validator = $this->validator;
-        $report = $validator->validate($xml, $this->profile);
+        $report = $italian ? $validator->validate($xml) : $validator->validate($xml, $this->profile);
         if (! $report->isValid()) {
             throw new InvalidInvoice($report);
         }
@@ -396,7 +517,7 @@ final class Generator
             return true;
         }
         foreach (array_keys($invoice) as $key) {
-            if (is_string($key) && preg_match('/^B[GT]-/', $key) === 1) {
+            if (is_string($key) && preg_match('/^(B[GT]|IT)-/', $key) === 1) {
                 return true;
             }
         }

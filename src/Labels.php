@@ -9,18 +9,19 @@ use DOMElement;
 use DOMNode;
 
 /**
- * Names of the fields and groups of an invoice in German, English, French, Dutch, Croatian and Romanian - the package's own
- * names: the chain of the properties of the model that lead to a field, e.g. "Position › Verkäufer › Registernummer"
+ * Names of the fields and groups of an invoice in German, English, French, Dutch, Croatian, Romanian and Italian - the
+ * package's own names: the chain of the properties of the model that lead to a field, e.g. "Position › Verkäufer › Registernummer"
  * for the legal registration identifier of the seller of a line.
  *
  * The ids and paths are those of the Factur-X / ZUGFeRD field list of the FeRD release package: every EN 16931
  * business term and group (BT / BG) and every element of the EXTENDED profile (BT-X / BG-X)
- * (resources/compiled/facturx-fields.php, compiled from that list).
+ * (resources/compiled/facturx-fields.php, compiled from that list). The fields only UBL has a place for - AgID's
+ * extension for FatturaPA in Peppol in Italy - carry "IT-" and the number of the field in FatturaPA (MODEL.md).
  */
 final class Labels
 {
     /** The languages of the package: names of business terms and codes, rendering. */
-    public const LANGUAGES = ['de', 'en', 'fr', 'nl', 'hr', 'ro'];
+    public const LANGUAGES = ['de', 'en', 'fr', 'nl', 'hr', 'ro', 'it'];
 
     /** Between the parts of a name. */
     public const SEPARATOR = ' › ';
@@ -28,7 +29,7 @@ final class Labels
     /** The properties of the model on the charge side of the elements allowances and charges share in CII. */
     private const CHARGES = ['charges', 'priceCharges'];
 
-    /** @var array{source: array<string, string>, terms: array<string, array<string, string>>, fields: array<string, array{path: string, name: list<string>, depths: list<int|null>, type: string|null, profiles: list<string>}>, paths: array<string, list<string>>}|null */
+    /** @var array{source: array<string, string>, terms: array<string, array<string, string>>, fields: array<string, array{path: string, name: list<string>, depths: list<int|null>, type: string|null, profiles: list<string>}>, paths: array<string, list<string>>, ubl: array<string, array{name: list<string>, depths: list<int|null>, type: string}>}|null */
     private static ?array $data = null;
 
     /**
@@ -37,7 +38,7 @@ final class Labels
      */
     public static function name(string $id, string $language = 'en'): ?string
     {
-        $parts = self::parts($id, $language);
+        $parts = self::parts($id, $language) ?: self::ublParts($id, $language);
 
         return $parts === [] ? null : implode(self::SEPARATOR, $parts);
     }
@@ -52,7 +53,27 @@ final class Labels
      */
     public static function parts(string $id, string $language = 'en', int $depth = 0): array
     {
-        $field = self::data()['fields'][$id] ?? null;
+        return self::partsOf(self::data()['fields'][$id] ?? null, $language, $depth);
+    }
+
+    /**
+     * The parts of the name of a field UBL has a place for in EXTENDED-CTC-FR or Peppol in Italy only, like parts() -
+     * with the depths of the elements of UBL.
+     *
+     * @internal used by UnmappedValue
+     * @return list<string> empty for an unknown id
+     */
+    public static function ublParts(string $id, string $language = 'en', int $depth = 0): array
+    {
+        return self::partsOf(self::data()['ubl'][$id] ?? null, $language, $depth);
+    }
+
+    /**
+     * @param array{name: list<string>, depths: list<int|null>}|null $field
+     * @return list<string>
+     */
+    private static function partsOf(?array $field, string $language, int $depth): array
+    {
         if ($field === null) {
             return [];
         }
@@ -94,6 +115,16 @@ final class Labels
     public static function dataType(string $id): ?string
     {
         return self::data()['fields'][$id]['type'] ?? null;
+    }
+
+    /**
+     * The semantic data type of a field of ublParts(), by the same names as dataType(); null for an unknown id.
+     *
+     * @internal used by the rendering
+     */
+    public static function ublDataType(string $id): ?string
+    {
+        return self::data()['ubl'][$id]['type'] ?? null;
     }
 
     /**
@@ -199,7 +230,7 @@ final class Labels
     }
 
     /**
-     * @return array{source: array<string, string>, terms: array<string, array<string, string>>, fields: array<string, array{path: string, name: list<string>, depths: list<int|null>, type: string|null, profiles: list<string>}>, paths: array<string, list<string>>}
+     * @return array{source: array<string, string>, terms: array<string, array<string, string>>, fields: array<string, array{path: string, name: list<string>, depths: list<int|null>, type: string|null, profiles: list<string>}>, paths: array<string, list<string>>, ubl: array<string, array{name: list<string>, depths: list<int|null>, type: string}>}
      */
     private static function data(): array
     {

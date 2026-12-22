@@ -16,7 +16,7 @@ namespace Dealerweb\EInvoice\Model;
  *  - invoice.buyer.electronicAddress
  *  - invoice.payee.identifiers
  *  - invoice.payee.legalRegistrationId
- *  - and 56 more (MODEL.md)
+ *  - and 57 more (MODEL.md)
  *
  * Generated from resources/model/mapping.php - do not edit.
  */

@@ -16,6 +16,7 @@ namespace Dealerweb\EInvoice\Model;
  *  - invoice.lines.priceCharges (BT-X-302-00)
  *  - invoice.lines.additionalGrossPrices.priceDiscounts (BT-147-00)
  *  - invoice.lines.additionalGrossPrices.priceCharges (BT-X-302-00)
+ *  - and 2 more (MODEL.md)
  *
  * Generated from resources/model/mapping.php - do not edit.
  */

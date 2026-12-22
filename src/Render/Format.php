@@ -22,10 +22,11 @@ final class Format
         'nl' => [',', '.'],
         'hr' => [',', '.'],
         'ro' => [',', '.'],
+        'it' => [',', '.'],
     ];
 
     /** Languages that write the percent sign right after the number ("19%"). */
-    private const PERCENT_ATTACHED = ['en', 'nl'];
+    private const PERCENT_ATTACHED = ['en', 'nl', 'it'];
 
     /** Languages that write a noun with a capital letter also in the middle of a sentence. */
     private const CAPITALIZED_NOUNS = ['de'];
@@ -98,7 +99,7 @@ final class Format
     }
 
     /**
-     * Percentages without trailing zeros: "19 %", "7,5 %" (English and Dutch "19%").
+     * Percentages without trailing zeros: "19 %", "7,5 %" (English, Dutch and Italian "19%").
      */
     public function percent(string $value): string
     {
@@ -106,9 +107,9 @@ final class Format
     }
 
     /**
-     * ISO dates (the model normalizes every date to YYYY-MM-DD): 15.11.2024 (German, Romanian), 15/11/2024,
-     * 15-11-2024 (Dutch), 15. 11. 2024. (Croatian, with no-break spaces: a date never wraps), 15 Nov 2024.
-     * Anything else - e.g. the marker of an impossible date - is returned as written.
+     * ISO dates (the model normalizes every date to YYYY-MM-DD): 15.11.2024 (German, Romanian), 15/11/2024
+     * (French, Italian), 15-11-2024 (Dutch), 15. 11. 2024. (Croatian, with no-break spaces: a date never wraps),
+     * 15 Nov 2024. Anything else - e.g. the marker of an impossible date - is returned as written.
      */
     public function date(string $value): string
     {
@@ -120,7 +121,7 @@ final class Format
 
         return match ($this->language) {
             'de', 'ro' => "$day.$month.$year",
-            'fr' => "$day/$month/$year",
+            'fr', 'it' => "$day/$month/$year",
             'nl' => "$day-$month-$year",
             'hr' => "$day.\u{00A0}$month.\u{00A0}$year.",
             default => ltrim($day, '0') . ' ' . (self::MONTHS_EN[(int) $month - 1] ?? $month) . ' ' . $year,

@@ -27,7 +27,7 @@ final readonly class ComparedValue
     ) {}
 
     /**
-     * The name of the field (de, en, fr, nl, hr, ro), e.g. "Summen › Bruttobetrag" - see Labels::name().
+     * The name of the field (de, en, fr, nl, hr, ro, it), e.g. "Summen › Bruttobetrag" - see Labels::name().
      */
     public function label(string $language = 'en'): string
     {

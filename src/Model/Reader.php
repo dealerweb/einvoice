@@ -6,6 +6,7 @@ namespace Dealerweb\EInvoice\Model;
 
 use Dealerweb\EInvoice\Exception\InvalidXml;
 use Dealerweb\EInvoice\Exception\UnsupportedDocument;
+use Dealerweb\EInvoice\FatturaPa;
 use Dealerweb\EInvoice\Generation\Tree;
 use Dealerweb\EInvoice\Generation\TreeReader;
 use Dealerweb\EInvoice\Invoice;
@@ -16,7 +17,7 @@ use DOMDocument;
 /**
  * Reads an electronic invoice into the model: every field of EN 16931, of the XRechnung extension and of ZUGFeRD /
  * Factur-X EXTENDED to its property. Values as delivered: amounts as decimal text ("529.87"), dates as YYYY-MM-DD,
- * indicators as bool.
+ * indicators as bool. An ordinary invoice of FatturaPA is read by FatturaPaReader.
  *
  * What the model has no place for - an element outside the syntax, a second value of a field the model has once - is
  * named by unread(), not dropped silently.
@@ -49,12 +50,16 @@ final class Reader
     }
 
     /**
-     * @throws UnsupportedDocument the document is no invoice in a supported syntax
+     * @throws UnsupportedDocument the document is no invoice in a supported syntax or a simplified one of FatturaPA
      */
     public function readDocument(DOMDocument $document): Invoice
     {
         $this->unread = [];
         $this->syntax = null;
+        $kind = FatturaPa::kind($document);
+        if ($kind !== null) {
+            return $this->readFatturaPa($document, $kind);
+        }
         $syntax = Syntax::detect($document);
         $tree = Tree::of($syntax);
         $elements = new TreeReader($tree);
@@ -71,6 +76,23 @@ final class Reader
             ...$reader->unread(),
         ];
         $this->syntax = $syntax;
+
+        return $invoice;
+    }
+
+    /**
+     * An ordinary invoice of FatturaPA, the format of the Italian SdI: no syntax of EN 16931, the syntax stays null.
+     *
+     * @throws UnsupportedDocument a simplified invoice, which has no lines of EN 16931
+     */
+    private function readFatturaPa(DOMDocument $document, string $kind): Invoice
+    {
+        if ($kind === 'simplified') {
+            throw new UnsupportedDocument('The document is a simplified invoice of FatturaPA (FSM10), which has no lines of EN 16931: Validator checks it, it is not read.');
+        }
+        $reader = new FatturaPaReader();
+        $invoice = $reader->read($document);
+        $this->unread = $reader->unread();
 
         return $invoice;
     }

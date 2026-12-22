@@ -13,6 +13,7 @@ use Dealerweb\EInvoice\Model\Behavior\AttachmentBehavior;
  * Used as:
  *  - invoice.attachments (BG-24)
  *  - invoice.lines.additionalDocuments (BG-X-3)
+ *  - invoice.mainInvoice (IT-2.1.10)
  *
  * Generated from resources/model/mapping.php - do not edit.
  */

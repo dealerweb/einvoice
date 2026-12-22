@@ -6,7 +6,7 @@
 return [
     'source' => [
         'cldr' => '49.0.0',
-        'locales' => ['de' => 'de', 'en' => 'en-GB', 'fr' => 'fr', 'nl' => 'nl', 'hr' => 'hr', 'ro' => 'ro'],
+        'locales' => ['de' => 'de', 'en' => 'en-GB', 'fr' => 'fr', 'nl' => 'nl', 'hr' => 'hr', 'ro' => 'ro', 'it' => 'it'],
     ],
     'rules' => [
         'de' => [
@@ -53,6 +53,15 @@ return [
                 [['n',NULL,false,[[1,1]]],['n',100,true,[[1,19]]]],
             ],
         ],
+        'it' => [
+            'one' => [
+                [['i',NULL,true,[[1,1]]],['v',NULL,true,[[0,0]]]],
+            ],
+            'many' => [
+                [['e',NULL,true,[[0,0]]],['i',NULL,false,[[0,0]]],['i',1000000,true,[[0,0]]],['v',NULL,true,[[0,0]]]],
+                [['e',NULL,false,[[0,5]]]],
+            ],
+        ],
     ],
     'units' => [
         '2P' => [
@@ -62,6 +71,7 @@ return [
             'nl' => ['one' => 'kilobyte', 'other' => 'kilobyte'],
             'hr' => ['one' => 'kilobajt', 'few' => 'kilobajta', 'other' => 'kilobajta', 'genitive-one' => 'kilobajta'],
             'ro' => ['one' => 'kilobyte', 'few' => 'kilobyți', 'other' => 'de kilobyți'],
+            'it' => ['one' => 'kilobyte', 'other' => 'kilobyte'],
         ],
         '3B' => [
             'de' => ['one' => 'Megajoule', 'other' => 'Megajoule'],
@@ -70,6 +80,7 @@ return [
             'nl' => ['one' => 'megajoule', 'other' => 'megajoule'],
             'hr' => ['one' => 'megadžul', 'few' => 'megadžula', 'other' => 'megadžula'],
             'ro' => ['one' => 'megajoule', 'few' => 'megajouli', 'other' => 'de megajouli'],
+            'it' => ['one' => 'megajoule', 'other' => 'megajoule'],
         ],
         '4L' => [
             'de' => ['one' => 'Megabyte', 'other' => 'Megabyte'],
@@ -78,6 +89,7 @@ return [
             'nl' => ['one' => 'megabyte', 'other' => 'megabyte'],
             'hr' => ['one' => 'megabajt', 'few' => 'megabajta', 'other' => 'megabajta', 'genitive-one' => 'megabajta'],
             'ro' => ['one' => 'megabyte', 'few' => 'megabyți', 'other' => 'de megabyți'],
+            'it' => ['one' => 'megabyte', 'other' => 'megabyte'],
         ],
         'A90' => [
             'de' => ['one' => 'Gigawatt', 'other' => 'Gigawatt'],
@@ -86,6 +98,7 @@ return [
             'nl' => ['one' => 'gigawatt', 'other' => 'gigawatt'],
             'hr' => ['one' => 'gigavat', 'few' => 'gigavata', 'other' => 'gigavata', 'genitive-one' => 'gigavata'],
             'ro' => ['one' => 'gigawatt', 'few' => 'gigawați', 'other' => 'de gigawați'],
+            'it' => ['one' => 'gigawatt', 'other' => 'gigawatt'],
         ],
         'AD' => [
             'de' => ['one' => 'Byte', 'other' => 'Byte'],
@@ -94,6 +107,7 @@ return [
             'nl' => ['other' => 'byte'],
             'hr' => ['one' => 'bajt', 'few' => 'bajta', 'other' => 'bajtova', 'genitive-one' => 'bajta'],
             'ro' => ['one' => 'byte', 'few' => 'byți', 'other' => 'de byți'],
+            'it' => ['other' => 'byte'],
         ],
         'AMP' => [
             'de' => ['one' => 'Ampere', 'other' => 'Ampere'],
@@ -102,6 +116,7 @@ return [
             'nl' => ['one' => 'ampère', 'other' => 'ampère'],
             'hr' => ['one' => 'amper', 'few' => 'ampera', 'other' => 'ampera', 'genitive-one' => 'ampera'],
             'ro' => ['one' => 'amper', 'few' => 'amperi', 'other' => 'de amperi'],
+            'it' => ['one' => 'ampere', 'other' => 'ampere'],
         ],
         'ANN' => [
             'de' => ['one' => 'Jahr', 'other' => 'Jahre', 'dative-other' => 'Jahren'],
@@ -110,6 +125,7 @@ return [
             'nl' => ['one' => 'jaar', 'other' => 'jaar'],
             'hr' => ['one' => 'godina', 'few' => 'godine', 'other' => 'godina', 'accusative-one' => 'godinu', 'genitive-one' => 'godine'],
             'ro' => ['one' => 'an', 'few' => 'ani', 'other' => 'de ani'],
+            'it' => ['one' => 'anno', 'other' => 'anni'],
         ],
         'C62' => [
             'de' => ['one' => 'Stück', 'other' => 'Stück'],
@@ -118,6 +134,7 @@ return [
             'nl' => ['one' => 'stuk', 'other' => 'stuks'],
             'hr' => ['one' => 'komad', 'few' => 'komada', 'other' => 'komada'],
             'ro' => ['one' => 'bucată', 'few' => 'bucăți', 'other' => 'de bucăți'],
+            'it' => ['one' => 'pezzo', 'other' => 'pezzi'],
         ],
         'CLT' => [
             'de' => ['one' => 'Zentiliter', 'other' => 'Zentiliter', 'dative-other' => 'Zentilitern'],
@@ -126,6 +143,7 @@ return [
             'nl' => ['one' => 'centiliter', 'other' => 'centiliter'],
             'hr' => ['one' => 'centilitar', 'few' => 'centilitra', 'other' => 'centilitara', 'genitive-one' => 'centilitra'],
             'ro' => ['one' => 'centilitru', 'few' => 'centilitri', 'other' => 'de centilitri'],
+            'it' => ['one' => 'centilitro', 'other' => 'centilitri'],
         ],
         'CMK' => [
             'de' => ['one' => 'Quadratzentimeter', 'other' => 'Quadratzentimeter', 'dative-other' => 'Quadratzentimetern'],
@@ -134,6 +152,7 @@ return [
             'nl' => ['one' => 'vierkante centimeter', 'other' => 'vierkante centimeter'],
             'hr' => ['one' => 'četvorni centimetar', 'few' => 'četvorna centimetra', 'other' => 'četvornih centimetara'],
             'ro' => ['one' => 'centimetru pătrat', 'few' => 'centimetri pătrați', 'other' => 'de centimetri pătrați'],
+            'it' => ['one' => 'centimetro quadrato', 'other' => 'centimetri quadrati'],
         ],
         'CMQ' => [
             'de' => ['one' => 'Kubikzentimeter', 'other' => 'Kubikzentimeter', 'dative-other' => 'Kubikzentimetern'],
@@ -142,6 +161,7 @@ return [
             'nl' => ['one' => 'kubieke centimeter', 'other' => 'kubieke centimeter'],
             'hr' => ['one' => 'kubni centimetar', 'few' => 'kubna centimetra', 'other' => 'kubnih centimetara', 'genitive-one' => 'kubnog centimetra'],
             'ro' => ['one' => 'centimetru cub', 'few' => 'centimetri cubi', 'other' => 'de centimetri cubi'],
+            'it' => ['one' => 'centimetro cubo', 'other' => 'centimetri cubi'],
         ],
         'CMT' => [
             'de' => ['one' => 'Zentimeter', 'other' => 'Zentimeter', 'dative-other' => 'Zentimetern'],
@@ -150,6 +170,7 @@ return [
             'nl' => ['one' => 'centimeter', 'other' => 'centimeter'],
             'hr' => ['one' => 'centimetar', 'few' => 'centimetra', 'other' => 'centimetara', 'genitive-one' => 'centimetra'],
             'ro' => ['one' => 'centimetru', 'few' => 'centimetri', 'other' => 'de centimetri'],
+            'it' => ['one' => 'centimetro', 'other' => 'centimetri'],
         ],
         'DAY' => [
             'de' => ['one' => 'Tag', 'other' => 'Tage', 'dative-other' => 'Tagen'],
@@ -158,6 +179,7 @@ return [
             'nl' => ['one' => 'dag', 'other' => 'dagen'],
             'hr' => ['one' => 'dan', 'few' => 'dana', 'other' => 'dana', 'genitive-one' => 'dana'],
             'ro' => ['one' => 'zi', 'few' => 'zile', 'other' => 'de zile'],
+            'it' => ['one' => 'giorno', 'other' => 'giorni'],
         ],
         'DLT' => [
             'de' => ['one' => 'Deziliter', 'other' => 'Deziliter', 'dative-other' => 'Dezilitern'],
@@ -166,6 +188,7 @@ return [
             'nl' => ['one' => 'deciliter', 'other' => 'deciliter'],
             'hr' => ['one' => 'decilitar', 'few' => 'decilitra', 'other' => 'decilitara', 'genitive-one' => 'decilitra'],
             'ro' => ['one' => 'decilitru', 'few' => 'decilitri', 'other' => 'de decilitri'],
+            'it' => ['one' => 'decilitro', 'other' => 'decilitri'],
         ],
         'DMT' => [
             'de' => ['one' => 'Dezimeter', 'other' => 'Dezimeter', 'dative-other' => 'Dezimetern'],
@@ -174,6 +197,7 @@ return [
             'nl' => ['one' => 'decimeter', 'other' => 'decimeter'],
             'hr' => ['one' => 'decimetar', 'few' => 'decimetra', 'other' => 'decimetara', 'genitive-one' => 'decimetra'],
             'ro' => ['one' => 'decimetru', 'few' => 'decimetri', 'other' => 'de decimetri'],
+            'it' => ['one' => 'decimetro', 'other' => 'decimetri'],
         ],
         'DZN' => [
             'de' => ['one' => 'Dutzend', 'other' => 'Dutzend'],
@@ -182,6 +206,7 @@ return [
             'nl' => ['one' => 'dozijn', 'other' => 'dozijn'],
             'hr' => ['one' => 'tucet', 'few' => 'tuceta', 'other' => 'tuceta'],
             'ro' => ['one' => 'duzină', 'few' => 'duzini', 'other' => 'de duzini'],
+            'it' => ['one' => 'dozzina', 'other' => 'dozzine'],
         ],
         'E34' => [
             'de' => ['one' => 'Gigabyte', 'other' => 'Gigabyte'],
@@ -190,6 +215,7 @@ return [
             'nl' => ['one' => 'gigabyte', 'other' => 'gigabyte'],
             'hr' => ['one' => 'gigabajt', 'few' => 'gigabajta', 'other' => 'gigabajta', 'genitive-one' => 'gigabajta'],
             'ro' => ['one' => 'gigabyte', 'few' => 'gigabyți', 'other' => 'de gigabyți'],
+            'it' => ['one' => 'gigabyte', 'other' => 'gigabyte'],
         ],
         'E35' => [
             'de' => ['one' => 'Terabyte', 'other' => 'Terabyte'],
@@ -198,6 +224,7 @@ return [
             'nl' => ['one' => 'terabyte', 'other' => 'terabyte'],
             'hr' => ['one' => 'terabajt', 'few' => 'terabajta', 'other' => 'terabajta', 'genitive-one' => 'terabajta'],
             'ro' => ['one' => 'terabyte', 'few' => 'terabyți', 'other' => 'de terabyți'],
+            'it' => ['one' => 'terabyte', 'other' => 'terabyte'],
         ],
         'E48' => [
             'de' => ['one' => 'Leistungseinheit', 'other' => 'Leistungseinheiten'],
@@ -206,6 +233,7 @@ return [
             'nl' => ['one' => 'service-eenheid', 'other' => 'service-eenheden'],
             'hr' => ['one' => 'jedinica usluge', 'few' => 'jedinice usluge', 'other' => 'jedinica usluge', 'accusative-one' => 'jedinicu usluge'],
             'ro' => ['one' => 'unitate de serviciu', 'few' => 'unități de serviciu', 'other' => 'de unități de serviciu'],
+            'it' => ['one' => 'unità di servizio', 'other' => 'unità di servizio'],
         ],
         'E49' => [
             'de' => ['one' => 'Arbeitstag', 'other' => 'Arbeitstage', 'dative-other' => 'Arbeitstagen'],
@@ -214,6 +242,7 @@ return [
             'nl' => ['one' => 'werkdag', 'other' => 'werkdagen'],
             'hr' => ['one' => 'radni dan', 'few' => 'radna dana', 'other' => 'radnih dana', 'genitive-one' => 'radnog dana'],
             'ro' => ['one' => 'zi lucrătoare', 'few' => 'zile lucrătoare', 'other' => 'de zile lucrătoare'],
+            'it' => ['one' => 'giorno lavorativo', 'other' => 'giorni lavorativi'],
         ],
         'EA' => [
             'de' => ['one' => 'Stück', 'other' => 'Stück'],
@@ -222,6 +251,7 @@ return [
             'nl' => ['one' => 'stuk', 'other' => 'stuks'],
             'hr' => ['one' => 'komad', 'few' => 'komada', 'other' => 'komada'],
             'ro' => ['one' => 'bucată', 'few' => 'bucăți', 'other' => 'de bucăți'],
+            'it' => ['one' => 'pezzo', 'other' => 'pezzi'],
         ],
         'GRM' => [
             'de' => ['one' => 'Gramm', 'other' => 'Gramm'],
@@ -230,6 +260,7 @@ return [
             'nl' => ['one' => 'gram', 'other' => 'gram'],
             'hr' => ['one' => 'gram', 'few' => 'grama', 'other' => 'grama', 'genitive-one' => 'grama'],
             'ro' => ['one' => 'gram', 'few' => 'grame', 'other' => 'de grame'],
+            'it' => ['one' => 'grammo', 'other' => 'grammi'],
         ],
         'GV' => [
             'de' => ['one' => 'Gigajoule', 'other' => 'Gigajoule'],
@@ -238,6 +269,7 @@ return [
             'nl' => ['one' => 'gigajoule', 'other' => 'gigajoule'],
             'hr' => ['one' => 'gigadžul', 'few' => 'gigadžula', 'other' => 'gigadžula'],
             'ro' => ['one' => 'gigajoule', 'few' => 'gigajouli', 'other' => 'de gigajouli'],
+            'it' => ['one' => 'gigajoule', 'other' => 'gigajoule'],
         ],
         'GWH' => [
             'de' => ['one' => 'Gigawattstunde', 'other' => 'Gigawattstunden'],
@@ -246,6 +278,7 @@ return [
             'nl' => ['one' => 'gigawattuur', 'other' => 'gigawattuur'],
             'hr' => ['one' => 'gigavatsat', 'few' => 'gigavatsata', 'other' => 'gigavatsata'],
             'ro' => ['one' => 'gigawatt-oră', 'few' => 'gigawați-oră', 'other' => 'de gigawați-oră'],
+            'it' => ['one' => 'gigawattora', 'other' => 'gigawattora'],
         ],
         'H87' => [
             'de' => ['one' => 'Stück', 'other' => 'Stück'],
@@ -254,6 +287,7 @@ return [
             'nl' => ['one' => 'stuk', 'other' => 'stuks'],
             'hr' => ['one' => 'komad', 'few' => 'komada', 'other' => 'komada'],
             'ro' => ['one' => 'bucată', 'few' => 'bucăți', 'other' => 'de bucăți'],
+            'it' => ['one' => 'pezzo', 'other' => 'pezzi'],
         ],
         'HUR' => [
             'de' => ['one' => 'Stunde', 'other' => 'Stunden'],
@@ -262,6 +296,7 @@ return [
             'nl' => ['one' => 'uur', 'other' => 'uur'],
             'hr' => ['one' => 'sat', 'few' => 'sata', 'other' => 'sati', 'genitive-one' => 'sata'],
             'ro' => ['one' => 'oră', 'few' => 'ore', 'other' => 'de ore'],
+            'it' => ['one' => 'ora', 'other' => 'ore'],
         ],
         'HWE' => [
             'de' => ['one' => 'Stück-Woche', 'other' => 'Stück-Wochen'],
@@ -270,6 +305,7 @@ return [
             'nl' => ['one' => 'stukweek', 'other' => 'stukweken'],
             'hr' => ['one' => 'komad-tjedan', 'few' => 'komad-tjedna', 'other' => 'komad-tjedana'],
             'ro' => ['one' => 'bucată-săptămână', 'few' => 'bucăți-săptămână', 'other' => 'de bucăți-săptămână'],
+            'it' => ['one' => 'pezzo-settimana', 'other' => 'pezzi-settimana'],
         ],
         'JOU' => [
             'de' => ['one' => 'Joule', 'other' => 'Joule'],
@@ -278,6 +314,7 @@ return [
             'nl' => ['one' => 'joule', 'other' => 'joule'],
             'hr' => ['one' => 'džul', 'few' => 'džula', 'other' => 'džula', 'genitive-one' => 'džula'],
             'ro' => ['one' => 'joule', 'few' => 'jouli', 'other' => 'de jouli'],
+            'it' => ['one' => 'joule', 'other' => 'joule'],
         ],
         'K3' => [
             'de' => ['one' => 'Kilovarstunde', 'other' => 'Kilovarstunden'],
@@ -286,6 +323,7 @@ return [
             'nl' => ['one' => 'kilovoltampère-reactief-uur', 'other' => 'kilovoltampère-reactief-uur'],
             'hr' => ['one' => 'kilovarsat', 'few' => 'kilovarsata', 'other' => 'kilovarsata'],
             'ro' => ['one' => 'kilovar-oră', 'few' => 'kilovari-oră', 'other' => 'de kilovari-oră'],
+            'it' => ['one' => 'chilovarora', 'other' => 'chilovarora'],
         ],
         'KGM' => [
             'de' => ['one' => 'Kilogramm', 'other' => 'Kilogramm'],
@@ -294,6 +332,7 @@ return [
             'nl' => ['one' => 'kilogram', 'other' => 'kilogram'],
             'hr' => ['one' => 'kilogram', 'few' => 'kilograma', 'other' => 'kilograma', 'genitive-one' => 'kilograma'],
             'ro' => ['one' => 'kilogram', 'few' => 'kilograme', 'other' => 'de kilograme'],
+            'it' => ['one' => 'chilogrammo', 'other' => 'chilogrammi'],
         ],
         'KJO' => [
             'de' => ['one' => 'Kilojoule', 'other' => 'Kilojoule'],
@@ -302,6 +341,7 @@ return [
             'nl' => ['one' => 'kilojoule', 'other' => 'kilojoule'],
             'hr' => ['one' => 'kilodžul', 'few' => 'kilodžula', 'other' => 'kilodžula', 'genitive-one' => 'kilodžula'],
             'ro' => ['one' => 'kilojoule', 'few' => 'kilojouli', 'other' => 'de kilojouli'],
+            'it' => ['one' => 'chilojoule', 'other' => 'chilojoule'],
         ],
         'KMT' => [
             'de' => ['one' => 'Kilometer', 'other' => 'Kilometer', 'dative-other' => 'Kilometern'],
@@ -310,6 +350,7 @@ return [
             'nl' => ['one' => 'kilometer', 'other' => 'kilometer'],
             'hr' => ['one' => 'kilometar', 'few' => 'kilometra', 'other' => 'kilometara', 'genitive-one' => 'kilometra'],
             'ro' => ['one' => 'kilometru', 'few' => 'kilometri', 'other' => 'de kilometri'],
+            'it' => ['one' => 'chilometro', 'other' => 'chilometri'],
         ],
         'KVA' => [
             'de' => ['one' => 'Kilovoltampere', 'other' => 'Kilovoltampere'],
@@ -318,6 +359,7 @@ return [
             'nl' => ['one' => 'kilovoltampère', 'other' => 'kilovoltampère'],
             'hr' => ['one' => 'kilovoltamper', 'few' => 'kilovoltampera', 'other' => 'kilovoltampera'],
             'ro' => ['one' => 'kilovolt-amper', 'few' => 'kilovolți-amper', 'other' => 'de kilovolți-amper'],
+            'it' => ['one' => 'chilovoltampere', 'other' => 'chilovoltampere'],
         ],
         'KVR' => [
             'de' => ['one' => 'Kilovar', 'other' => 'Kilovar'],
@@ -326,6 +368,7 @@ return [
             'nl' => ['one' => 'kilovar', 'other' => 'kilovar'],
             'hr' => ['one' => 'kilovar', 'few' => 'kilovara', 'other' => 'kilovara'],
             'ro' => ['one' => 'kilovar', 'few' => 'kilovari', 'other' => 'de kilovari'],
+            'it' => ['one' => 'chilovar', 'other' => 'chilovar'],
         ],
         'KWH' => [
             'de' => ['one' => 'Kilowattstunde', 'other' => 'Kilowattstunden'],
@@ -334,6 +377,7 @@ return [
             'nl' => ['one' => 'kilowattuur', 'other' => 'kilowattuur'],
             'hr' => ['one' => 'kilovatsat', 'few' => 'kilovatsata', 'other' => 'kilovatsata'],
             'ro' => ['one' => 'kilowatt-oră', 'few' => 'kilowați-oră', 'other' => 'de kilowați-oră'],
+            'it' => ['one' => 'chilowattora', 'other' => 'chilowattora'],
         ],
         'KWT' => [
             'de' => ['one' => 'Kilowatt', 'other' => 'Kilowatt'],
@@ -342,6 +386,7 @@ return [
             'nl' => ['one' => 'kilowatt', 'other' => 'kilowatt'],
             'hr' => ['one' => 'kilovat', 'few' => 'kilovata', 'other' => 'kilovata', 'genitive-one' => 'kilovata'],
             'ro' => ['one' => 'kilowatt', 'few' => 'kilowați', 'other' => 'de kilowați'],
+            'it' => ['one' => 'chilowatt', 'other' => 'chilowatt'],
         ],
         'LH' => [
             'de' => ['one' => 'Arbeitsstunde', 'other' => 'Arbeitsstunden'],
@@ -350,6 +395,7 @@ return [
             'nl' => ['one' => 'arbeidsuur', 'other' => 'arbeidsuren'],
             'hr' => ['one' => 'radni sat', 'few' => 'radna sata', 'other' => 'radnih sati', 'genitive-one' => 'radnog sata'],
             'ro' => ['one' => 'oră de muncă', 'few' => 'ore de muncă', 'other' => 'de ore de muncă'],
+            'it' => ['one' => 'ora di manodopera', 'other' => 'ore di manodopera'],
         ],
         'LPA' => [
             'de' => ['one' => 'Liter reiner Alkohol', 'other' => 'Liter reiner Alkohol', 'accusative-one' => 'Liter reinen Alkohol', 'accusative-other' => 'Liter reinen Alkohol'],
@@ -358,6 +404,7 @@ return [
             'nl' => ['one' => 'liter zuivere alcohol', 'other' => 'liter zuivere alcohol'],
             'hr' => ['one' => 'litra čistog alkohola', 'few' => 'litre čistog alkohola', 'other' => 'litara čistog alkohola', 'accusative-one' => 'litru čistog alkohola'],
             'ro' => ['one' => 'litru de alcool pur', 'few' => 'litri de alcool pur', 'other' => 'de litri de alcool pur'],
+            'it' => ['one' => 'litro di alcol puro', 'other' => 'litri di alcol puro'],
         ],
         'LS' => [
             'de' => ['one' => 'Pauschale', 'other' => 'Pauschalen'],
@@ -366,6 +413,7 @@ return [
             'nl' => ['one' => 'forfait', 'other' => 'forfaits'],
             'hr' => ['one' => 'paušal', 'few' => 'paušala', 'other' => 'paušala'],
             'ro' => ['one' => 'sumă forfetară', 'few' => 'sume forfetare', 'other' => 'de sume forfetare'],
+            'it' => ['one' => 'importo forfettario', 'other' => 'importi forfettari'],
         ],
         'LTR' => [
             'de' => ['one' => 'Liter', 'other' => 'Liter', 'dative-other' => 'Litern'],
@@ -374,6 +422,7 @@ return [
             'nl' => ['one' => 'liter', 'other' => 'liter'],
             'hr' => ['one' => 'litra', 'few' => 'litre', 'other' => 'litara', 'accusative-one' => 'litru', 'genitive-one' => 'litre'],
             'ro' => ['one' => 'litru', 'few' => 'litri', 'other' => 'de litri'],
+            'it' => ['one' => 'litro', 'other' => 'litri'],
         ],
         'MAW' => [
             'de' => ['one' => 'Megawatt', 'other' => 'Megawatt'],
@@ -382,6 +431,7 @@ return [
             'nl' => ['one' => 'megawatt', 'other' => 'megawatt'],
             'hr' => ['one' => 'megavat', 'few' => 'megavata', 'other' => 'megavata', 'genitive-one' => 'megavata'],
             'ro' => ['one' => 'megawatt', 'few' => 'megawați', 'other' => 'de megawați'],
+            'it' => ['one' => 'megawatt', 'other' => 'megawatt'],
         ],
         'MGM' => [
             'de' => ['one' => 'Milligramm', 'other' => 'Milligramm'],
@@ -390,6 +440,7 @@ return [
             'nl' => ['one' => 'milligram', 'other' => 'milligram'],
             'hr' => ['one' => 'miligram', 'few' => 'miligrama', 'other' => 'miligrama', 'genitive-one' => 'miligrama'],
             'ro' => ['one' => 'miligram', 'few' => 'miligrame', 'other' => 'de miligrame'],
+            'it' => ['one' => 'milligrammo', 'other' => 'milligrammi'],
         ],
         'MIN' => [
             'de' => ['one' => 'Minute', 'other' => 'Minuten'],
@@ -398,6 +449,7 @@ return [
             'nl' => ['one' => 'minuut', 'other' => 'minuten'],
             'hr' => ['one' => 'minuta', 'few' => 'minute', 'other' => 'minuta', 'accusative-one' => 'minutu', 'genitive-one' => 'minute'],
             'ro' => ['one' => 'minut', 'few' => 'minute', 'other' => 'de minute'],
+            'it' => ['one' => 'minuto', 'other' => 'minuti'],
         ],
         'MKW' => [
             'de' => ['one' => 'Quadratmeter-Woche', 'other' => 'Quadratmeter-Wochen'],
@@ -406,6 +458,7 @@ return [
             'nl' => ['one' => 'vierkantemeterweek', 'other' => 'vierkantemeterweken'],
             'hr' => ['one' => 'četvorni metar-tjedan', 'few' => 'četvorna metar-tjedna', 'other' => 'četvornih metar-tjedana'],
             'ro' => ['one' => 'metru pătrat-săptămână', 'few' => 'metri pătrați-săptămână', 'other' => 'de metri pătrați-săptămână'],
+            'it' => ['one' => 'metro quadrato-settimana', 'other' => 'metri quadrati-settimana'],
         ],
         'MLT' => [
             'de' => ['one' => 'Milliliter', 'other' => 'Milliliter', 'dative-other' => 'Millilitern'],
@@ -414,6 +467,7 @@ return [
             'nl' => ['one' => 'milliliter', 'other' => 'milliliter'],
             'hr' => ['one' => 'mililitar', 'few' => 'mililitra', 'other' => 'mililitara', 'genitive-one' => 'mililitra'],
             'ro' => ['one' => 'mililitru', 'few' => 'mililitri', 'other' => 'de mililitri'],
+            'it' => ['one' => 'millilitro', 'other' => 'millilitri'],
         ],
         'MMT' => [
             'de' => ['one' => 'Millimeter', 'other' => 'Millimeter', 'dative-other' => 'Millimetern'],
@@ -422,6 +476,7 @@ return [
             'nl' => ['one' => 'millimeter', 'other' => 'millimeter'],
             'hr' => ['one' => 'milimetar', 'few' => 'milimetra', 'other' => 'milimetara', 'genitive-one' => 'milimetra'],
             'ro' => ['one' => 'milimetru', 'few' => 'milimetri', 'other' => 'de milimetri'],
+            'it' => ['one' => 'millimetro', 'other' => 'millimetri'],
         ],
         'MON' => [
             'de' => ['one' => 'Monat', 'other' => 'Monate', 'dative-other' => 'Monaten'],
@@ -430,6 +485,7 @@ return [
             'nl' => ['one' => 'maand', 'other' => 'maanden'],
             'hr' => ['one' => 'mjesec', 'few' => 'mjeseca', 'other' => 'mjeseci', 'genitive-one' => 'mjeseca'],
             'ro' => ['one' => 'lună', 'few' => 'luni', 'other' => 'de luni'],
+            'it' => ['one' => 'mese', 'other' => 'mesi'],
         ],
         'MQH' => [
             'de' => ['one' => 'Kubikmeter pro Stunde', 'other' => 'Kubikmeter pro Stunde'],
@@ -438,6 +494,7 @@ return [
             'nl' => ['one' => 'kubieke meter per uur', 'other' => 'kubieke meter per uur'],
             'hr' => ['one' => 'kubni metar na sat', 'few' => 'kubna metra na sat', 'other' => 'kubnih metara na sat'],
             'ro' => ['one' => 'metru cub pe oră', 'few' => 'metri cubi pe oră', 'other' => 'de metri cubi pe oră'],
+            'it' => ['one' => 'metro cubo all’ora', 'other' => 'metri cubi all’ora'],
         ],
         'MRW' => [
             'de' => ['one' => 'Meter-Woche', 'other' => 'Meter-Wochen'],
@@ -446,6 +503,7 @@ return [
             'nl' => ['one' => 'meterweek', 'other' => 'meterweken'],
             'hr' => ['one' => 'metar-tjedan', 'few' => 'metar-tjedna', 'other' => 'metar-tjedana'],
             'ro' => ['one' => 'metru-săptămână', 'few' => 'metri-săptămână', 'other' => 'de metri-săptămână'],
+            'it' => ['one' => 'metro-settimana', 'other' => 'metri-settimana'],
         ],
         'MTK' => [
             'de' => ['one' => 'Quadratmeter', 'other' => 'Quadratmeter', 'dative-other' => 'Quadratmetern'],
@@ -454,6 +512,7 @@ return [
             'nl' => ['one' => 'vierkante meter', 'other' => 'vierkante meter'],
             'hr' => ['one' => 'četvorni metar', 'few' => 'četvorna metra', 'other' => 'četvornih metara'],
             'ro' => ['one' => 'metru pătrat', 'few' => 'metri pătrați', 'other' => 'de metri pătrați'],
+            'it' => ['one' => 'metro quadrato', 'other' => 'metri quadrati'],
         ],
         'MTQ' => [
             'de' => ['one' => 'Kubikmeter', 'other' => 'Kubikmeter', 'dative-other' => 'Kubikmetern'],
@@ -462,6 +521,7 @@ return [
             'nl' => ['one' => 'kubieke meter', 'other' => 'kubieke meter'],
             'hr' => ['one' => 'kubni metar', 'few' => 'kubna metra', 'other' => 'kubnih metara', 'genitive-one' => 'kubnog metra'],
             'ro' => ['one' => 'metru cub', 'few' => 'metri cubi', 'other' => 'de metri cubi'],
+            'it' => ['one' => 'metro cubo', 'other' => 'metri cubi'],
         ],
         'MTR' => [
             'de' => ['one' => 'Meter', 'other' => 'Meter', 'dative-other' => 'Metern'],
@@ -470,6 +530,7 @@ return [
             'nl' => ['one' => 'meter', 'other' => 'meter'],
             'hr' => ['one' => 'metar', 'few' => 'metra', 'other' => 'metara', 'genitive-one' => 'metra'],
             'ro' => ['one' => 'metru', 'few' => 'metri', 'other' => 'de metri'],
+            'it' => ['one' => 'metro', 'other' => 'metri'],
         ],
         'MTS' => [
             'de' => ['one' => 'Meter pro Sekunde', 'other' => 'Meter pro Sekunde', 'dative-other' => 'Metern pro Sekunde'],
@@ -478,6 +539,7 @@ return [
             'nl' => ['one' => 'meter per seconde', 'other' => 'meter per seconde'],
             'hr' => ['one' => 'metar u sekundi', 'few' => 'metra u sekundi', 'other' => 'metara u sekundi', 'genitive-one' => 'metra u sekundi'],
             'ro' => ['one' => 'metru pe secundă', 'few' => 'metri pe secundă', 'other' => 'de metri pe secundă'],
+            'it' => ['one' => 'metro al secondo', 'other' => 'metri al secondo'],
         ],
         'MWH' => [
             'de' => ['one' => 'Megawattstunde', 'other' => 'Megawattstunden'],
@@ -486,6 +548,7 @@ return [
             'nl' => ['one' => 'megawattuur', 'other' => 'megawattuur'],
             'hr' => ['one' => 'megavatsat', 'few' => 'megavatsata', 'other' => 'megavatsata'],
             'ro' => ['one' => 'megawatt-oră', 'few' => 'megawați-oră', 'other' => 'de megawați-oră'],
+            'it' => ['one' => 'megawattora', 'other' => 'megawattora'],
         ],
         'NAR' => [
             'de' => ['one' => 'Artikel', 'other' => 'Artikel'],
@@ -494,6 +557,7 @@ return [
             'nl' => ['one' => 'artikel', 'other' => 'artikelen'],
             'hr' => ['one' => 'artikl', 'few' => 'artikla', 'other' => 'artikala'],
             'ro' => ['one' => 'articol', 'few' => 'articole', 'other' => 'de articole'],
+            'it' => ['one' => 'articolo', 'other' => 'articoli'],
         ],
         'P1' => [
             'de' => ['one' => 'Prozent', 'other' => 'Prozent'],
@@ -502,6 +566,7 @@ return [
             'nl' => ['one' => 'procent', 'other' => 'procent'],
             'hr' => ['one' => 'postotak', 'few' => 'postotka', 'other' => 'postotaka'],
             'ro' => ['one' => 'procent', 'few' => 'procente', 'other' => 'de procente'],
+            'it' => ['one' => 'percento', 'other' => 'percento'],
         ],
         'PR' => [
             'de' => ['one' => 'Paar', 'other' => 'Paar'],
@@ -510,6 +575,7 @@ return [
             'nl' => ['one' => 'paar', 'other' => 'paar'],
             'hr' => ['one' => 'par', 'few' => 'para', 'other' => 'pari'],
             'ro' => ['one' => 'pereche', 'few' => 'perechi', 'other' => 'de perechi'],
+            'it' => ['one' => 'paio', 'other' => 'paia'],
         ],
         'QAN' => [
             'de' => ['one' => 'Quartal', 'other' => 'Quartale', 'dative-other' => 'Quartalen'],
@@ -518,6 +584,7 @@ return [
             'nl' => ['one' => 'kwartaal', 'other' => 'kwartalen'],
             'hr' => ['one' => 'tromjesečje', 'few' => 'tromjesečja', 'other' => 'tromjesečja', 'genitive-one' => 'tromjesečja'],
             'ro' => ['one' => 'trimestru', 'few' => 'trimestre', 'other' => 'de trimestre'],
+            'it' => ['one' => 'trimestre', 'other' => 'trimestri'],
         ],
         'SAN' => [
             'de' => ['one' => 'Halbjahr', 'other' => 'Halbjahre', 'dative-other' => 'Halbjahren'],
@@ -526,6 +593,7 @@ return [
             'nl' => ['one' => 'half jaar', 'other' => 'halve jaren'],
             'hr' => ['one' => 'polugodište', 'few' => 'polugodišta', 'other' => 'polugodišta', 'genitive-one' => 'polugodišta'],
             'ro' => ['one' => 'jumătate de an', 'few' => 'jumătăți de an', 'other' => 'de jumătăți de an'],
+            'it' => ['one' => 'semestre', 'other' => 'semestri'],
         ],
         'SEC' => [
             'de' => ['one' => 'Sekunde', 'other' => 'Sekunden'],
@@ -534,6 +602,7 @@ return [
             'nl' => ['one' => 'seconde', 'other' => 'seconden'],
             'hr' => ['one' => 'sekunda', 'few' => 'sekunde', 'other' => 'sekundi', 'accusative-one' => 'sekundu', 'genitive-one' => 'sekunde'],
             'ro' => ['one' => 'secundă', 'few' => 'secunde', 'other' => 'de secunde'],
+            'it' => ['one' => 'secondo', 'other' => 'secondi'],
         ],
         'SET' => [
             'de' => ['one' => 'Satz', 'other' => 'Satz'],
@@ -542,6 +611,7 @@ return [
             'nl' => ['one' => 'set', 'other' => 'sets'],
             'hr' => ['one' => 'set', 'few' => 'seta', 'other' => 'setova'],
             'ro' => ['one' => 'set', 'few' => 'seturi', 'other' => 'de seturi'],
+            'it' => ['one' => 'set', 'other' => 'set'],
         ],
         'TNE' => [
             'de' => ['one' => 'Tonne', 'other' => 'Tonnen'],
@@ -550,6 +620,7 @@ return [
             'nl' => ['one' => 'ton', 'other' => 'ton'],
             'hr' => ['one' => 'tona', 'few' => 'tone', 'other' => 'tona', 'accusative-one' => 'tonu', 'genitive-one' => 'tone'],
             'ro' => ['one' => 'tonă metrică', 'few' => 'tone metrice', 'other' => 'de tone metrice'],
+            'it' => ['one' => 'tonnellata metrica', 'other' => 'tonnellate metriche'],
         ],
         'VLT' => [
             'de' => ['one' => 'Volt', 'other' => 'Volt'],
@@ -558,6 +629,7 @@ return [
             'nl' => ['one' => 'volt', 'other' => 'volt'],
             'hr' => ['one' => 'volt', 'few' => 'volta', 'other' => 'volti', 'genitive-one' => 'volta', 'genitive-other' => 'volta'],
             'ro' => ['one' => 'volt', 'few' => 'volți', 'other' => 'de volți'],
+            'it' => ['one' => 'volt', 'other' => 'volt'],
         ],
         'WEE' => [
             'de' => ['one' => 'Woche', 'other' => 'Wochen'],
@@ -566,6 +638,7 @@ return [
             'nl' => ['one' => 'week', 'other' => 'weken'],
             'hr' => ['one' => 'tjedan', 'few' => 'tjedna', 'other' => 'tjedana', 'genitive-one' => 'tjedna'],
             'ro' => ['one' => 'săptămână', 'few' => 'săptămâni', 'other' => 'de săptămâni'],
+            'it' => ['one' => 'settimana', 'other' => 'settimane'],
         ],
         'WHR' => [
             'de' => ['one' => 'Wattstunde', 'other' => 'Wattstunden'],
@@ -574,6 +647,7 @@ return [
             'nl' => ['one' => 'wattuur', 'other' => 'wattuur'],
             'hr' => ['one' => 'vatsat', 'few' => 'vatsata', 'other' => 'vatsata'],
             'ro' => ['one' => 'watt-oră', 'few' => 'wați-oră', 'other' => 'de wați-oră'],
+            'it' => ['one' => 'wattora', 'other' => 'wattora'],
         ],
         'WTT' => [
             'de' => ['one' => 'Watt', 'other' => 'Watt'],
@@ -582,6 +656,7 @@ return [
             'nl' => ['one' => 'watt', 'other' => 'watt'],
             'hr' => ['one' => 'vat', 'few' => 'vata', 'other' => 'vati', 'genitive-one' => 'vata'],
             'ro' => ['one' => 'watt', 'few' => 'wați', 'other' => 'de wați'],
+            'it' => ['one' => 'watt', 'other' => 'watt'],
         ],
         'XBA' => [
             'de' => ['one' => 'Fass', 'other' => 'Fässer'],
@@ -590,6 +665,7 @@ return [
             'nl' => ['one' => 'vat', 'other' => 'vaten'],
             'hr' => ['one' => 'drvena bačva', 'few' => 'drvene bačve', 'other' => 'drvenih bačava', 'accusative-one' => 'drvenu bačvu'],
             'ro' => ['one' => 'baril', 'few' => 'barili', 'other' => 'de barili'],
+            'it' => ['one' => 'barile', 'other' => 'barili'],
         ],
         'XBC' => [
             'de' => ['one' => 'Flaschenkasten', 'other' => 'Flaschenkästen'],
@@ -598,6 +674,7 @@ return [
             'nl' => ['one' => 'flessenkrat', 'other' => 'flessenkratten'],
             'hr' => ['one' => 'sanduk za boce', 'few' => 'sanduka za boce', 'other' => 'sanduka za boce'],
             'ro' => ['one' => 'ladă pentru sticle', 'few' => 'lăzi pentru sticle', 'other' => 'de lăzi pentru sticle'],
+            'it' => ['one' => 'cassa per bottiglie', 'other' => 'casse per bottiglie'],
         ],
         'XBE' => [
             'de' => ['one' => 'Bündel', 'other' => 'Bündel'],
@@ -606,6 +683,7 @@ return [
             'nl' => ['one' => 'bundel', 'other' => 'bundels'],
             'hr' => ['one' => 'svežanj', 'few' => 'svežnja', 'other' => 'svežnjeva'],
             'ro' => ['one' => 'legătură', 'few' => 'legături', 'other' => 'de legături'],
+            'it' => ['one' => 'fascio', 'other' => 'fasci'],
         ],
         'XBG' => [
             'de' => ['one' => 'Beutel', 'other' => 'Beutel'],
@@ -614,6 +692,7 @@ return [
             'nl' => ['one' => 'zakje', 'other' => 'zakjes'],
             'hr' => ['one' => 'vrećica', 'few' => 'vrećice', 'other' => 'vrećica', 'accusative-one' => 'vrećicu'],
             'ro' => ['one' => 'pungă', 'few' => 'pungi', 'other' => 'de pungi'],
+            'it' => ['one' => 'sacchetto', 'other' => 'sacchetti'],
         ],
         'XBO' => [
             'de' => ['one' => 'Flasche', 'other' => 'Flaschen'],
@@ -622,6 +701,7 @@ return [
             'nl' => ['one' => 'fles', 'other' => 'flessen'],
             'hr' => ['one' => 'boca', 'few' => 'boce', 'other' => 'boca', 'accusative-one' => 'bocu'],
             'ro' => ['one' => 'sticlă', 'few' => 'sticle', 'other' => 'de sticle'],
+            'it' => ['one' => 'bottiglia', 'other' => 'bottiglie'],
         ],
         'XBX' => [
             'de' => ['one' => 'Kiste', 'other' => 'Kisten'],
@@ -630,6 +710,7 @@ return [
             'nl' => ['one' => 'doos', 'other' => 'dozen'],
             'hr' => ['one' => 'kutija', 'few' => 'kutije', 'other' => 'kutija', 'accusative-one' => 'kutiju'],
             'ro' => ['one' => 'cutie', 'few' => 'cutii', 'other' => 'de cutii'],
+            'it' => ['one' => 'scatola', 'other' => 'scatole'],
         ],
         'XCA' => [
             'de' => ['one' => 'rechteckige Dose', 'other' => 'rechteckige Dosen'],
@@ -638,6 +719,7 @@ return [
             'nl' => ['one' => 'rechthoekig blik', 'other' => 'rechthoekige blikken'],
             'hr' => ['one' => 'pravokutna limenka', 'few' => 'pravokutne limenke', 'other' => 'pravokutnih limenki', 'accusative-one' => 'pravokutnu limenku'],
             'ro' => ['one' => 'cutie metalică', 'few' => 'cutii metalice', 'other' => 'de cutii metalice'],
+            'it' => ['one' => 'latta', 'other' => 'latte'],
         ],
         'XCR' => [
             'de' => ['one' => 'Lattenkiste', 'other' => 'Lattenkisten'],
@@ -646,6 +728,7 @@ return [
             'nl' => ['one' => 'krat', 'other' => 'kratten'],
             'hr' => ['one' => 'sanduk', 'few' => 'sanduka', 'other' => 'sanduka'],
             'ro' => ['one' => 'ladă', 'few' => 'lăzi', 'other' => 'de lăzi'],
+            'it' => ['one' => 'cassa', 'other' => 'casse'],
         ],
         'XCT' => [
             'de' => ['one' => 'Karton', 'other' => 'Kartons'],
@@ -654,6 +737,7 @@ return [
             'nl' => ['one' => 'karton', 'other' => 'kartons'],
             'hr' => ['one' => 'kartonska kutija', 'few' => 'kartonske kutije', 'other' => 'kartonskih kutija', 'accusative-one' => 'kartonsku kutiju'],
             'ro' => ['one' => 'cutie de carton', 'few' => 'cutii de carton', 'other' => 'de cutii de carton'],
+            'it' => ['one' => 'cartone', 'other' => 'cartoni'],
         ],
         'XDR' => [
             'de' => ['one' => 'Trommel', 'other' => 'Trommeln'],
@@ -662,6 +746,7 @@ return [
             'nl' => ['one' => 'drum', 'other' => 'drums'],
             'hr' => ['one' => 'bačva', 'few' => 'bačve', 'other' => 'bačava', 'accusative-one' => 'bačvu'],
             'ro' => ['one' => 'tambur', 'few' => 'tamburi', 'other' => 'de tamburi'],
+            'it' => ['one' => 'fusto', 'other' => 'fusti'],
         ],
         'XKI' => [
             'de' => ['one' => 'Kit', 'other' => 'Kits'],
@@ -670,6 +755,7 @@ return [
             'nl' => ['one' => 'kit', 'other' => 'kits'],
             'hr' => ['one' => 'komplet', 'few' => 'kompleta', 'other' => 'kompleta'],
             'ro' => ['one' => 'kit', 'few' => 'kituri', 'other' => 'de kituri'],
+            'it' => ['one' => 'kit', 'other' => 'kit'],
         ],
         'XPA' => [
             'de' => ['one' => 'Päckchen', 'other' => 'Päckchen'],
@@ -678,6 +764,7 @@ return [
             'nl' => ['one' => 'pakje', 'other' => 'pakjes'],
             'hr' => ['one' => 'paketić', 'few' => 'paketića', 'other' => 'paketića'],
             'ro' => ['one' => 'pachet', 'few' => 'pachete', 'other' => 'de pachete'],
+            'it' => ['one' => 'pacchetto', 'other' => 'pacchetti'],
         ],
         'XPK' => [
             'de' => ['one' => 'Packstück', 'other' => 'Packstücke'],
@@ -686,6 +773,7 @@ return [
             'nl' => ['one' => 'pakket', 'other' => 'pakketten'],
             'hr' => ['one' => 'paket', 'few' => 'paketa', 'other' => 'paketa'],
             'ro' => ['one' => 'colet', 'few' => 'colete', 'other' => 'de colete'],
+            'it' => ['one' => 'collo', 'other' => 'colli'],
         ],
         'XPP' => [
             'de' => ['one' => 'Stück', 'other' => 'Stück'],
@@ -694,6 +782,7 @@ return [
             'nl' => ['one' => 'stuk', 'other' => 'stuks'],
             'hr' => ['one' => 'komad', 'few' => 'komada', 'other' => 'komada'],
             'ro' => ['one' => 'bucată', 'few' => 'bucăți', 'other' => 'de bucăți'],
+            'it' => ['one' => 'pezzo', 'other' => 'pezzi'],
         ],
         'XPX' => [
             'de' => ['one' => 'Palette', 'other' => 'Paletten'],
@@ -702,6 +791,7 @@ return [
             'nl' => ['one' => 'pallet', 'other' => 'pallets'],
             'hr' => ['one' => 'paleta', 'few' => 'palete', 'other' => 'paleta', 'accusative-one' => 'paletu'],
             'ro' => ['one' => 'palet', 'few' => 'paleți', 'other' => 'de paleți'],
+            'it' => ['one' => 'pallet', 'other' => 'pallet'],
         ],
         'XRO' => [
             'de' => ['one' => 'Rolle', 'other' => 'Rollen'],
@@ -710,6 +800,7 @@ return [
             'nl' => ['one' => 'rol', 'other' => 'rollen'],
             'hr' => ['one' => 'rola', 'few' => 'role', 'other' => 'rola', 'accusative-one' => 'rolu'],
             'ro' => ['one' => 'rolă', 'few' => 'role', 'other' => 'de role'],
+            'it' => ['one' => 'rotolo', 'other' => 'rotoli'],
         ],
         'XSA' => [
             'de' => ['one' => 'Sack', 'other' => 'Säcke'],
@@ -718,6 +809,7 @@ return [
             'nl' => ['one' => 'zak', 'other' => 'zakken'],
             'hr' => ['one' => 'vreća', 'few' => 'vreće', 'other' => 'vreća', 'accusative-one' => 'vreću'],
             'ro' => ['one' => 'sac', 'few' => 'saci', 'other' => 'de saci'],
+            'it' => ['one' => 'sacco', 'other' => 'sacchi'],
         ],
         'XTU' => [
             'de' => ['one' => 'Tube', 'other' => 'Tuben'],
@@ -726,6 +818,7 @@ return [
             'nl' => ['one' => 'tube', 'other' => 'tubes'],
             'hr' => ['one' => 'tuba', 'few' => 'tube', 'other' => 'tuba', 'accusative-one' => 'tubu'],
             'ro' => ['one' => 'tub', 'few' => 'tuburi', 'other' => 'de tuburi'],
+            'it' => ['one' => 'tubo', 'other' => 'tubi'],
         ],
         'ZZ' => [
             'de' => ['one' => 'gegenseitig vereinbart', 'other' => 'gegenseitig vereinbart'],
@@ -734,6 +827,7 @@ return [
             'nl' => ['one' => 'onderling overeengekomen', 'other' => 'onderling overeengekomen'],
             'hr' => ['one' => 'međusobno dogovoreno', 'few' => 'međusobno dogovoreno', 'other' => 'međusobno dogovoreno'],
             'ro' => ['one' => 'unitate definită de comun acord', 'few' => 'unități definite de comun acord', 'other' => 'de unități definite de comun acord'],
+            'it' => ['one' => 'unità concordata tra le parti', 'other' => 'unità concordate tra le parti'],
         ],
     ],
 ];

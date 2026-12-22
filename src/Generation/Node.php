@@ -12,6 +12,9 @@ namespace Dealerweb\EInvoice\Generation;
  */
 final class Node
 {
+    /** The number of the item of a list a UBL extension holds a value of (Tree::linkedAbove()), "{n}" or "{::n}" in its URI. */
+    public ?int $number = null;
+
     /**
      * @param list<Node> $children
      * @param string|null $given the field given for which the node was made - a container of a field (BT-20-00 for

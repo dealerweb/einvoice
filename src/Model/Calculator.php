@@ -10,7 +10,8 @@ use Dealerweb\EInvoice\Validation\XPath\Decimal;
 /**
  * Completes an invoice by what follows from its lines and its allowances and charges (EN 16931, BR-CO-10 to BR-CO-17
  * and the rules of the lines): the amount of an allowance or charge from its percentage, the net amount of a line, the
- * VAT breakdown, the totals. What is given stays - the validator checks it -, but for an entry of nothing of a category
+ * VAT breakdown, the totals, the amount of a withholding tax from its taxable amount and rate and their total (Peppol
+ * in Italy). What is given stays - the validator checks it -, but for an entry of nothing of a category
  * only lines that do not count have, which the rules of EXTENDED-CTC-FR refuse (COUNTED_CATEGORIES); what cannot be
  * calculated because a value it needs is missing stays empty. Amounts are rounded to two decimals, half away from
  * zero; exact decimals throughout.
@@ -48,6 +49,24 @@ final class Calculator
         }
         self::vatBreakdown($invoice, $categories);
         self::totals($invoice);
+        self::withholdingTaxes($invoice);
+    }
+
+    /**
+     * The withholding taxes (Peppol in Italy): the amount of each from its taxable amount and rate, their total. The
+     * total does not change the amount due - AgID's examples give it as the paid amount (BT-113) where the buyer pays
+     * the withheld amount to the tax office.
+     */
+    private static function withholdingTaxes(Invoice $invoice): void
+    {
+        foreach ($invoice->withholdingTaxes as $tax) {
+            if (! self::given($tax->amount) && self::given($tax->taxableAmount) && self::given($tax->rate)) {
+                $tax->amount = self::tax($tax->taxableAmount, $tax->rate);
+            }
+        }
+        if (! self::given($invoice->totals->withholdingTaxAmount) && $invoice->withholdingTaxes !== []) {
+            $invoice->totals->withholdingTaxAmount = self::amount(self::sum(array_map(static fn(WithholdingTax $tax): mixed => $tax->amount, $invoice->withholdingTaxes)));
+        }
     }
 
     /**

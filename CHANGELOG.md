@@ -7,6 +7,104 @@ part of the public API and may change in any release.
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-22
+
+### Added
+
+- The rules of AgID for Peppol BIS Billing 3.0 in Italy, for UBL: an invoice or credit note whose specification
+  identifier begins with one of the two of AgID (`...billing:3.0#compliant#urn:www.agid.gov.it:trns:fattura:3`, a
+  Seller in Italy `...billing:3.0#conformant#...`; for a credit note AgID's description of the syntax names
+  `...trns:nota_credito:3.0`, which counts as well) is checked as AgID's validation 3.2.1 checks it - with its versions
+  of the rules of EN 16931 and of Peppol BIS Billing 3.0, the Italian CIUS (`BR-IT-*`) and the Italian extension for
+  FatturaPA (`BR-IT-DE-*`), whichever release of Peppol is in force. Scenario "Peppol BIS Billing 3.0 Italy (UBL
+  Invoice, AgID 3.2.1)", profile `PeppolIt`, rule sets `agid-en16931-ubl`, `agid-peppol-ubl`, `agid-cius-ubl` and
+  `agid-extension-ubl` ([Peppol in Italy (AgID)](guide/checking.md#peppol-in-italy-agid)).
+- Peppol in Italy written: `Profile::PeppolIt` (`PEPPOL-IT`, "Peppol BIS Billing 3.0 Italy (AgID)") writes a UBL
+  Invoice or CreditNote with the identifier of AgID - the one of a seller in Italy, where AgID's extension for
+  FatturaPA applies, if the seller's country is `IT` -, checked with the rules of AgID; CII and a PDF are refused
+  ("... is written in UBL only."). The model has AgID's extension for FatturaPA: `issuingSystem`, `issuerCode`,
+  `fatturaPaDocumentType` (in an invoice; AgID's credit note has none), `article73`, `withholdingTaxes[]`
+  (`WithholdingTax`) with `totals->withholdingTaxAmount`, `grossTotalAllowances[]`, `grossTotalCharges[]`,
+  `mainInvoice`, `vatBreakdown[]->rounding`, of a party `taxRegime`, `permanentEstablishment` and `person` (`Person`),
+  the carrier and the transport of `delivery`, the last day of an early payment discount and the first of a late
+  payment penalty, `additionalDespatchAdvices[]` of a line; and in UBL the fields of EXTENDED that
+  AgID's extension has as well - the date of an order and of a despatch advice, the invoicer, the delivery terms, the
+  order of a line, any number of object identifiers of a line ([`MODEL.md`](MODEL.md), letter I). They are read from
+  an invoice that names an identifier of AgID; every example of AgID is read completely, written again valid and read
+  back the same. `calculate()` calculates the amount of a withholding tax from its taxable amount and rate, and their
+  total. Example `examples/create/peppol-italy.php`.
+- FatturaPA, the format of the Italian SdI, checked: an ordinary invoice (FPA12, FPR12) or a simplified one (FSM10)
+  against the schema of the Agenzia delle Entrate of the release the SdI takes on the day - 1.2.3 until 2027-01-10,
+  1.2.4 from 2027-01-11 - or of the one given (`new Validator(fatturaPaRelease: '1.2.4')`); not with the checks of the
+  SdI, which need its data. Scenario "FatturaPA 1.2.3 (fattura ordinaria)", no profile, `isEInvoice()` false;
+  `isValid()` is the verdict of the schema ([FatturaPA](guide/checking.md#fatturapa)).
+- FatturaPA read: `Invoice::fromXml()` and `fromFile()` read an ordinary invoice into the model as far as AgID's
+  syntax for Peppol in Italy reaches - its codes as the Agenzia delle Entrate maps them to those of EN 16931, the
+  totals calculated and the total and the amounts to pay of the document compared with them, what has no field named
+  by `unread()` and shown with the invoice. It can be written as `Profile::PeppolIt` where it has what Peppol and AgID
+  ask for beyond FatturaPA - an electronic address of the seller, the units as codes, a quantity in each line and
+  more; the validator names what is missing. A value of the wrong kind (a date or number that is none by its form) is
+  not read, `unread()` names it. A simplified invoice is not read (`UnsupportedDocument`), of a file with
+  several invoices the first ([FatturaPA](guide/reading.md#fatturapa)). Example `examples/read/read-fatturapa.php`.
+- A signed file (CAdES, `.p7m` - DER, BER or Base64), as the SdI delivers FatturaPA, is read and checked by the XML
+  it carries, FatturaPA or an invoice of EN 16931; its signature is not checked.
+- Italian as seventh language: the names of the fields and of the code values (`Labels`, `CodeLists`), the PDF and the
+  HTML page (`new PdfRenderer('it')`), with the terms of the Italian VAT law, of FatturaPA and of AgID's Italian
+  documentation of Peppol BIS Billing 3.0.
+- The fields only UBL has a place for have names in every language: AgID's extension for FatturaPA
+  (`Labels::name('IT-1.2.1.8', 'de')` gives "Verkäufer › Steuerregime"; the ids are those of [`MODEL.md`](MODEL.md)).
+- Regular expressions are read and optimized as Saxon reads and optimizes them, their classes from Saxon's own tables
+  of Unicode - as the rules of AgID need (`\p{IsBasicLatin}`, `\w`). For the rule sets of 1.12.0 nothing changes:
+  none of their patterns uses a class that changed, and all give the same results as before.
+
+### Changed
+
+- An invoice in UBL with an identifier of AgID was checked with the rules of Peppol BIS Billing 3.0 of the release in
+  force; now with those of AgID. They accept what an Italian invoice has and Peppol refuses - more than one object
+  identifier of a line, more than one VAT breakdown of the category "Exempt from VAT", the electronic address schemes
+  0202 (certified email) and 0205 (recipient code of the SdI) -, refuse what the Italian CIUS does not allow and, being
+  older versions of the rules of Peppol and of CEN, refuse some of what the release in force accepts: the business
+  processes `urn:peppol:bis:billing_with_response` and those of France (PEPPOL-EN16931-R007), the electronic address
+  scheme 0246 (GEBA, BR-CL-25), the currency XCG (BR-CL-03 to BR-CL-05). A note with the subject code BAR adds no French
+  rules to it - AgID's validation has none -, only the option `frenchRules` does. `Profile::Peppol` checks it with the
+  rules of Peppol, as before; a CII document with an identifier of AgID is checked with the rules of Peppol as before,
+  now with a note.
+- An identifier of AgID in the model is replaced by the identifier of the profile written, as the identifier of every
+  profile of the package; until now `Profile::Peppol`, `Profile::Core` and the profiles of ZUGFeRD / Factur-X kept it -
+  `Profile::Peppol` then checked with the rules of Peppol, which wrote an invoice the Italian CIUS refuses and refused
+  one with the recipient code of the SdI -, `Profile::XRechnung`, `Profile::CiusRo`, `Profile::NlCius` and
+  `Profile::ExtendedCtcFr` refused it. For Peppol in Italy `Profile::PeppolIt`, which keeps it. The `Generator` with
+  the ids of the fields and an identifier of AgID given to `Profile::Peppol` keeps it and checks with the rules of
+  AgID, as the validator does without a profile.
+- A value at a property its place does not have - a class of the model serves several places: the tax regime is the
+  seller's, a buyer has none - is refused when written, with its path (`buyer.taxRegime is no field of buyer - MODEL.md
+  lists the properties of each place.`), also in an object copied from another place (`$invoice->payee = clone
+  $invoice->seller` with the seller's tax number: set only what the place has); until now it was left out without a
+  word. A read invoice has no such value; the renderers show a built invoice without it.
+- The renderers show a built invoice that no syntax takes as a whole - values for different syntaxes, a value of a
+  document type, profile or place without a field for it, a value of the wrong kind - in the syntax of their preview
+  that leaves out the fewest values, without them - at most thirty, with more they fail as before; until now they
+  failed, with the message of CII. Writing refuses such a value by its path.
+- The renderers show the fields of EXTENDED-CTC-FR in UBL under "Further information" by their names in the language
+  ("Seller › Name"), as in CII - until now by their elements of UBL ("Manufacturer Party › Party Legal Entity ›
+  Registration Name") -, dates as dates, and leave out the fixed values of their places; another value than the fixed
+  one stays, by its elements.
+- A further despatch advice of a line in a UBL invoice of EXTENDED-CTC-FR is read into
+  `lines[]->additionalDespatchAdvices[]`; until now `unread()` named it, and its line identifier went to the first
+  despatch advice. EXTENDED-CTC-FR writes one (Annex A of XP Z12-012), Peppol in Italy any number.
+
+### Fixed
+
+- The renderers listed the invoiced object of a UBL invoice (a document reference with the type code 130) among the
+  attachments as well, as an empty row - KoSIT's model has it as a supporting document too; now it is shown once, as
+  the object in the head, as in CII.
+- Under "Further information" the values that belong to no block and no named group could follow a block and look
+  like values of it (an order date of the invoice under the last line, the totals of a UBL invoice under its VAT);
+  they now stand first, right below the heading.
+- A unit given without its quantity (or another value of an attribute without the value it belongs to) is named by
+  the path of its own line - until now by the path of the first line that has such a value
+  (`lines.0.unit (BT-130) goes with a value of lines.0.quantity`, where the fourth line lacked the quantity).
+
 ## [1.12.0] - 2026-12-13
 
 ### Added
@@ -676,7 +774,8 @@ First public release.
   ZUGFeRD / Factur-X MINIMUM to EXTENDED as XML and in your own PDF, EN 16931 in UBL, credit notes, Peppol BIS - and
   for reading, checking, converting, showing, attachments, names and errors, with example files of every format.
 
-[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/dealerweb/einvoice/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/dealerweb/einvoice/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/dealerweb/einvoice/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/dealerweb/einvoice/compare/v1.10.1...v1.11.0
 [1.10.1]: https://github.com/dealerweb/einvoice/compare/v1.10.0...v1.10.1

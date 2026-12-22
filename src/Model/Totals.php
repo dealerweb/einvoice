@@ -35,5 +35,7 @@ final class Totals extends Element
         public string|int|float|null $roundingAmount = null,
         /** Amount due (BT-115) */
         public string|int|float|null $dueAmount = null,
+        /** Total of the withholding taxes (Peppol in Italy) (IT-2.1.1.5-0) */
+        public string|int|float|null $withholdingTaxAmount = null,
     ) {}
 }

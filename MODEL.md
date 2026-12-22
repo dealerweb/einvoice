@@ -2,11 +2,13 @@
 
 Generated from `resources/model/mapping.php` - do not edit.
 
-Every field of EN 16931, of the XRechnung extension and of ZUGFeRD / Factur-X EXTENDED has a place in the model:
-`$invoice->buyer->address->city` stands for BT-52. For each object the tables give the property, its value, the id
-of the Factur-X field list, its name, how often it may occur, the profiles in CII (M MINIMUM, W BASIC WL,
-B BASIC, E EN 16931, X EXTENDED, R XRechnung, P Peppol BIS and NLCIUS, F EXTENDED-CTC-FR) and in UBL
-(C EN 16931, CIUS-RO and NLCIUS, R XRechnung, P Peppol BIS, F EXTENDED-CTC-FR; empty: no place in UBL).
+Every field of EN 16931, of the XRechnung extension, of ZUGFeRD / Factur-X EXTENDED and of AgID's extension for
+FatturaPA (Peppol BIS in Italy) has a place in the model: `$invoice->buyer->address->city` stands for BT-52. For
+each object the tables give the property, its value, the id of the Factur-X field list (for AgID's extension the
+number of its field in FatturaPA: IT-2.1.1.1, with the name of FatturaPA), its name, how often it may occur, the
+profiles in CII (M MINIMUM, W BASIC WL, B BASIC, E EN 16931, X EXTENDED, R XRechnung, P Peppol BIS and NLCIUS,
+F EXTENDED-CTC-FR) and in UBL (C EN 16931, CIUS-RO and NLCIUS, R XRechnung, P Peppol BIS, F EXTENDED-CTC-FR,
+I Peppol BIS in Italy; empty: no place in UBL).
 `name[]` is a list. Where a property has more than one id, ` / ` separates what differs between them, in the order
 of the ids. The invoice is
 `Dealerweb\EInvoice\Invoice`, its parts are classes of `Dealerweb\EInvoice\Model`; how to read, build and write it:
@@ -15,7 +17,7 @@ A letter with `*` (`X*`): the profile has the field from Factur-X 1.10.0 on, whi
 the generator refuses it and names that day, unless that release is given (`facturXRelease`). A list
 `additional...[]` gives how many more it holds beside the first, which the properties before it are.
 
-Coverage: 882 fields and 166 groups, 0 missing, 0 unknown, 0 misplaced.
+Coverage: 942 fields and 177 groups, 0 missing, 0 unknown, 0 misplaced.
 
 ## Rules
 
@@ -34,8 +36,8 @@ Coverage: 882 fields and 166 groups, 0 missing, 0 unknown, 0 misplaced.
   `lines.0.typeCode has no place in UBL.`).
 - **Reading:** the model comes from every invoice read, CII or UBL; what a format does not have stays empty, what
   the model has no place for is named by `$invoice->unread()`. The places of UBL that only EXTENDED-CTC-FR has
-  (F) are read from an invoice that names EXTENDED-CTC-FR - in any other, these elements are named by
-  `$invoice->unread()`.
+  (F) are read from an invoice that names EXTENDED-CTC-FR, those only Peppol BIS in Italy has (I) from one that
+  names an identifier of AgID - in any other, these elements are named by `$invoice->unread()`.
 - **Not a field of the model** is what the generator sets itself: the currency of an amount, the format of a date,
   the GlobalID of an identifier with a scheme (else the ID), the ProprietaryID of an account that is no IBAN, the
   fixed values of the field list; in UBL also the tax scheme, the document type codes and `NA` where UBL requires a
@@ -72,9 +74,17 @@ Coverage: 882 fields and 166 groups, 0 missing, 0 unknown, 0 misplaced.
 - `taxPointDateCode` holds the code of EN 16931 (UNTDID 2005: 3, 35, 432) - CII writes and reads its own (5, 29, 72).
 - A contact has a name (`name`) and a department (`department`); UBL has one name for both: the department is
   written there where no person is named.
-- In UBL the fields of EXTENDED have places in EXTENDED-CTC-FR only, as Annex A of the French standard
+- In UBL the fields of EXTENDED have places in EXTENDED-CTC-FR, as Annex A of the French standard
   XP Z12-012 gives them: the seller of a line is the manufacturer of its item there, a line note may carry a
-  subject code (`#AAI#text`), a billing reference to the invoice itself names the parent line.
+  subject code (`#AAI#text`), a billing reference to the invoice itself names the parent line. Some of them
+  have places in Peppol BIS in Italy as well, where AgID's extension for FatturaPA has the same thing: the
+  date of the order, the despatch advices of a line, the invoicer (the third party that issues the invoice
+  for the seller), the delivery terms.
+- AgID's extension for FatturaPA (Peppol BIS in Italy, UBL only): its own objects for what EXTENDED does not
+  have - the withholding taxes (`withholdingTaxes[]`), the carrier and the transport (`delivery->carrier`,
+  `delivery->grossWeight` ...), the permanent establishment of a party in Italy (`permanentEstablishment`), a
+  natural person by name (`person`); the document type of FatturaPA (`fatturaPaDocumentType`), the tax regime
+  of the seller (`seller->taxRegime`) and the other codes of FatturaPA as their code values.
 
 ## Overview
 
@@ -86,11 +96,13 @@ Coverage: 882 fields and 166 groups, 0 missing, 0 unknown, 0 misplaced.
     - `invoice.seller.contact` (Contact) - BG-6
     - `invoice.seller.additionalContacts` (Contact) - BG-6
     - `invoice.seller.legalAddress` (Address) - BG-X-14
+    - `invoice.seller.permanentEstablishment` (Address) - IT-1.2.3
   - `invoice.buyer` (Party) - BG-7
     - `invoice.buyer.address` (Address) - BG-8
     - `invoice.buyer.contact` (Contact) - BG-9
     - `invoice.buyer.additionalContacts` (Contact) - BG-9
     - `invoice.buyer.legalAddress` (Address) - BG-X-15
+    - `invoice.buyer.permanentEstablishment` (Address) - IT-1.4.3
   - `invoice.payee` (Party) - BG-10
     - `invoice.payee.address` (Address) - BG-X-40
     - `invoice.payee.contact` (Contact) - BG-X-39
@@ -126,6 +138,8 @@ Coverage: 882 fields and 166 groups, 0 missing, 0 unknown, 0 misplaced.
       - `invoice.delivery.shipFrom.contact` (Contact) - BG-X-31
       - `invoice.delivery.shipFrom.additionalContacts` (Contact) - BG-X-31
       - `invoice.delivery.shipFrom.legalAddress` (Address) - BG-X-69
+    - `invoice.delivery.carrier` (Party) - IT-2.1.9.1
+      - `invoice.delivery.carrier.person` (Person)
   - `invoice.invoicingPeriod` (Period) - BG-14
   - `invoice.paymentMeans` (PaymentMeans) - BG-16
   - `invoice.directDebit` (DirectDebit) - BG-19
@@ -182,6 +196,7 @@ Coverage: 882 fields and 166 groups, 0 missing, 0 unknown, 0 misplaced.
     - `invoice.lines.additionalNetPrices` (NetPrice) - BT-146-00
       - `invoice.lines.additionalNetPrices.includedTax` (Tax) - BG-X-4
     - `invoice.lines.additionalPrecedingInvoices` (DocumentReference) - BG-X-48
+    - `invoice.lines.additionalDespatchAdvices` (DocumentReference) - BG-X-13
   - `invoice.thirdPartyPayments` (ThirdPartyPayment) - BG-DEX-09, BG-34
   - `invoice.additionalTenders` (DocumentReference) - BT-17-00
   - `invoice.additionalInvoicedObjects` (DocumentReference) - BT-18-00
@@ -206,6 +221,7 @@ Coverage: 882 fields and 166 groups, 0 missing, 0 unknown, 0 misplaced.
     - `invoice.buyerTaxRepresentative.contact` (Contact) - BG-X-55
     - `invoice.buyerTaxRepresentative.additionalContacts` (Contact) - BG-X-55
     - `invoice.buyerTaxRepresentative.legalAddress` (Address) - BG-X-57
+    - `invoice.buyerTaxRepresentative.person` (Person)
   - `invoice.salesAgent` (Party) - BG-X-49
     - `invoice.salesAgent.address` (Address) - BG-X-52
     - `invoice.salesAgent.contact` (Contact) - BG-X-51
@@ -226,6 +242,7 @@ Coverage: 882 fields and 166 groups, 0 missing, 0 unknown, 0 misplaced.
     - `invoice.invoicer.contact` (Contact) - BG-X-34
     - `invoice.invoicer.additionalContacts` (Contact) - BG-X-34
     - `invoice.invoicer.legalAddress` (Address) - BG-X-70
+    - `invoice.invoicer.person` (Person)
   - `invoice.invoicee` (Party) - BG-X-36
     - `invoice.invoicee.address` (Address) - BG-X-38
     - `invoice.invoicee.contact` (Contact) - BG-X-37
@@ -245,47 +262,51 @@ Coverage: 882 fields and 166 groups, 0 missing, 0 unknown, 0 misplaced.
   - `invoice.advancePayments` (AdvancePayment) - BG-X-45
     - `invoice.advancePayments.taxes` (Tax) - BG-X-46
     - `invoice.advancePayments.precedingInvoice` (DocumentReference) - BG-X-85
+  - `invoice.withholdingTaxes` (WithholdingTax) - IT-2.1.1.5
+  - `invoice.grossTotalAllowances` (AllowanceCharge) - IT-2.1.1.8-SC
+  - `invoice.grossTotalCharges` (AllowanceCharge) - IT-2.1.1.8-MG
+  - `invoice.mainInvoice` (Attachment) - IT-2.1.10
 
 ## `invoice` - Invoice
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Identifier | BT-1 | Invoice number | 1..1 | MWBEXRPF | CRPF |
-| `typeCode` | Code | BT-3 | Invoice type | 1..1 | MWBEXRPF | CRPF |
-| `issueDate` | Date | BT-2 | Invoice issue date | 1..1 | MWBEXRPF | CRPF |
-| `currency` | Code | BT-5 | Invoice currency | 1..1 | MWBEXRPF | CRPF |
-| `vatCurrency` | Code | BT-6 | VAT accounting currency | 0..1 | WBEXRPF | CRPF |
-| `taxPointDate` | Date | BT-7 | VAT point date | 1..1 | EXRPF | CRPF |
-| `taxPointDateCode` | Code | BT-8 | VAT point date code | 0..1 | WBEXRPF | CRPF |
-| `dueDate` | Date | BT-9 | Payment due date | 1..1 | WBEXRPF | CRPF |
-| `buyerReference` | Text | BT-10 | Buyer reference | 0..1 | MWBEXRPF | CRPF |
-| `buyerAccountingReference` | Text | BT-19 | Buyer accounting reference | 1..1 | WBEXRPF | CRPF |
-| `paymentTerms` | Text | BT-20 | Payment terms | 0..1 | WBEXRPF | CRPF |
-| `paymentReference` | Text | BT-83 | Remittance information | 0..1 | WBEXRPF | CRPF |
-| `businessProcess` | Text | BT-23 | Business process type | 1..1 | MWBEXRPF | CRPF |
-| `specification` | Identifier | BT-24 | Specification identifier | 1..1 | MWBEXRPF | CRPF |
-| `notes[]` | Note[] | BG-1 | Note | 0..n | WBEXRPF | CRPF |
-| `precedingInvoices[]` | DocumentReference[] | BG-3 | Preceding invoice | 0..n | WBEXRPF | CRPF |
-| `seller` | Party | BG-4 | Seller | 1..1 | MWBEXRPF | CRPF |
-| `buyer` | Party | BG-7 | Buyer | 1..1 | MWBEXRPF | CRPF |
-| `payee` | Party | BG-10 | Payee | 0..1 | WBEXRPF | CRPF |
-| `sellerTaxRepresentative` | Party | BG-11 | Seller tax representative | 0..1 | WBEXRPF | CRPF |
-| `purchaseOrder` | DocumentReference |  |  |  |  | CRPF |
-| `salesOrder` | DocumentReference |  |  |  |  | CRPF |
-| `contract` | DocumentReference |  |  |  |  | CRPF |
-| `project` | Project | BT-11-00 | Project | 0..1 | EXRPF | CRPF |
-| `tender` | DocumentReference |  |  |  |  | CRPF |
-| `invoicedObject` | DocumentReference |  |  |  |  | CRPF |
-| `delivery` | Delivery |  |  |  |  | CRPF |
-| `invoicingPeriod` | Period | BG-14 | Invoicing period | 0..1 | WBEXRPF | CRPF |
-| `paymentMeans[]` | PaymentMeans[] | BG-16 | Payment instructions | 0..n | WBEXRPF | CRPF |
-| `directDebit` | DirectDebit | BG-19 | Direct debit | 1..1 | MWBEXRPF | CRPF |
-| `allowances[]` | AllowanceCharge[] | BG-20 | Allowance | 0..n | WBEXRPF | CRPF |
-| `charges[]` | AllowanceCharge[] | BG-21 | Charge | 0..n | WBEXRPF | CRPF |
-| `totals` | Totals | BG-22 | Totals | 1..1 | MWBEXRPF | CRPF |
-| `vatBreakdown[]` | VatBreakdown[] | BG-23 | VAT breakdown | 1..n | WBEXRPF | CRPF |
-| `attachments[]` | Attachment[] | BG-24 | Supporting document | 0..n | EXRPF | CRPF |
-| `lines[]` | Line[] | BG-25 | Line | 1..n | BEXRPF | CRPF |
+| `number` | Identifier | BT-1 | Invoice number | 1..1 | MWBEXRPF | CRPFI |
+| `typeCode` | Code | BT-3 | Invoice type | 1..1 | MWBEXRPF | CRPFI |
+| `issueDate` | Date | BT-2 | Invoice issue date | 1..1 | MWBEXRPF | CRPFI |
+| `currency` | Code | BT-5 | Invoice currency | 1..1 | MWBEXRPF | CRPFI |
+| `vatCurrency` | Code | BT-6 | VAT accounting currency | 0..1 | WBEXRPF | CRPFI |
+| `taxPointDate` | Date | BT-7 | VAT point date | 1..1 | EXRPF | CRPFI |
+| `taxPointDateCode` | Code | BT-8 | VAT point date code | 0..1 | WBEXRPF | CRPFI |
+| `dueDate` | Date | BT-9 | Payment due date | 1..1 | WBEXRPF | CRPFI |
+| `buyerReference` | Text | BT-10 | Buyer reference | 0..1 | MWBEXRPF | CRPFI |
+| `buyerAccountingReference` | Text | BT-19 | Buyer accounting reference | 1..1 | WBEXRPF | CRPFI |
+| `paymentTerms` | Text | BT-20 | Payment terms | 0..1 | WBEXRPF | CRPFI |
+| `paymentReference` | Text | BT-83 | Remittance information | 0..1 | WBEXRPF | CRPFI |
+| `businessProcess` | Text | BT-23 | Business process type | 1..1 | MWBEXRPF | CRPFI |
+| `specification` | Identifier | BT-24 | Specification identifier | 1..1 | MWBEXRPF | CRPFI |
+| `notes[]` | Note[] | BG-1 | Note | 0..n | WBEXRPF | CRPFI |
+| `precedingInvoices[]` | DocumentReference[] | BG-3 | Preceding invoice | 0..n | WBEXRPF | CRPFI |
+| `seller` | Party | BG-4 | Seller | 1..1 | MWBEXRPF | CRPFI |
+| `buyer` | Party | BG-7 | Buyer | 1..1 | MWBEXRPF | CRPFI |
+| `payee` | Party | BG-10 | Payee | 0..1 | WBEXRPF | CRPFI |
+| `sellerTaxRepresentative` | Party | BG-11 | Seller tax representative | 0..1 | WBEXRPF | CRPFI |
+| `purchaseOrder` | DocumentReference |  |  |  |  | CRPFI |
+| `salesOrder` | DocumentReference |  |  |  |  | CRPFI |
+| `contract` | DocumentReference |  |  |  |  | CRPFI |
+| `project` | Project | BT-11-00 | Project | 0..1 | EXRPF | CRPFI |
+| `tender` | DocumentReference |  |  |  |  | CRPFI |
+| `invoicedObject` | DocumentReference |  |  |  |  | CRPFI |
+| `delivery` | Delivery |  |  |  |  | CRPFI |
+| `invoicingPeriod` | Period | BG-14 | Invoicing period | 0..1 | WBEXRPF | CRPFI |
+| `paymentMeans[]` | PaymentMeans[] | BG-16 | Payment instructions | 0..n | WBEXRPF | CRPFI |
+| `directDebit` | DirectDebit | BG-19 | Direct debit | 1..1 | MWBEXRPF | CRPFI |
+| `allowances[]` | AllowanceCharge[] | BG-20 | Allowance | 0..n | WBEXRPF | CRPFI |
+| `charges[]` | AllowanceCharge[] | BG-21 | Charge | 0..n | WBEXRPF | CRPFI |
+| `totals` | Totals | BG-22 | Totals | 1..1 | MWBEXRPF | CRPFI |
+| `vatBreakdown[]` | VatBreakdown[] | BG-23 | VAT breakdown | 1..n | WBEXRPF | CRPFI |
+| `attachments[]` | Attachment[] | BG-24 | Supporting document | 0..n | EXRPF | CRPFI |
+| `lines[]` | Line[] | BG-25 | Line | 1..n | BEXRPF | CRPFI |
 | `thirdPartyPayments[]` | ThirdPartyPayment[] | BG-DEX-09, BG-34 | Third party payment / Third-party payment | 0..n | X | R |
 | `testIndicator` | Yes/no | BT-X-1 | Test indicator | 1..1 | X |  |
 | `copyIndicator` | Yes/no | BT-X-3 | Copy indicator | 1..1 | X |  |
@@ -298,72 +319,82 @@ Coverage: 882 fields and 166 groups, 0 missing, 0 unknown, 0 misplaced.
 | `buyerAccountingReferenceTypeCode` | Code | BT-X-290 | Accounting reference type | 0..1 | X |  |
 | `additionalBuyerAccountingReferences[]` | AccountingReference[] | BT-19-00 | Buyer accounting reference | 0..n | XF |  |
 | `partialPaymentAmount` | Amount | BT-X-275 | Partial payment amount | 0..1 | X |  |
-| `earlyPaymentDiscount` | PaymentCondition | BG-X-44 | Payment discount | 0..1 | X |  |
-| `latePaymentPenalty` | PaymentCondition | BG-X-43 | Payment penalty | 0..1 | X |  |
+| `earlyPaymentDiscount` | PaymentCondition | BG-X-44 | Payment discount | 0..1 | X | I |
+| `latePaymentPenalty` | PaymentCondition | BG-X-43 | Payment penalty | 0..1 | X | I |
 | `paymentTermsPayee` | Party | BG-X-77 | Payee for multiple payments | 0..1 | X |  |
 | `additionalPaymentTerms[]` | PaymentTerms[] | BT-20-00 | Payment terms | 0..n | XF |  |
-| `buyerTaxRepresentative` | Party | BG-X-54 | Buyer tax representative | 0..1 | X |  |
+| `buyerTaxRepresentative` | Party | BG-X-54 | Buyer tax representative | 0..1 | X | I |
 | `salesAgent` | Party | BG-X-49 | Sales agent | 0..1 | XF | F |
 | `buyerAgent` | Party | BG-X-62 | Buyer agent | 0..1 | XF | F |
 | `productEndUser` | Party | BG-X-18 | Product end user | 0..1 | X |  |
-| `invoicer` | Party | BG-X-33 | Invoicer | 0..1 | XF | F |
+| `invoicer` | Party | BG-X-33 | Invoicer | 0..1 | XF | FI |
 | `invoicee` | Party | BG-X-36 | Invoicee | 0..1 | XF | F |
 | `payer` | Party | BG-X-73 | Payer | 0..1 | XF | F |
 | `quotation` | DocumentReference | BG-X-61 | Quotation | 0..1 | X |  |
 | `ultimateCustomerOrders[]` | DocumentReference[] | BG-X-23 | Ultimate customer order | 0..n | X |  |
-| `deliveryTerms` | DeliveryTerms | BG-X-22 | Delivery terms | 0..1 | XF | F |
+| `deliveryTerms` | DeliveryTerms | BG-X-22 | Delivery terms | 0..1 | XF | FI |
 | `logisticsServiceCharges[]` | LogisticsServiceCharge[] | BG-X-42 | Logistics service charge | 0..n | X |  |
 | `currencyExchange` | CurrencyExchange | BG-X-41 | Tax currency exchange | 0..1 | XF | F |
 | `advancePayments[]` | AdvancePayment[] | BG-X-45 | Advance payment | 0..n | X |  |
+| `issuingSystem` | Text | IT-0 | Issuing system (@SistemaEmittente) | 0..1 |  | I |
+| `issuerCode` | Code | IT-1.6 | Issuer code (SoggettoEmittente) | 0..1 |  | I |
+| `fatturaPaDocumentType` | Code | IT-2.1.1.1 | Document type (FatturaPA) (DatiGeneraliDocumento › TipoDocumento) | 0..1 |  | I (Invoice only) |
+| `article73` | Code | IT-2.1.1.12 | Issue under article 73 of DPR 633/72 (DatiGeneraliDocumento › Art73) | 0..1 |  | I |
+| `withholdingTaxes[]` | WithholdingTax[] | IT-2.1.1.5 | DatiRitenuta | 0..2 |  | I |
+| `grossTotalAllowances[]` | AllowanceCharge[] | IT-2.1.1.8-SC | DatiGeneraliDocumento › ScontoMaggiorazione (SC) | 0..n |  | I |
+| `grossTotalCharges[]` | AllowanceCharge[] | IT-2.1.1.8-MG | DatiGeneraliDocumento › ScontoMaggiorazione (MG) | 0..n |  | I |
+| `mainInvoice` | Attachment | IT-2.1.10 | FatturaPrincipale | 0..1 |  | I |
 
 ## `invoice.notes` - Note (BG-1)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `text` | Text | BT-22 | Note › Text | 0..1 | WBEXRPF | CRPF |
-| `subjectCode` | Code | BT-21 | Note › Subject code | 0..1 | WBEXRPF | CRPF |
+| `text` | Text | BT-22 | Note › Text | 0..1 | WBEXRPF | CRPFI |
+| `subjectCode` | Code | BT-21 | Note › Subject code | 0..1 | WBEXRPF | CRPFI |
 | `contentCode` | Code | BT-X-5 | Note › Content code | 0..1 | X |  |
 
 ## `invoice.precedingInvoices` - DocumentReference (BG-3)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Document number | BT-25 | Preceding invoice › Reference | 0..1 | WBEXRPF | CRPF |
-| `date` | Date | BT-26 | Preceding invoice › Date | 1..1 | WBEXRPF | CRPF |
+| `number` | Document number | BT-25 | Preceding invoice › Reference | 0..1 | WBEXRPF | CRPFI |
+| `date` | Date | BT-26 | Preceding invoice › Date | 1..1 | WBEXRPF | CRPFI |
 | `typeCode` | Code | BT-X-555 | Preceding invoice › Type | 0..1 | XF | F |
 
 ## `invoice.seller` - Party (BG-4)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-27 | Seller › Name | 0..1 | MWBEXRPF | CRPF |
-| `tradingName` | Text | BT-28 | Seller › Trading name | 0..1 | WBEXRPF | CRPF |
-| `identifiers[].value` | Identifier | BT-29 | Seller › Identifier | 0..n | WBEXRPF | CRPF |
-| `identifiers[].scheme` | Text | BT-29-1 | Seller › Identifier › Scheme | 0..1 | WBEXRPF | CRPF |
-| `legalRegistrationId.value` | Identifier | BT-30 | Seller › Legal registration identifier | 0..1 | MWBEXRPF | CRPF |
-| `legalRegistrationId.scheme` | Text | BT-30-1 | Seller › Legal registration identifier › Scheme | 0..1 | MWBEXRPF | CRPF |
-| `vatId` | Identifier | BT-31 | Seller › VAT identifier | 1..1 | MWBEXRPF | CRPF |
-| `taxNumber` | Identifier | BT-32 | Seller › Tax registration identifier | 1..1 | MWBEXRPF | CRPF |
-| `legalInformation` | Text | BT-33 | Seller › Additional legal information | 0..1 | EXRPF | CRPF |
-| `electronicAddress.value` | Identifier | BT-34 | Seller › Electronic address | 0..1 | WBEXRPF | CRPF |
-| `electronicAddress.scheme` | Text | BT-34-1 | Seller › Electronic address › Scheme | 0..1 | WBEXRPF | CRPF |
-| `address` | Address | BG-5 | Seller › Address | 0..1 | MWBEXRPF | CRPF |
-| `contact` | Contact | BG-6 | Seller › Contact | 0..n | EXRPF | CRPF |
+| `name` | Text | BT-27 | Seller › Name | 0..1 | MWBEXRPF | CRPFI |
+| `tradingName` | Text | BT-28 | Seller › Trading name | 0..1 | WBEXRPF | CRPFI |
+| `identifiers[].value` | Identifier | BT-29 | Seller › Identifier | 0..n | WBEXRPF | CRPFI |
+| `identifiers[].scheme` | Text | BT-29-1 | Seller › Identifier › Scheme | 0..1 | WBEXRPF | CRPFI |
+| `legalRegistrationId.value` | Identifier | BT-30 | Seller › Legal registration identifier | 0..1 | MWBEXRPF | CRPFI |
+| `legalRegistrationId.scheme` | Text | BT-30-1 | Seller › Legal registration identifier › Scheme | 0..1 | MWBEXRPF | CRPFI |
+| `vatId` | Identifier | BT-31 | Seller › VAT identifier | 1..1 | MWBEXRPF | CRPFI |
+| `taxNumber` | Identifier | BT-32 | Seller › Tax registration identifier | 1..1 | MWBEXRPF | CRPFI |
+| `legalInformation` | Text | BT-33 | Seller › Additional legal information | 0..1 | EXRPF | CRPFI |
+| `electronicAddress.value` | Identifier | BT-34 | Seller › Electronic address | 0..1 | WBEXRPF | CRPFI |
+| `electronicAddress.scheme` | Text | BT-34-1 | Seller › Electronic address › Scheme | 0..1 | WBEXRPF | CRPFI |
+| `address` | Address | BG-5 | Seller › Address | 0..1 | MWBEXRPF | CRPFI |
+| `contact` | Contact | BG-6 | Seller › Contact | 0..n | EXRPF | CRPFI |
 | `additionalContacts[]` | Contact[] | BG-6 | Seller › Contact | 0..n | XF |  |
 | `roleCode` | Code | BT-X-543 | Seller › Role | 0..1 | X |  |
 | `legalAddress` | Address | BG-X-14 | Seller › Legal address | 0..1 | X |  |
+| `taxRegime` | Code | IT-1.2.1.8 | Seller › Tax regime (CedentePrestatore › RegimeFiscale) | 0..1 |  | I |
+| `permanentEstablishment` | Address | IT-1.2.3 | CedentePrestatore › StabileOrganizzazione | 0..1 |  | I |
 
 ## `invoice.seller.address` - Address (BG-5)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `line1` | Text | BT-35 | Seller › Address › Address line 1 | 0..1 | WBEXRPF | CRPF |
-| `line2` | Text | BT-36 | Seller › Address › Address line 2 | 0..1 | WBEXRPF | CRPF |
-| `line3` | Text | BT-162 | Seller › Address › Address line 3 | 0..1 | WBEXRPF | CRPF |
-| `postcode` | Text | BT-38 | Seller › Address › Post code | 0..1 | WBEXRPF | CRPF |
-| `city` | Text | BT-37 | Seller › Address › City | 0..1 | WBEXRPF | CRPF |
-| `subdivision` | Text | BT-39 | Seller › Address › Country subdivision | 0..1 | WBEXRPF | CRPF |
-| `country` | Code | BT-40 | Seller › Address › Country | 1..1 | MWBEXRPF | CRPF |
+| `line1` | Text | BT-35 | Seller › Address › Address line 1 | 0..1 | WBEXRPF | CRPFI |
+| `line2` | Text | BT-36 | Seller › Address › Address line 2 | 0..1 | WBEXRPF | CRPFI |
+| `line3` | Text | BT-162 | Seller › Address › Address line 3 | 0..1 | WBEXRPF | CRPFI |
+| `postcode` | Text | BT-38 | Seller › Address › Post code | 0..1 | WBEXRPF | CRPFI |
+| `city` | Text | BT-37 | Seller › Address › City | 0..1 | WBEXRPF | CRPFI |
+| `subdivision` | Text | BT-39 | Seller › Address › Country subdivision | 0..1 | WBEXRPF | CRPFI |
+| `country` | Code | BT-40 | Seller › Address › Country | 1..1 | MWBEXRPF | CRPFI |
 
 ## `invoice.seller.contact` - Contact (BG-6)
 
@@ -371,11 +402,11 @@ The contact point is a person (`name`) or a department (`department`), not both.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-41 | Seller › Contact › Name | 0..1 | EXRPF | CRPF |
-| `department` | Text | BT-41-0 | Seller › Contact › Department | 0..1 | EXRPF | CRPF (as BT-41) |
-| `phone` | Text | BT-42 | Seller › Contact › Telephone number | 0..1 | EXRPF | CRPF |
+| `name` | Text | BT-41 | Seller › Contact › Name | 0..1 | EXRPF | CRPFI |
+| `department` | Text | BT-41-0 | Seller › Contact › Department | 0..1 | EXRPF | CRPFI (as BT-41) |
+| `phone` | Text | BT-42 | Seller › Contact › Telephone number | 0..1 | EXRPF | CRPFI |
 | `fax` | Text | BT-X-107 | Seller › Contact › Fax number | 0..1 | X |  |
-| `email` | Text | BT-43 | Seller › Contact › Email address | 0..1 | EXRPF | CRPF |
+| `email` | Text | BT-43 | Seller › Contact › Email address | 0..1 | EXRPF | CRPFI |
 | `typeCode` | Code | BT-X-317 | Seller › Contact › Type | 0..1 | X |  |
 
 ## `invoice.seller.additionalContacts` - Contact (BG-6)
@@ -384,11 +415,11 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-41 | Seller › Contact › Name | 0..1 | EXRPF | CRPF |
-| `department` | Text | BT-41-0 | Seller › Contact › Department | 0..1 | EXRPF | CRPF (as BT-41) |
-| `phone` | Text | BT-42 | Seller › Contact › Telephone number | 0..1 | EXRPF | CRPF |
+| `name` | Text | BT-41 | Seller › Contact › Name | 0..1 | EXRPF | CRPFI |
+| `department` | Text | BT-41-0 | Seller › Contact › Department | 0..1 | EXRPF | CRPFI (as BT-41) |
+| `phone` | Text | BT-42 | Seller › Contact › Telephone number | 0..1 | EXRPF | CRPFI |
 | `fax` | Text | BT-X-107 | Seller › Contact › Fax number | 0..1 | X |  |
-| `email` | Text | BT-43 | Seller › Contact › Email address | 0..1 | EXRPF | CRPF |
+| `email` | Text | BT-43 | Seller › Contact › Email address | 0..1 | EXRPF | CRPFI |
 | `typeCode` | Code | BT-X-317 | Seller › Contact › Type | 0..1 | X |  |
 
 ## `invoice.seller.legalAddress` - Address (BG-X-14)
@@ -403,37 +434,48 @@ More contacts (EXTENDED) - the first is `contact`.
 | `subdivision` | Text | BT-X-106 | Seller › Legal address › Country subdivision | 0..1 | X |  |
 | `country` | Code | BT-X-105 | Seller › Legal address › Country | 1..1 | X |  |
 
+## `invoice.seller.permanentEstablishment` - Address (IT-1.2.3)
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `line1` | Text | IT-1.2.3.1 | Seller › Permanent establishment › Address line 1 (CedentePrestatore › StabileOrganizzazione › Indirizzo) | 0..1 |  | I |
+| `postcode` | Text | IT-1.2.3.3 | Seller › Permanent establishment › Post code (CedentePrestatore › StabileOrganizzazione › CAP) | 0..1 |  | I |
+| `city` | Text | IT-1.2.3.4 | Seller › Permanent establishment › City (CedentePrestatore › StabileOrganizzazione › Comune) | 0..1 |  | I |
+| `subdivision` | Text | IT-1.2.3.5 | Seller › Permanent establishment › Country subdivision (CedentePrestatore › StabileOrganizzazione › Provincia) | 0..1 |  | I |
+| `country` | Code | IT-1.2.3.6 | Seller › Permanent establishment › Country (CedentePrestatore › StabileOrganizzazione › Nazione) | 0..1 |  | I |
+
 ## `invoice.buyer` - Party (BG-7)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-44 | Buyer › Name | 0..1 | MWBEXRPF | CRPF |
-| `tradingName` | Text | BT-45 | Buyer › Trading name | 0..1 | WBEXRPF | CRPF |
-| `identifiers[].value` | Identifier | BT-46 | Buyer › Identifier | 0..1 | WBEXRPF | CRPF |
-| `identifiers[].scheme` | Text | BT-46-1 | Buyer › Identifier › Scheme | 0..1 | WBEXRPF | CRPF |
-| `legalRegistrationId.value` | Identifier | BT-47 | Buyer › Legal registration identifier | 0..1 | MWBEXRPF | CRPF |
-| `legalRegistrationId.scheme` | Text | BT-47-1 | Buyer › Legal registration identifier › Scheme | 0..1 | MWBEXRPF | CRPF |
-| `vatId` | Identifier | BT-48 | Buyer › VAT identifier | 1..1 | MWBEXRPF | CRPF |
+| `name` | Text | BT-44 | Buyer › Name | 0..1 | MWBEXRPF | CRPFI |
+| `tradingName` | Text | BT-45 | Buyer › Trading name | 0..1 | WBEXRPF | CRPFI |
+| `identifiers[].value` | Identifier | BT-46 | Buyer › Identifier | 0..1 | WBEXRPF | CRPFI |
+| `identifiers[].scheme` | Text | BT-46-1 | Buyer › Identifier › Scheme | 0..1 | WBEXRPF | CRPFI |
+| `legalRegistrationId.value` | Identifier | BT-47 | Buyer › Legal registration identifier | 0..1 | MWBEXRPF | CRPFI |
+| `legalRegistrationId.scheme` | Text | BT-47-1 | Buyer › Legal registration identifier › Scheme | 0..1 | MWBEXRPF | CRPFI |
+| `vatId` | Identifier | BT-48 | Buyer › VAT identifier | 1..1 | MWBEXRPF | CRPFI |
 | `legalInformation` | Text | BT-X-334 | Buyer › Additional legal information | 0..1 | X |  |
-| `electronicAddress.value` | Identifier | BT-49 | Buyer › Electronic address | 0..1 | WBEXRPF | CRPF |
-| `electronicAddress.scheme` | Text | BT-49-1 | Buyer › Electronic address › Scheme | 0..1 | WBEXRPF | CRPF |
-| `address` | Address | BG-8 | Buyer › Address | 0..1 | MWBEXRPF | CRPF |
-| `contact` | Contact | BG-9 | Buyer › Contact | 0..n | EXRPF | CRPF |
+| `electronicAddress.value` | Identifier | BT-49 | Buyer › Electronic address | 0..1 | WBEXRPF | CRPFI |
+| `electronicAddress.scheme` | Text | BT-49-1 | Buyer › Electronic address › Scheme | 0..1 | WBEXRPF | CRPFI |
+| `address` | Address | BG-8 | Buyer › Address | 0..1 | MWBEXRPF | CRPFI |
+| `contact` | Contact | BG-9 | Buyer › Contact | 0..n | EXRPF | CRPFI |
 | `additionalContacts[]` | Contact[] | BG-9 | Buyer › Contact | 0..n | XF |  |
 | `roleCode` | Code | BT-X-544 | Buyer › Role | 0..1 | X |  |
 | `legalAddress` | Address | BG-X-15 | Buyer › Legal address | 0..1 | X |  |
+| `permanentEstablishment` | Address | IT-1.4.3 | CessionarioCommittente › StabileOrganizzazione | 0..1 |  | I |
 
 ## `invoice.buyer.address` - Address (BG-8)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `line1` | Text | BT-50 | Buyer › Address › Address line 1 | 0..1 | WBEXRPF | CRPF |
-| `line2` | Text | BT-51 | Buyer › Address › Address line 2 | 0..1 | WBEXRPF | CRPF |
-| `line3` | Text | BT-163 | Buyer › Address › Address line 3 | 0..1 | WBEXRPF | CRPF |
-| `postcode` | Text | BT-53 | Buyer › Address › Post code | 0..1 | WBEXRPF | CRPF |
-| `city` | Text | BT-52 | Buyer › Address › City | 0..1 | WBEXRPF | CRPF |
-| `subdivision` | Text | BT-54 | Buyer › Address › Country subdivision | 0..1 | WBEXRPF | CRPF |
-| `country` | Code | BT-55 | Buyer › Address › Country | 1..1 | MWBEXRPF | CRPF |
+| `line1` | Text | BT-50 | Buyer › Address › Address line 1 | 0..1 | WBEXRPF | CRPFI |
+| `line2` | Text | BT-51 | Buyer › Address › Address line 2 | 0..1 | WBEXRPF | CRPFI |
+| `line3` | Text | BT-163 | Buyer › Address › Address line 3 | 0..1 | WBEXRPF | CRPFI |
+| `postcode` | Text | BT-53 | Buyer › Address › Post code | 0..1 | WBEXRPF | CRPFI |
+| `city` | Text | BT-52 | Buyer › Address › City | 0..1 | WBEXRPF | CRPFI |
+| `subdivision` | Text | BT-54 | Buyer › Address › Country subdivision | 0..1 | WBEXRPF | CRPFI |
+| `country` | Code | BT-55 | Buyer › Address › Country | 1..1 | MWBEXRPF | CRPFI |
 
 ## `invoice.buyer.contact` - Contact (BG-9)
 
@@ -441,11 +483,11 @@ The contact point is a person (`name`) or a department (`department`), not both.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-56 | Buyer › Contact › Name | 0..1 | EXRPF | CRPF |
-| `department` | Text | BT-56-0 | Buyer › Contact › Department | 0..1 | EXRPF | CRPF (as BT-56) |
-| `phone` | Text | BT-57 | Buyer › Contact › Telephone number | 0..1 | EXRPF | CRPF |
+| `name` | Text | BT-56 | Buyer › Contact › Name | 0..1 | EXRPF | CRPFI |
+| `department` | Text | BT-56-0 | Buyer › Contact › Department | 0..1 | EXRPF | CRPFI (as BT-56) |
+| `phone` | Text | BT-57 | Buyer › Contact › Telephone number | 0..1 | EXRPF | CRPFI |
 | `fax` | Text | BT-X-115 | Buyer › Contact › Fax number | 0..1 | X |  |
-| `email` | Text | BT-58 | Buyer › Contact › Email address | 0..1 | EXRPF | CRPF |
+| `email` | Text | BT-58 | Buyer › Contact › Email address | 0..1 | EXRPF | CRPFI |
 | `typeCode` | Code | BT-X-318 | Buyer › Contact › Type | 0..1 | X |  |
 
 ## `invoice.buyer.additionalContacts` - Contact (BG-9)
@@ -454,11 +496,11 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-56 | Buyer › Contact › Name | 0..1 | EXRPF | CRPF |
-| `department` | Text | BT-56-0 | Buyer › Contact › Department | 0..1 | EXRPF | CRPF (as BT-56) |
-| `phone` | Text | BT-57 | Buyer › Contact › Telephone number | 0..1 | EXRPF | CRPF |
+| `name` | Text | BT-56 | Buyer › Contact › Name | 0..1 | EXRPF | CRPFI |
+| `department` | Text | BT-56-0 | Buyer › Contact › Department | 0..1 | EXRPF | CRPFI (as BT-56) |
+| `phone` | Text | BT-57 | Buyer › Contact › Telephone number | 0..1 | EXRPF | CRPFI |
 | `fax` | Text | BT-X-115 | Buyer › Contact › Fax number | 0..1 | X |  |
-| `email` | Text | BT-58 | Buyer › Contact › Email address | 0..1 | EXRPF | CRPF |
+| `email` | Text | BT-58 | Buyer › Contact › Email address | 0..1 | EXRPF | CRPFI |
 | `typeCode` | Code | BT-X-318 | Buyer › Contact › Type | 0..1 | X |  |
 
 ## `invoice.buyer.legalAddress` - Address (BG-X-15)
@@ -473,16 +515,26 @@ More contacts (EXTENDED) - the first is `contact`.
 | `subdivision` | Text | BT-X-114 | Buyer › Legal address › Country subdivision | 0..1 | X |  |
 | `country` | Code | BT-X-113 | Buyer › Legal address › Country | 1..1 | X |  |
 
+## `invoice.buyer.permanentEstablishment` - Address (IT-1.4.3)
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `line1` | Text | IT-1.4.3.1 | Buyer › Permanent establishment › Address line 1 (CessionarioCommittente › StabileOrganizzazione › Indirizzo) | 0..1 |  | I |
+| `postcode` | Text | IT-1.4.3.3 | Buyer › Permanent establishment › Post code (CessionarioCommittente › StabileOrganizzazione › CAP) | 0..1 |  | I |
+| `city` | Text | IT-1.4.3.4 | Buyer › Permanent establishment › City (CessionarioCommittente › StabileOrganizzazione › Comune) | 0..1 |  | I |
+| `subdivision` | Text | IT-1.4.3.5 | Buyer › Permanent establishment › Country subdivision (CessionarioCommittente › StabileOrganizzazione › Provincia) | 0..1 |  | I |
+| `country` | Code | IT-1.4.3.6 | Buyer › Permanent establishment › Country (CessionarioCommittente › StabileOrganizzazione › Nazione) | 0..1 |  | I |
+
 ## `invoice.payee` - Party (BG-10)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-59 | Payee › Name | 0..1 | WBEXRPF | CRPF |
+| `name` | Text | BT-59 | Payee › Name | 0..1 | WBEXRPF | CRPFI |
 | `tradingName` | Text | BT-X-243 | Payee › Trading name | 0..1 | X |  |
-| `identifiers[].value` | Identifier | BT-60 | Payee › Identifier | 0..1 | WBEXRPF | CRPF |
-| `identifiers[].scheme` | Text | BT-60-1 | Payee › Identifier › Scheme | 0..1 | WBEXRPF | CRPF |
-| `legalRegistrationId.value` | Identifier | BT-61 | Payee › Legal registration identifier | 0..1 | WBEXRPF | CRPF |
-| `legalRegistrationId.scheme` | Text | BT-61-1 | Payee › Legal registration identifier › Scheme | 0..1 | WBEXRPF | CRPF |
+| `identifiers[].value` | Identifier | BT-60 | Payee › Identifier | 0..1 | WBEXRPF | CRPFI |
+| `identifiers[].scheme` | Text | BT-60-1 | Payee › Identifier › Scheme | 0..1 | WBEXRPF | CRPFI |
+| `legalRegistrationId.value` | Identifier | BT-61 | Payee › Legal registration identifier | 0..1 | WBEXRPF | CRPFI |
+| `legalRegistrationId.scheme` | Text | BT-61-1 | Payee › Legal registration identifier › Scheme | 0..1 | WBEXRPF | CRPFI |
 | `vatId` | Identifier | BT-X-257 | Payee › VAT identifier | 1..1 | XF | F |
 | `electronicAddress.value` | Identifier | BT-X-256 | Payee › Electronic address | 0..1 | XF | F |
 | `electronicAddress.scheme` | Text | BT-X-256-0 | Payee › Electronic address › Scheme | 0..1 | XF | F |
@@ -544,16 +596,16 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-62 | Seller tax representative › Name | 0..1 | WBEXRPF | CRPF |
+| `name` | Text | BT-62 | Seller tax representative › Name | 0..1 | WBEXRPF | CRPFI |
 | `tradingName` | Text | BT-X-119 | Seller tax representative › Trading name | 0..1 | X |  |
-| `identifiers[].value` | Identifier | BT-X-116, BT-X-117 | Seller tax representative › Identifier | 0..1 / 0..n | X |  |
-| `identifiers[].scheme` | Text | BT-X-117-1 | Seller tax representative › Identifier › Scheme | 0..1 | X |  |
+| `identifiers[].value` | Identifier | BT-X-116, BT-X-117 | Seller tax representative › Identifier | 0..1 / 0..n | X | I |
+| `identifiers[].scheme` | Text | BT-X-117-1 | Seller tax representative › Identifier › Scheme | 0..1 | X | I |
 | `legalRegistrationId.value` | Identifier | BT-X-118 | Seller tax representative › Legal registration identifier | 0..1 | X |  |
 | `legalRegistrationId.scheme` | Text | BT-X-118-0 | Seller tax representative › Legal registration identifier › Scheme | 0..1 | X |  |
-| `vatId` | Identifier | BT-63 | Seller tax representative › VAT identifier | 1..1 | WBEXRPF | CRPF |
+| `vatId` | Identifier | BT-63 | Seller tax representative › VAT identifier | 1..1 | WBEXRPF | CRPFI |
 | `electronicAddress.value` | Identifier | BT-X-125 | Seller tax representative › Electronic address | 0..1 | X |  |
 | `electronicAddress.scheme` | Text | BT-X-125-0 | Seller tax representative › Electronic address › Scheme | 0..1 | X |  |
-| `address` | Address | BG-12 | Seller tax representative › Address | 0..1 | WBEXRPF | CRPF |
+| `address` | Address | BG-12 | Seller tax representative › Address | 0..1 | WBEXRPF | CRPFI |
 | `contact` | Contact | BG-X-17 | Seller tax representative › Contact | 0..n | X |  |
 | `additionalContacts[]` | Contact[] | BG-X-17 | Seller tax representative › Contact | 0..n | X |  |
 | `roleCode` | Code | BT-X-547 | Seller tax representative › Role | 0..1 | X |  |
@@ -563,13 +615,13 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `line1` | Text | BT-64 | Seller tax representative › Address › Address line 1 | 0..1 | WBEXRPF | CRPF |
-| `line2` | Text | BT-65 | Seller tax representative › Address › Address line 2 | 0..1 | WBEXRPF | CRPF |
-| `line3` | Text | BT-164 | Seller tax representative › Address › Address line 3 | 0..1 | WBEXRPF | CRPF |
-| `postcode` | Text | BT-67 | Seller tax representative › Address › Post code | 0..1 | WBEXRPF | CRPF |
-| `city` | Text | BT-66 | Seller tax representative › Address › City | 0..1 | WBEXRPF | CRPF |
-| `subdivision` | Text | BT-68 | Seller tax representative › Address › Country subdivision | 0..1 | WBEXRPF | CRPF |
-| `country` | Code | BT-69 | Seller tax representative › Address › Country | 1..1 | WBEXRPF | CRPF |
+| `line1` | Text | BT-64 | Seller tax representative › Address › Address line 1 | 0..1 | WBEXRPF | CRPFI |
+| `line2` | Text | BT-65 | Seller tax representative › Address › Address line 2 | 0..1 | WBEXRPF | CRPFI |
+| `line3` | Text | BT-164 | Seller tax representative › Address › Address line 3 | 0..1 | WBEXRPF | CRPFI |
+| `postcode` | Text | BT-67 | Seller tax representative › Address › Post code | 0..1 | WBEXRPF | CRPFI |
+| `city` | Text | BT-66 | Seller tax representative › Address › City | 0..1 | WBEXRPF | CRPFI |
+| `subdivision` | Text | BT-68 | Seller tax representative › Address › Country subdivision | 0..1 | WBEXRPF | CRPFI |
+| `country` | Code | BT-69 | Seller tax representative › Address › Country | 1..1 | WBEXRPF | CRPFI |
 
 ## `invoice.sellerTaxRepresentative.contact` - Contact (BG-X-17)
 
@@ -611,21 +663,21 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Document number | BT-13 | Purchase order › Reference | 0..1 | MWBEXRPF | CRPF |
-| `date` | Date | BT-X-147 | Purchase order › Date | 1..1 | XF | F |
+| `number` | Document number | BT-13 | Purchase order › Reference | 0..1 | MWBEXRPF | CRPFI |
+| `date` | Date | BT-X-147 | Purchase order › Date | 1..1 | XF | FI |
 
 ## `invoice.salesOrder` - DocumentReference
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Document number | BT-14 | Sales order › Reference | 0..1 | EXRPF | CRPF |
+| `number` | Document number | BT-14 | Sales order › Reference | 0..1 | EXRPF | CRPFI |
 | `date` | Date | BT-X-146 | Sales order › Date | 1..1 | X |  |
 
 ## `invoice.contract` - DocumentReference
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Document number | BT-12 | Contract › Reference | 0..1 | WBEXRPF | CRPF |
+| `number` | Document number | BT-12 | Contract › Reference | 0..1 | WBEXRPF | CRPFI |
 | `date` | Date | BT-X-148 | Contract › Date | 1..1 | XF | F |
 | `typeCode` | Code | BT-X-405 | Contract › Type | 0..1 | XF | F |
 
@@ -633,51 +685,65 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `id` | Document number | BT-11 | Project › Reference | 1..1 | EXRPF | CRPF |
+| `id` | Document number | BT-11 | Project › Reference | 1..1 | EXRPF | CRPFI |
 | `name` | Text | BT-11-0 | Project › Name | 1..1 | EXRPF |  |
 
 ## `invoice.tender` - DocumentReference
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Document number | BT-17 | Tender or lot › Reference | 0..1 | EXRPF | CRPF |
+| `number` | Document number | BT-17 | Tender or lot › Reference | 0..1 | EXRPF | CRPFI |
 | `date` | Date | BT-X-556 | Tender or lot › Date | 1..1 | X |  |
 
 ## `invoice.invoicedObject` - DocumentReference
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Identifier | BT-18 | Invoiced object › Identifier | 0..1 | EXRPF | CRPF |
+| `number` | Identifier | BT-18 | Invoiced object › Identifier | 0..1 | EXRPF | CRPFI |
 | `date` | Date | BT-X-557 | Invoiced object › Date | 1..1 | X |  |
-| `scheme` | Text | BT-18-1 | Invoiced object › Scheme | 0..1 | EXRPF | CRPF |
+| `scheme` | Text | BT-18-1 | Invoiced object › Scheme | 0..1 | EXRPF | CRPFI |
 
 ## `invoice.delivery` - Delivery
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `date` | Date | BT-72 | Delivery › Date | 1..1 | WBEXRPF | CRPF |
-| `shipTo` | Party | BG-13 | Delivery › Deliver to | 0..1 | WBEXRPF | CRPF |
-| `despatchAdvice` | DocumentReference |  |  |  |  | CRPF |
-| `receivingAdvice` | DocumentReference |  |  |  |  | CRPF |
+| `date` | Date | BT-72 | Delivery › Date | 1..1 | WBEXRPF | CRPFI |
+| `shipTo` | Party | BG-13 | Delivery › Deliver to | 0..1 | WBEXRPF | CRPFI |
+| `despatchAdvice` | DocumentReference |  |  |  |  | CRPFI |
+| `receivingAdvice` | DocumentReference |  |  |  |  | CRPFI |
 | `deliveryNote` | DocumentReference |  |  |  |  |  |
 | `transportModeCodes[]` | Text | BT-X-152 | Delivery › Transport mode | 1..1 | X |  |
 | `ultimateShipTo` | Party | BG-X-27 | Delivery › Ultimate ship-to party | 0..1 | X |  |
 | `shipFrom` | Party | BG-X-30 | Delivery › Ship-from party | 0..1 | X |  |
+| `carrier` | Party | IT-2.1.9.1 | DatiTrasporto › DatiAnagraficiVettore | 0..1 |  | I |
+| `transportReason` | Text | IT-2.1.9.3 | Delivery › Reason for transport (DatiTrasporto › CausaleTrasporto) | 0..1 |  | I |
+| `pickupDate` | Date | IT-2.1.9.9 | Delivery › Pickup date (DatiTrasporto › DataOraRitiro) | 0..1 |  | I |
+| `pickupTime` | Time | IT-2.1.9.9-1 | Delivery › Pickup time (DatiTrasporto › DataOraRitiro) | 0..1 |  | I |
+| `transportStartDate` | Date | IT-2.1.9.10 | Delivery › Transport start date (DatiTrasporto › DataInizioTrasporto) | 0..1 |  | I |
+| `shipmentId` | Identifier | IT-2.1.9-0 | Delivery › Shipment identifier (Delivery › Shipment › ID (UBL)) | 0..1 |  | I |
+| `grossWeight` | Quantity | IT-2.1.9.7 | Delivery › Gross weight (DatiTrasporto › PesoLordo) | 0..1 |  | I |
+| `grossWeightUnit` | Code | IT-2.1.9.7-1 | DatiTrasporto › UnitaMisuraPeso | 0..1 |  | I |
+| `netWeight` | Quantity | IT-2.1.9.8 | Delivery › Net weight (DatiTrasporto › PesoNetto) | 0..1 |  | I |
+| `netWeightUnit` | Code | IT-2.1.9.8-1 | DatiTrasporto › UnitaMisuraPeso | 0..1 |  | I |
+| `packageCount` | Quantity | IT-2.1.9.4 | Delivery › Number of packages (DatiTrasporto › NumeroColli) | 0..1 |  | I |
+| `packageCountUnit` | Code | IT-2.1.9.4-1 | DatiTrasporto › NumeroColli › unitCode (UBL) | 0..1 |  | I |
+| `goodsDescription` | Text | IT-2.1.9.5 | Delivery › Goods description (DatiTrasporto › Descrizione) | 0..1 |  | I |
+| `transportMeans` | Code | IT-2.1.9.2 | Delivery › Means of transport (DatiTrasporto › MezzoTrasporto) | 0..1 |  | I |
 
 ## `invoice.delivery.shipTo` - Party (BG-13)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-70 | Delivery › Deliver to › Name | 0..1 | WBEXRPF | CRPF |
+| `name` | Text | BT-70 | Delivery › Deliver to › Name | 0..1 | WBEXRPF | CRPFI |
 | `tradingName` | Text | BT-X-154 | Delivery › Deliver to › Trading name | 0..1 | X |  |
-| `identifiers[].value` | Identifier | BT-71 | Delivery › Deliver to › Location identifier | 0..1 | WBEXRPF | CRPF |
-| `identifiers[].scheme` | Text | BT-71-1 | Delivery › Deliver to › Location identifier › Scheme | 0..1 | WBEXRPF | CRPF |
+| `identifiers[].value` | Identifier | BT-71 | Delivery › Deliver to › Location identifier | 0..1 | WBEXRPF | CRPFI |
+| `identifiers[].scheme` | Text | BT-71-1 | Delivery › Deliver to › Location identifier › Scheme | 0..1 | WBEXRPF | CRPFI |
 | `legalRegistrationId.value` | Identifier | BT-X-153 | Delivery › Deliver to › Legal registration identifier | 0..1 | X |  |
 | `legalRegistrationId.scheme` | Text | BT-X-153-0 | Delivery › Deliver to › Legal registration identifier › Scheme | 0..1 | X |  |
 | `vatId` | Identifier | BT-X-161 | Delivery › Deliver to › VAT identifier | 1..1 | X |  |
 | `electronicAddress.value` | Identifier | BT-X-160 | Delivery › Deliver to › Electronic address | 0..1 | X |  |
 | `electronicAddress.scheme` | Text | BT-X-160-0 | Delivery › Deliver to › Electronic address › Scheme | 0..1 | X |  |
-| `address` | Address | BG-15 | Delivery › Deliver to › Address | 0..1 | WBEXRPF | CRPF |
+| `address` | Address | BG-15 | Delivery › Deliver to › Address | 0..1 | WBEXRPF | CRPFI |
 | `contact` | Contact | BG-X-26 | Delivery › Deliver to › Contact | 0..n | X |  |
 | `additionalContacts[]` | Contact[] | BG-X-26 | Delivery › Deliver to › Contact | 0..n | X |  |
 | `roleCode` | Code | BT-X-550 | Delivery › Deliver to › Role | 0..1 | X |  |
@@ -687,13 +753,13 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `line1` | Text | BT-75 | Delivery › Deliver to › Address › Address line 1 | 0..1 | WBEXRPF | CRPF |
-| `line2` | Text | BT-76 | Delivery › Deliver to › Address › Address line 2 | 0..1 | WBEXRPF | CRPF |
-| `line3` | Text | BT-165 | Delivery › Deliver to › Address › Address line 3 | 0..1 | WBEXRPF | CRPF |
-| `postcode` | Text | BT-78 | Delivery › Deliver to › Address › Post code | 0..1 | WBEXRPF | CRPF |
-| `city` | Text | BT-77 | Delivery › Deliver to › Address › City | 0..1 | WBEXRPF | CRPF |
-| `subdivision` | Text | BT-79 | Delivery › Deliver to › Address › Country subdivision | 0..1 | WBEXRPF | CRPF |
-| `country` | Code | BT-80 | Delivery › Deliver to › Address › Country | 1..1 | WBEXRPF | CRPF |
+| `line1` | Text | BT-75 | Delivery › Deliver to › Address › Address line 1 | 0..1 | WBEXRPF | CRPFI |
+| `line2` | Text | BT-76 | Delivery › Deliver to › Address › Address line 2 | 0..1 | WBEXRPF | CRPFI |
+| `line3` | Text | BT-165 | Delivery › Deliver to › Address › Address line 3 | 0..1 | WBEXRPF | CRPFI |
+| `postcode` | Text | BT-78 | Delivery › Deliver to › Address › Post code | 0..1 | WBEXRPF | CRPFI |
+| `city` | Text | BT-77 | Delivery › Deliver to › Address › City | 0..1 | WBEXRPF | CRPFI |
+| `subdivision` | Text | BT-79 | Delivery › Deliver to › Address › Country subdivision | 0..1 | WBEXRPF | CRPFI |
+| `country` | Code | BT-80 | Delivery › Deliver to › Address › Country | 1..1 | WBEXRPF | CRPFI |
 
 ## `invoice.delivery.shipTo.contact` - Contact (BG-X-26)
 
@@ -735,14 +801,14 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Document number | BT-16 | Delivery › Despatch advice › Reference | 0..1 | WBEXRPF | CRPF |
-| `date` | Date | BT-X-200 | Delivery › Despatch advice › Date | 1..1 | XF | F |
+| `number` | Document number | BT-16 | Delivery › Despatch advice › Reference | 0..1 | WBEXRPF | CRPFI |
+| `date` | Date | BT-X-200 | Delivery › Despatch advice › Date | 1..1 | XF | FI |
 
 ## `invoice.delivery.receivingAdvice` - DocumentReference
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Document number | BT-15 | Delivery › Receiving advice › Reference | 0..1 | EXRPF | CRPF |
+| `number` | Document number | BT-15 | Delivery › Receiving advice › Reference | 0..1 | EXRPF | CRPFI |
 | `date` | Date | BT-X-201 | Delivery › Receiving advice › Date | 1..1 | X |  |
 
 ## `invoice.delivery.deliveryNote` - DocumentReference
@@ -886,26 +952,44 @@ More contacts (EXTENDED) - the first is `contact`.
 | `subdivision` | Text | BT-X-453 | Delivery › Ship-from party › Legal address › Country subdivision | 0..1 | X |  |
 | `country` | Code | BT-X-452 | Delivery › Ship-from party › Legal address › Country | 1..1 | X |  |
 
+## `invoice.delivery.carrier` - Party (IT-2.1.9.1)
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `name` | Text | IT-2.1.9.1.3.1 | Delivery › Carrier › Name (DatiTrasporto › DatiAnagraficiVettore › Anagrafica › Denominazione) | 0..1 |  | I |
+| `identifiers[].value` | Identifier | IT-2.1.9.1.2 | Delivery › Carrier › Identifier (DatiTrasporto › DatiAnagraficiVettore › CodiceFiscale) | 0..1 |  | I |
+| `identifiers[].scheme` | Code | IT-2.1.9.1.2-1 | DatiTrasporto › DatiAnagraficiVettore › CodiceFiscale › schemeID (UBL) | 0..1 |  | I |
+| `vatId` | Identifier | IT-2.1.9.1.1 | Delivery › Carrier › VAT identifier (DatiTrasporto › DatiAnagraficiVettore › IdFiscaleIVA) | 0..1 |  | I |
+| `person` | Person |  |  |  |  | I |
+
+## `invoice.delivery.carrier.person` - Person
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `firstName` | Text | IT-2.1.9.1.3.2 | Delivery › Carrier › Natural person › First name (DatiTrasporto › DatiAnagraficiVettore › Anagrafica › Nome) | 0..1 |  | I |
+| `familyName` | Text | IT-2.1.9.1.3.3 | Delivery › Carrier › Natural person › Family name (DatiTrasporto › DatiAnagraficiVettore › Anagrafica › Cognome) | 0..1 |  | I |
+| `drivingLicence` | Identifier | IT-2.1.9.1.4 | Delivery › Carrier › Natural person › Driving licence number (DatiTrasporto › DatiAnagraficiVettore › NumeroLicenzaGuida) | 0..1 |  | I |
+
 ## `invoice.invoicingPeriod` - Period (BG-14)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `startDate` | Date | BT-73 | Invoicing period › Start date | 1..1 | WBEXRPF | CRPF |
-| `endDate` | Date | BT-74 | Invoicing period › End date | 1..1 | WBEXRPF | CRPF |
+| `startDate` | Date | BT-73 | Invoicing period › Start date | 1..1 | WBEXRPF | CRPFI |
+| `endDate` | Date | BT-74 | Invoicing period › End date | 1..1 | WBEXRPF | CRPFI |
 | `description` | Text | BT-X-264 | Invoicing period › Description | 0..1 | X |  |
 
 ## `invoice.paymentMeans` - PaymentMeans (BG-16)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `typeCode` | Code | BT-81 | Payment instructions › Payment means | 1..1 | WBEXRPF | CRPF |
-| `text` | Text | BT-82 | Payment instructions › Payment means text | 0..1 | EXRPF | CRPF |
-| `accountId` | Identifier | BT-84 | Payment instructions › Account identifier | 0..1 | WBEXRPF | CRPF |
-| `accountName` | Text | BT-85 | Payment instructions › Account name | 0..1 | EXRPF | CRPF |
-| `bic` | Identifier | BT-86 | Payment instructions › BIC | 1..1 | EXRPF | CRPF |
-| `cardNumber` | Text | BT-87 | Payment instructions › Primary account number | 1..1 | EXRPF | CRPF |
-| `cardHolder` | Text | BT-88 | Payment instructions › Card holder | 0..1 | EXRPF | CRPF |
-| `debitedAccountId` | Identifier | BT-91 | Payment instructions › Debited account identifier | 1..1 | WBEXRPF | CRPF |
+| `typeCode` | Code | BT-81 | Payment instructions › Payment means | 1..1 | WBEXRPF | CRPFI |
+| `text` | Text | BT-82 | Payment instructions › Payment means text | 0..1 | EXRPF | CRPFI |
+| `accountId` | Identifier | BT-84 | Payment instructions › Account identifier | 0..1 | WBEXRPF | CRPFI |
+| `accountName` | Text | BT-85 | Payment instructions › Account name | 0..1 | EXRPF | CRPFI |
+| `bic` | Identifier | BT-86 | Payment instructions › BIC | 1..1 | EXRPF | CRPFI |
+| `cardNumber` | Text | BT-87 | Payment instructions › Primary account number | 1..1 | EXRPF | CRPFI |
+| `cardHolder` | Text | BT-88 | Payment instructions › Card holder | 0..1 | EXRPF | CRPFI |
+| `debitedAccountId` | Identifier | BT-91 | Payment instructions › Debited account identifier | 1..1 | WBEXRPF | CRPFI |
 | `debitedAccountName` | Text | BT-216 | Payment instructions › Debited account name | 0..1 | X |  |
 | `debitedAccountBic` | Identifier | BT-215 | Payment instructions › Debited account BIC | 0..1 | X |  |
 
@@ -913,20 +997,20 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `mandateReference` | Identifier | BT-89 | Direct debit › Mandate reference | 0..1 | WBEXRPF | CRPF |
-| `creditorId` | Identifier | BT-90 | Direct debit › Creditor identifier | 0..1 | WBEXRPF | CRPF |
+| `mandateReference` | Identifier | BT-89 | Direct debit › Mandate reference | 0..1 | WBEXRPF | CRPFI |
+| `creditorId` | Identifier | BT-90 | Direct debit › Creditor identifier | 0..1 | WBEXRPF | CRPFI |
 
 ## `invoice.allowances` - AllowanceCharge (BG-20)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `amount` | Amount | BT-92 | Allowance › Amount | 1..1 | WBEXRPF | CRPF |
-| `baseAmount` | Amount | BT-93 | Allowance › Base amount | 0..1 | WBEXRPF | CRPF |
-| `percentage` | Percentage | BT-94 | Allowance › Percentage | 0..1 | WBEXRPF | CRPF |
-| `reason` | Text | BT-97 | Allowance › Reason | 0..1 | WBEXRPF | CRPF |
-| `reasonCode` | Code | BT-98 | Allowance › Reason code | 0..1 | WBEXRPF | CRPF |
-| `vatCategory` | Code | BT-95 | Allowance › VAT category | 0..1 | WBEXRPF | CRPF |
-| `vatRate` | Percentage | BT-96 | Allowance › VAT rate | 0..1 | WBEXRPF | CRPF |
+| `amount` | Amount | BT-92 | Allowance › Amount | 1..1 | WBEXRPF | CRPFI |
+| `baseAmount` | Amount | BT-93 | Allowance › Base amount | 0..1 | WBEXRPF | CRPFI |
+| `percentage` | Percentage | BT-94 | Allowance › Percentage | 0..1 | WBEXRPF | CRPFI |
+| `reason` | Text | BT-97 | Allowance › Reason | 0..1 | WBEXRPF | CRPFI |
+| `reasonCode` | Code | BT-98 | Allowance › Reason code | 0..1 | WBEXRPF | CRPFI |
+| `vatCategory` | Code | BT-95 | Allowance › VAT category | 0..1 | WBEXRPF | CRPFI |
+| `vatRate` | Percentage | BT-96 | Allowance › VAT rate | 0..1 | WBEXRPF | CRPFI |
 | `vatExemptionReason` | Text | BT-173 | Allowance › VAT exemption reason | 0..1 | XF | F |
 | `vatExemptionReasonCode` | Code | BT-174 | Allowance › VAT exemption reason code | 0..1 | XF | F |
 | `sequence` | Identifier | BT-X-265 | Allowance › Calculation sequence | 0..1 | X |  |
@@ -938,13 +1022,13 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `amount` | Amount | BT-99 | Charge › Amount | 1..1 | WBEXRPF | CRPF |
-| `baseAmount` | Amount | BT-100 | Charge › Base amount | 0..1 | WBEXRPF | CRPF |
-| `percentage` | Percentage | BT-101 | Charge › Percentage | 0..1 | WBEXRPF | CRPF |
-| `reason` | Text | BT-104 | Charge › Reason | 0..1 | WBEXRPF | CRPF |
-| `reasonCode` | Code | BT-105 | Charge › Reason code | 0..1 | WBEXRPF | CRPF |
-| `vatCategory` | Code | BT-102 | Charge › VAT category | 0..1 | WBEXRPF | CRPF |
-| `vatRate` | Percentage | BT-103 | Charge › VAT rate | 0..1 | WBEXRPF | CRPF |
+| `amount` | Amount | BT-99 | Charge › Amount | 1..1 | WBEXRPF | CRPFI |
+| `baseAmount` | Amount | BT-100 | Charge › Base amount | 0..1 | WBEXRPF | CRPFI |
+| `percentage` | Percentage | BT-101 | Charge › Percentage | 0..1 | WBEXRPF | CRPFI |
+| `reason` | Text | BT-104 | Charge › Reason | 0..1 | WBEXRPF | CRPFI |
+| `reasonCode` | Code | BT-105 | Charge › Reason code | 0..1 | WBEXRPF | CRPFI |
+| `vatCategory` | Code | BT-102 | Charge › VAT category | 0..1 | WBEXRPF | CRPFI |
+| `vatRate` | Percentage | BT-103 | Charge › VAT rate | 0..1 | WBEXRPF | CRPFI |
 | `vatExemptionReason` | Text | BT-175 | Charge › VAT exemption reason | 0..1 | XF | F |
 | `vatExemptionReasonCode` | Code | BT-176 | Charge › VAT exemption reason code | 0..1 | XF | F |
 | `taxTypeCode` | Code | BT-177 | Charge › Non-VAT tax type | 0..1 | XF | F |
@@ -957,75 +1041,77 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `lineNetAmount` | Amount | BT-106 | Totals › Sum of line net amounts | 1..1 | WBEXRPF | CRPF |
-| `allowanceAmount` | Amount | BT-107 | Totals › Sum of allowances | 0..1 | WBEXRPF | CRPF |
-| `chargeAmount` | Amount | BT-108 | Totals › Sum of charges | 0..1 | WBEXRPF | CRPF |
-| `netAmount` | Amount | BT-109 | Totals › Amount without VAT | 1..1 | MWBEXRPF | CRPF |
-| `vatAmount` | Amount | BT-110 | Totals › VAT amount | 0..2 | MWBEXRPF | CRPF |
-| `vatAmountInVatCurrency` | Amount | BT-111 | Totals › VAT amount in accounting currency | 0..2 | MWBEXRPF | CRPF |
-| `grossAmount` | Amount | BT-112 | Totals › Amount with VAT | 1..1 | MWBEXRPF | CRPF |
-| `paidAmount` | Amount | BT-113 | Totals › Paid amount | 0..1 | WBEXRPF | CRPF |
-| `roundingAmount` | Amount | BT-114 | Totals › Rounding amount | 0..1 | EXRPF | CRPF |
-| `dueAmount` | Amount | BT-115 | Totals › Amount due | 1..1 | MWBEXRPF | CRPF |
+| `lineNetAmount` | Amount | BT-106 | Totals › Sum of line net amounts | 1..1 | WBEXRPF | CRPFI |
+| `allowanceAmount` | Amount | BT-107 | Totals › Sum of allowances | 0..1 | WBEXRPF | CRPFI |
+| `chargeAmount` | Amount | BT-108 | Totals › Sum of charges | 0..1 | WBEXRPF | CRPFI |
+| `netAmount` | Amount | BT-109 | Totals › Amount without VAT | 1..1 | MWBEXRPF | CRPFI |
+| `vatAmount` | Amount | BT-110 | Totals › VAT amount | 0..2 | MWBEXRPF | CRPFI |
+| `vatAmountInVatCurrency` | Amount | BT-111 | Totals › VAT amount in accounting currency | 0..2 | MWBEXRPF | CRPFI |
+| `grossAmount` | Amount | BT-112 | Totals › Amount with VAT | 1..1 | MWBEXRPF | CRPFI |
+| `paidAmount` | Amount | BT-113 | Totals › Paid amount | 0..1 | WBEXRPF | CRPFI |
+| `roundingAmount` | Amount | BT-114 | Totals › Rounding amount | 0..1 | EXRPF | CRPFI |
+| `dueAmount` | Amount | BT-115 | Totals › Amount due | 1..1 | MWBEXRPF | CRPFI |
+| `withholdingTaxAmount` | Amount | IT-2.1.1.5-0 | Totals › Withholding tax amount (WithholdingTaxTotal › TaxAmount (UBL)) | 0..1 |  | I |
 
 ## `invoice.vatBreakdown` - VatBreakdown (BG-23)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `category` | Code | BT-118 | VAT breakdown › Category | 0..1 | WBEXRPF | CRPF |
-| `rate` | Percentage | BT-119 | VAT breakdown › Rate | 0..1 | WBEXRPF | CRPF |
-| `taxableAmount` | Amount | BT-116 | VAT breakdown › Taxable amount | 0..1 | WBEXRPF | CRPF |
-| `taxAmount` | Amount | BT-117 | VAT breakdown › Tax amount | 0..1 | WBEXRPF | CRPF |
-| `exemptionReason` | Text | BT-120 | VAT breakdown › Exemption reason | 0..1 | WBEXRPF | CRPF |
-| `exemptionReasonCode` | Code | BT-121 | VAT breakdown › Exemption reason code | 0..1 | WBEXRPF | CRPF |
+| `category` | Code | BT-118 | VAT breakdown › Category | 0..1 | WBEXRPF | CRPFI |
+| `rate` | Percentage | BT-119 | VAT breakdown › Rate | 0..1 | WBEXRPF | CRPFI |
+| `taxableAmount` | Amount | BT-116 | VAT breakdown › Taxable amount | 0..1 | WBEXRPF | CRPFI |
+| `taxAmount` | Amount | BT-117 | VAT breakdown › Tax amount | 0..1 | WBEXRPF | CRPFI |
+| `exemptionReason` | Text | BT-120 | VAT breakdown › Exemption reason | 0..1 | WBEXRPF | CRPFI |
+| `exemptionReasonCode` | Code | BT-121 | VAT breakdown › Exemption reason code | 0..1 | WBEXRPF | CRPFI |
 | `lineTotalBasisAmount` | Amount | BT-X-262 | VAT breakdown › Line total basis amount | 0..1 | X |  |
 | `allowanceChargeBasisAmount` | Amount | BT-X-263 | VAT breakdown › Allowance and charge basis amount | 0..1 | X |  |
 | `taxableAmountIncludingVat` | Amount | BT-X-629 | VAT breakdown › Taxable amount including VAT | 0..1 | X* |  |
+| `rounding` | Amount | IT-2.2.2.4 | VAT breakdown › Rounding (DatiRiepilogo › Arrotondamento) | 0..1 |  | I |
 
 ## `invoice.attachments` - Attachment (BG-24)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `id` | Document number | BT-122 | Supporting document › Reference | 0..1 | EXRPF | CRPF |
-| `description` | Text | BT-123 | Supporting document › Description | 0..1 | EXRPF | CRPF |
-| `url` | Text | BT-124 | Supporting document › External location | 0..1 | EXRPF | CRPF |
-| `base64` | File (Base64) | BT-125 | Supporting document › Content | 0..1 | EXRPF | CRPF |
-| `mimeCode` | Text | BT-125-1 | Supporting document › MIME type | 1..1 | EXRPF | CRPF |
-| `filename` | Text | BT-125-2 | Supporting document › File name | 1..1 | EXRPF | CRPF |
+| `id` | Document number | BT-122 | Supporting document › Reference | 0..1 | EXRPF | CRPFI |
+| `description` | Text | BT-123 | Supporting document › Description | 0..1 | EXRPF | CRPFI |
+| `url` | Text | BT-124 | Supporting document › External location | 0..1 | EXRPF | CRPFI |
+| `base64` | File (Base64) | BT-125 | Supporting document › Content | 0..1 | EXRPF | CRPFI |
+| `mimeCode` | Text | BT-125-1 | Supporting document › MIME type | 1..1 | EXRPF | CRPFI |
+| `filename` | Text | BT-125-2 | Supporting document › File name | 1..1 | EXRPF | CRPFI |
 | `date` | Date | BT-X-149 | Supporting document › Date | 1..1 | X |  |
 
 ## `invoice.lines` - Line (BG-25)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `id` | Identifier | BT-126 | Line › Identifier | 1..1 | BEXRPF | CRPF |
-| `note` | Text | BT-127 | Line › Note | 0..1 | BEXRPF | CRPF |
-| `quantity` | Quantity | BT-129 | Line › Quantity | 0..1 | BEXRPF | CRPF |
-| `unit` | Code | BT-130 | Line › Unit | 0..1 | BEXRPF | CRPF |
-| `netAmount` | Amount | BT-131 | Line › Net amount | 0..1 | BEXRPF | CRPF |
-| `name` | Text | BT-153 | Line › Name | 1..1 | BEXRPF | CRPF |
-| `description` | Text | BT-154 | Line › Description | 0..1 | EXRPF | CRPF |
-| `netPrice` | Price | BT-146 | Line › Net price | 1..1 | BEXRPF | CRPF |
-| `grossPrice` | Price | BT-148 | Line › Gross price | 1..1 | BEXRPF | CRPF |
-| `priceBaseQuantity` | Quantity | BT-149 | Line › Price base quantity | 0..1 | BEXRPF | CRPF |
-| `priceBaseUnit` | Code | BT-150 | Line › Price base quantity unit | 0..1 | BEXRPF | CRPF |
-| `priceDiscount` | Price | BT-147 | Line › Price discount | 1..1 | BEXRPF | CRPF |
-| `vatCategory` | Code | BT-151 | Line › VAT category | 0..1 | BEXRPF | CRPF |
-| `vatRate` | Percentage | BT-152 | Line › VAT rate | 0..1 | BEXRPF | CRPF |
-| `sellerItemId` | Identifier | BT-155 | Line › Seller's item identifier | 0..1 | EXRPF | CRPF |
-| `buyerItemId` | Identifier | BT-156 | Line › Buyer's item identifier | 0..1 | EXRPF | CRPF |
-| `standardItemId.value` | Identifier | BT-157 | Line › Item standard identifier | 0..1 | BEXRPF | CRPF |
-| `standardItemId.scheme` | Text | BT-157-1 | Line › Item standard identifier › Scheme | 0..1 | BEXRPF | CRPF |
-| `classifications[]` | Classification[] | BT-158-00 | Line › Classification | 0..n | EXRPF | CRPF |
-| `originCountry` | Code | BT-159 | Line › Country of origin | 1..1 | EXRPF | CRPF |
-| `attributes[]` | ItemAttribute[] | BG-32 | Line › Attribute | 0..n | EXRPF | CRPF |
-| `objectIdentifier.value` | Identifier | BT-128 | Line › Object identifier | 0..1 | EXRPF | CRPF |
-| `objectIdentifier.scheme` | Text | BT-128-1 | Line › Object identifier › Scheme | 0..1 | EXRPF | CRPF |
-| `buyerAccountingReference` | Text | BT-133 | Line › Buyer accounting reference | 1..1 | EXRPF | CRPF |
-| `period` | Period | BG-26 | Line › Period | 0..1 | BEXRPF | CRPF |
-| `allowances[]` | AllowanceCharge[] | BG-27 | Line › Allowance | 0..n | BEXRPF | CRPF |
-| `charges[]` | AllowanceCharge[] | BG-28 | Line › Charge | 0..n | BEXRPF | CRPF |
-| `purchaseOrder` | DocumentReference |  |  |  |  | CRPF |
+| `id` | Identifier | BT-126 | Line › Identifier | 1..1 | BEXRPF | CRPFI |
+| `note` | Text | BT-127 | Line › Note | 0..1 | BEXRPF | CRPFI |
+| `quantity` | Quantity | BT-129 | Line › Quantity | 0..1 | BEXRPF | CRPFI |
+| `unit` | Code | BT-130 | Line › Unit | 0..1 | BEXRPF | CRPFI |
+| `netAmount` | Amount | BT-131 | Line › Net amount | 0..1 | BEXRPF | CRPFI |
+| `name` | Text | BT-153 | Line › Name | 1..1 | BEXRPF | CRPFI |
+| `description` | Text | BT-154 | Line › Description | 0..1 | EXRPF | CRPFI |
+| `netPrice` | Price | BT-146 | Line › Net price | 1..1 | BEXRPF | CRPFI |
+| `grossPrice` | Price | BT-148 | Line › Gross price | 1..1 | BEXRPF | CRPFI |
+| `priceBaseQuantity` | Quantity | BT-149 | Line › Price base quantity | 0..1 | BEXRPF | CRPFI |
+| `priceBaseUnit` | Code | BT-150 | Line › Price base quantity unit | 0..1 | BEXRPF | CRPFI |
+| `priceDiscount` | Price | BT-147 | Line › Price discount | 1..1 | BEXRPF | CRPFI |
+| `vatCategory` | Code | BT-151 | Line › VAT category | 0..1 | BEXRPF | CRPFI |
+| `vatRate` | Percentage | BT-152 | Line › VAT rate | 0..1 | BEXRPF | CRPFI |
+| `sellerItemId` | Identifier | BT-155 | Line › Seller's item identifier | 0..1 | EXRPF | CRPFI |
+| `buyerItemId` | Identifier | BT-156 | Line › Buyer's item identifier | 0..1 | EXRPF | CRPFI |
+| `standardItemId.value` | Identifier | BT-157 | Line › Item standard identifier | 0..1 | BEXRPF | CRPFI |
+| `standardItemId.scheme` | Text | BT-157-1 | Line › Item standard identifier › Scheme | 0..1 | BEXRPF | CRPFI |
+| `classifications[]` | Classification[] | BT-158-00 | Line › Classification | 0..n | EXRPF | CRPFI |
+| `originCountry` | Code | BT-159 | Line › Country of origin | 1..1 | EXRPF | CRPFI |
+| `attributes[]` | ItemAttribute[] | BG-32 | Line › Attribute | 0..n | EXRPF | CRPFI |
+| `objectIdentifier.value` | Identifier | BT-128 | Line › Object identifier | 0..1 | EXRPF | CRPFI |
+| `objectIdentifier.scheme` | Text | BT-128-1 | Line › Object identifier › Scheme | 0..1 | EXRPF | CRPFI |
+| `buyerAccountingReference` | Text | BT-133 | Line › Buyer accounting reference | 1..1 | EXRPF | CRPFI |
+| `period` | Period | BG-26 | Line › Period | 0..1 | BEXRPF | CRPFI |
+| `allowances[]` | AllowanceCharge[] | BG-27 | Line › Allowance | 0..n | BEXRPF | CRPFI |
+| `charges[]` | AllowanceCharge[] | BG-28 | Line › Charge | 0..n | BEXRPF | CRPFI |
+| `purchaseOrder` | DocumentReference |  |  |  |  | CRPFI |
 | `subLines[]` | Line[] | BG-DEX-01 | Sub invoice line | 0..n |  | R |
 | `noteSubjectCode` | Code | BT-X-10 | Line › Note subject code | 0..1 | XF | F |
 | `noteContentCode` | Code | BT-X-9 | Line › Note content code | 0..1 | X |  |
@@ -1067,15 +1153,16 @@ More contacts (EXTENDED) - the first is `contact`.
 | `instances[]` | ItemInstance[] | BG-X-84 | Line › Item instance | 0..n | X |  |
 | `manufacturer` | Party | BG-X-93 | Line › Manufacturer | 0..1 | X |  |
 | `includedItems[]` | IncludedItem[] | BG-X-1 | Line › Included item | 0..n | X |  |
-| `additionalObjectIdentifiers[].value` | Identifier | BT-128 | Line › Object identifier | 0..1 | EXRPF | CRPF |
-| `additionalObjectIdentifiers[].scheme` | Text | BT-128-1 | Line › Object identifier › Scheme | 0..1 | EXRPF | CRPF |
+| `additionalObjectIdentifiers[]` | Identifier[] | BT-128-00 | Line › Object identifier | 0..n | XF | FI |
+| `additionalObjectIdentifiers[].value` | Identifier | BT-128 | Line › Object identifier | 0..1 | XF | FI |
+| `additionalObjectIdentifiers[].scheme` | Text | BT-128-1 | Line › Object identifier › Scheme | 0..1 | XF | FI |
 | `buyerAccountingReferenceTypeCode` | Code | BT-X-99 | Line › Accounting reference type | 0..1 | X |  |
 | `additionalBuyerAccountingReferences[]` | AccountingReference[] | BT-133-00 | Line › Buyer accounting reference | 0..n | X |  |
 | `salesOrder` | DocumentReference | BG-X-81 | Line › Sales order | 0..1 | XF | F |
 | `quotation` | DocumentReference | BG-X-47 | Line › Quotation | 0..1 | X |  |
 | `contract` | DocumentReference | BG-X-2 | Line › Contract | 0..1 | X |  |
 | `ultimateCustomerOrders[]` | DocumentReference[] | BG-X-5 | Line › Ultimate customer order | 0..n | X |  |
-| `despatchAdvice` | DocumentReference | BG-X-13 | Line › Despatch advice | 0..1 | XF | F |
+| `despatchAdvice` | DocumentReference | BG-X-13 | Line › Despatch advice | 0..1 | XF | FI |
 | `receivingAdvice` | DocumentReference | BG-X-82 | Line › Receiving advice | 0..1 | XF | F |
 | `deliveryNote` | DocumentReference | BG-X-83 | Line › Delivery note | 0..1 | X |  |
 | `precedingInvoice` | DocumentReference | BG-X-48 | Line › Preceding invoice | 0..n | XF | F |
@@ -1097,22 +1184,23 @@ More contacts (EXTENDED) - the first is `contact`.
 | `additionalGrossPrices[]` | GrossPrice[] | BT-148-00 | Line › Gross price | 0..2 | X* |  |
 | `additionalNetPrices[]` | NetPrice[] | BT-146-00 | Line › Net price | 0..2 | X* |  |
 | `additionalPrecedingInvoices[]` | DocumentReference[] | BG-X-48 | Line › Preceding invoice | 0..n | X* |  |
+| `additionalDespatchAdvices[]` | DocumentReference[] | BG-X-13 | Line › Despatch advice | 0..n |  | I |
 
 ## `invoice.lines.classifications` - Classification (BT-158-00)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `value` | Identifier | BT-158 | Line › Classification | 0..1 | EXRPF | CRPF |
-| `scheme` | Text | BT-158-1 | Line › Classification › Scheme | 0..1 | EXRPF | CRPF |
-| `schemeVersion` | Text | BT-158-2 | Line › Classification › Scheme version | 0..1 | EXRPF | CRPF |
+| `value` | Identifier | BT-158 | Line › Classification | 0..1 | EXRPF | CRPFI |
+| `scheme` | Text | BT-158-1 | Line › Classification › Scheme | 0..1 | EXRPF | CRPFI |
+| `schemeVersion` | Text | BT-158-2 | Line › Classification › Scheme version | 0..1 | EXRPF | CRPFI |
 | `name` | Text | BT-X-13 | Line › Classification › Name | 0..1 | X |  |
 
 ## `invoice.lines.attributes` - ItemAttribute (BG-32)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-160 | Line › Attribute › Name | 0..1 | EXRPF | CRPF |
-| `value` | Text | BT-161 | Line › Attribute › Value | 0..1 | EXRPF | CRPF |
+| `name` | Text | BT-160 | Line › Attribute › Name | 0..1 | EXRPF | CRPFI |
+| `value` | Text | BT-161 | Line › Attribute › Value | 0..1 | EXRPF | CRPFI |
 | `numericValue` | Quantity | BT-X-12 | Line › Attribute › Numeric value | 0..1 | XF | F |
 | `unit` | Code | BT-X-12-0 | Line › Attribute › Unit | 0..1 | XF | F |
 | `typeCode` | Code | BT-X-11 | Line › Attribute › Type | 0..1 | XF | F |
@@ -1122,29 +1210,29 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `startDate` | Date | BT-134 | Line › Period › Start date | 1..1 | BEXRPF | CRPF |
-| `endDate` | Date | BT-135 | Line › Period › End date | 1..1 | BEXRPF | CRPF |
+| `startDate` | Date | BT-134 | Line › Period › Start date | 1..1 | BEXRPF | CRPFI |
+| `endDate` | Date | BT-135 | Line › Period › End date | 1..1 | BEXRPF | CRPFI |
 
 ## `invoice.lines.allowances` - AllowanceCharge (BG-27)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `amount` | Amount | BT-136 | Line › Allowance › Amount | 1..1 | BEXRPF | CRPF |
-| `baseAmount` | Amount | BT-137 | Line › Allowance › Base amount | 0..1 | BEXRPF | CRPF |
-| `percentage` | Percentage | BT-138 | Line › Allowance › Percentage | 0..1 | BEXRPF | CRPF |
-| `reason` | Text | BT-139 | Line › Allowance › Reason | 0..1 | BEXRPF | CRPF |
-| `reasonCode` | Code | BT-140 | Line › Allowance › Reason code | 0..1 | BEXRPF | CRPF |
+| `amount` | Amount | BT-136 | Line › Allowance › Amount | 1..1 | BEXRPF | CRPFI |
+| `baseAmount` | Amount | BT-137 | Line › Allowance › Base amount | 0..1 | BEXRPF | CRPFI |
+| `percentage` | Percentage | BT-138 | Line › Allowance › Percentage | 0..1 | BEXRPF | CRPFI |
+| `reason` | Text | BT-139 | Line › Allowance › Reason | 0..1 | BEXRPF | CRPFI |
+| `reasonCode` | Code | BT-140 | Line › Allowance › Reason code | 0..1 | BEXRPF | CRPFI |
 | `amountIncludingVat` | Amount | BT-X-625 | Line › Allowance › Amount including VAT | 0..1 | X* |  |
 
 ## `invoice.lines.charges` - AllowanceCharge (BG-28)
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `amount` | Amount | BT-141 | Line › Charge › Amount | 1..1 | BEXRPF | CRPF |
-| `baseAmount` | Amount | BT-142 | Line › Charge › Base amount | 0..1 | BEXRPF | CRPF |
-| `percentage` | Percentage | BT-143 | Line › Charge › Percentage | 0..1 | BEXRPF | CRPF |
-| `reason` | Text | BT-144 | Line › Charge › Reason | 0..1 | BEXRPF | CRPF |
-| `reasonCode` | Code | BT-145 | Line › Charge › Reason code | 0..1 | BEXRPF | CRPF |
+| `amount` | Amount | BT-141 | Line › Charge › Amount | 1..1 | BEXRPF | CRPFI |
+| `baseAmount` | Amount | BT-142 | Line › Charge › Base amount | 0..1 | BEXRPF | CRPFI |
+| `percentage` | Percentage | BT-143 | Line › Charge › Percentage | 0..1 | BEXRPF | CRPFI |
+| `reason` | Text | BT-144 | Line › Charge › Reason | 0..1 | BEXRPF | CRPFI |
+| `reasonCode` | Code | BT-145 | Line › Charge › Reason code | 0..1 | BEXRPF | CRPFI |
 | `taxTypeCode` | Code | BT-193 | Line › Charge › Non-VAT tax type | 0..1 | XF | F |
 | `amountIncludingVat` | Amount | BT-X-626 | Line › Charge › Amount including VAT | 0..1 | X* |  |
 
@@ -1152,9 +1240,9 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Document number | BT-X-21 | Line › Purchase order › Reference | 0..1 | XF | F |
-| `date` | Date | BT-X-22 | Line › Purchase order › Date | 1..1 | XF | F |
-| `lineId` | Document number | BT-132 | Line › Purchase order › Line reference | 0..1 | EXRPF | CRPF |
+| `number` | Document number | BT-X-21 | Line › Purchase order › Reference | 0..1 | XF | FI |
+| `date` | Date | BT-X-22 | Line › Purchase order › Date | 1..1 | XF | FI |
+| `lineId` | Document number | BT-132 | Line › Purchase order › Line reference | 0..1 | EXRPF | CRPFI |
 
 ## `invoice.lines.subLines` - Line (BG-DEX-01)
 
@@ -1166,7 +1254,7 @@ More notes - the first are `note`, `noteSubjectCode` and `noteContentCode`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `text` | Text | BT-127 | Line › Note | 0..1 | BEXRPF | CRPF |
+| `text` | Text | BT-127 | Line › Note | 0..1 | BEXRPF | CRPFI |
 | `subjectCode` | Code | BT-X-10 | Line › Note subject code | 0..1 | XF | F |
 | `contentCode` | Code | BT-X-9 | Line › Note content code | 0..1 | X |  |
 
@@ -1176,7 +1264,7 @@ More discounts on the gross price - the first are `priceDiscount` and `priceDisc
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `amount` | Price | BT-147 | Line › Price discount | 1..1 | BEXRPF | CRPF |
+| `amount` | Price | BT-147 | Line › Price discount | 1..1 | BEXRPF | CRPFI |
 | `baseAmount` | Price | BT-X-35 | Line › Price discount base amount | 0..1 | X |  |
 | `percentage` | Percentage | BT-X-34 | Line › Price discount percentage | 0..1 | X |  |
 | `reason` | Text | BT-X-36 | Line › Price discount reason | 0..1 | XF | F |
@@ -1201,8 +1289,8 @@ More VAT of the line - the first are `vatCategory`, `vatRate` and `vat...`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `category` | Code | BT-151 | Line › VAT category | 0..1 | BEXRPF | CRPF |
-| `rate` | Percentage | BT-152 | Line › VAT rate | 0..1 | BEXRPF | CRPF |
+| `category` | Code | BT-151 | Line › VAT category | 0..1 | BEXRPF | CRPFI |
+| `rate` | Percentage | BT-152 | Line › VAT rate | 0..1 | BEXRPF | CRPFI |
 | `amount` | Amount | BT-X-95 | Line › VAT amount | 0..1 | X |  |
 | `exemptionReason` | Text | BT-X-96 | Line › VAT exemption reason | 0..1 | XF | F |
 | `exemptionReasonCode` | Code | BT-X-97 | Line › VAT exemption reason code | 0..1 | XF | F |
@@ -1292,7 +1380,7 @@ More buyer accounting references - the first are `buyerAccountingReference` and 
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `id` | Text | BT-133 | Line › Buyer accounting reference | 1..1 | EXRPF | CRPF |
+| `id` | Text | BT-133 | Line › Buyer accounting reference | 1..1 | EXRPF | CRPFI |
 | `typeCode` | Code | BT-X-99 | Line › Accounting reference type | 0..1 | X |  |
 
 ## `invoice.lines.salesOrder` - DocumentReference (BG-X-81)
@@ -1331,9 +1419,9 @@ More buyer accounting references - the first are `buyerAccountingReference` and 
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Document number | BT-X-86 | Line › Despatch advice › Reference | 0..1 | XF | F |
-| `date` | Date | BT-X-88 | Line › Despatch advice › Date | 1..1 | XF | F |
-| `lineId` | Document number | BT-X-87 | Line › Despatch advice › Line reference | 0..1 | XF | F |
+| `number` | Document number | BT-X-86 | Line › Despatch advice › Reference | 0..1 | XF | FI |
+| `date` | Date | BT-X-88 | Line › Despatch advice › Date | 1..1 | XF | FI |
+| `lineId` | Document number | BT-X-87 | Line › Despatch advice › Line reference | 0..1 | XF | FI |
 
 ## `invoice.lines.receivingAdvice` - DocumentReference (BG-X-82)
 
@@ -1563,7 +1651,7 @@ More gross prices - an old or a new one (typeCode AAL, AAK) beside the one appli
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `amount` | Price | BT-148 | Line › Gross price | 1..1 | BEXRPF | CRPF |
+| `amount` | Price | BT-148 | Line › Gross price | 1..1 | BEXRPF | CRPFI |
 | `baseQuantity` | Quantity | BT-149-1 | Line › Gross price base quantity | 0..1 | BEXRPF |  |
 | `baseUnit` | Code | BT-150-1 | Line › Gross price base quantity unit | 0..1 | BEXRPF |  |
 | `typeCode` | Code | BT-X-617 | Line › Gross price type | 0..1 | X* |  |
@@ -1575,7 +1663,7 @@ More gross prices - an old or a new one (typeCode AAL, AAK) beside the one appli
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `amount` | Price | BT-147 | Line › Price discount | 1..1 | BEXRPF | CRPF |
+| `amount` | Price | BT-147 | Line › Price discount | 1..1 | BEXRPF | CRPFI |
 | `baseAmount` | Price | BT-X-35 | Line › Price discount base amount | 0..1 | X |  |
 | `percentage` | Percentage | BT-X-34 | Line › Price discount percentage | 0..1 | X |  |
 | `reason` | Text | BT-X-36 | Line › Price discount reason | 0..1 | XF | F |
@@ -1600,9 +1688,9 @@ More net prices - an old or a new one (typeCode AAL, AAK) beside the one applied
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `amount` | Price | BT-146 | Line › Net price | 1..1 | BEXRPF | CRPF |
-| `baseQuantity` | Quantity | BT-149 | Line › Price base quantity | 0..1 | BEXRPF | CRPF |
-| `baseUnit` | Code | BT-150 | Line › Price base quantity unit | 0..1 | BEXRPF | CRPF |
+| `amount` | Price | BT-146 | Line › Net price | 1..1 | BEXRPF | CRPFI |
+| `baseQuantity` | Quantity | BT-149 | Line › Price base quantity | 0..1 | BEXRPF | CRPFI |
+| `baseUnit` | Code | BT-150 | Line › Price base quantity unit | 0..1 | BEXRPF | CRPFI |
 | `typeCode` | Code | BT-X-618 | Line › Net price type | 0..1 | X* |  |
 | `amountIncludingVat` | Price | BT-X-619 | Line › Net price including VAT | 0..1 | X* |  |
 | `includedTax` | Tax | BG-X-4 | Line › Included tax | 0..1 | X |  |
@@ -1628,6 +1716,16 @@ More preceding invoices of the line - the first is `precedingInvoice`.
 | `lineId` | Document number | BT-X-540 | Line › Preceding invoice › Line reference | 0..1 | XF | F |
 | `typeCode` | Code | BT-X-332 | Line › Preceding invoice › Type | 0..1 | XF | F |
 
+## `invoice.lines.additionalDespatchAdvices` - DocumentReference (BG-X-13)
+
+More despatch advices of the line (Peppol in Italy) - the first is `despatchAdvice`.
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `number` | Document number | BT-X-86 | Line › Despatch advice › Reference | 0..1 | XF | FI |
+| `date` | Date | BT-X-88 | Line › Despatch advice › Date | 1..1 | XF | FI |
+| `lineId` | Document number | BT-X-87 | Line › Despatch advice › Line reference | 0..1 | XF | FI |
+
 ## `invoice.thirdPartyPayments` - ThirdPartyPayment (BG-DEX-09, BG-34)
 
 XRechnung extension (UBL, with a type) and EXTENDED (CII); the amount counts towards the amount due.
@@ -1644,7 +1742,7 @@ More tender or lot references (EXTENDED) - the first is `tender`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Document number | BT-17 | Tender or lot › Reference | 0..1 | EXRPF | CRPF |
+| `number` | Document number | BT-17 | Tender or lot › Reference | 0..1 | EXRPF | CRPFI |
 | `date` | Date | BT-X-556 | Tender or lot › Date | 1..1 | X |  |
 
 ## `invoice.additionalInvoicedObjects` - DocumentReference (BT-18-00)
@@ -1653,9 +1751,9 @@ More invoiced object identifiers (EXTENDED) - the first is `invoicedObject`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `number` | Identifier | BT-18 | Invoiced object › Identifier | 0..1 | EXRPF | CRPF |
+| `number` | Identifier | BT-18 | Invoiced object › Identifier | 0..1 | EXRPF | CRPFI |
 | `date` | Date | BT-X-557 | Invoiced object › Date | 1..1 | X |  |
-| `scheme` | Text | BT-18-1 | Invoiced object › Scheme | 0..1 | EXRPF | CRPF |
+| `scheme` | Text | BT-18-1 | Invoiced object › Scheme | 0..1 | EXRPF | CRPFI |
 
 ## `invoice.additionalBuyerAccountingReferences` - AccountingReference (BT-19-00)
 
@@ -1663,7 +1761,7 @@ More buyer accounting references - the first are `buyerAccountingReference` and 
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `id` | Text | BT-19 | Buyer accounting reference | 1..1 | WBEXRPF | CRPF |
+| `id` | Text | BT-19 | Buyer accounting reference | 1..1 | WBEXRPF | CRPFI |
 | `typeCode` | Code | BT-X-290 | Accounting reference type | 0..1 | X |  |
 
 ## `invoice.earlyPaymentDiscount` - PaymentCondition (BG-X-44)
@@ -1675,7 +1773,8 @@ More buyer accounting references - the first are `buyerAccountingReference` and 
 | `periodUnit` | Code | BT-X-284 | Payment discount › Period unit | 0..1 | X |  |
 | `baseAmount` | Amount | BT-X-285 | Payment discount › Base amount | 0..1 | X |  |
 | `percentage` | Percentage | BT-X-286 | Payment discount › Percentage | 0..1 | X |  |
-| `amount` | Amount | BT-X-287 | Payment discount › Amount | 0..1 | X |  |
+| `amount` | Amount | BT-X-287 | Payment discount › Amount | 0..1 | X | I |
+| `endDate` | Date | IT-2.4.2.18 | Payment discount › End date (DettaglioPagamento › DataLimitePagamentoAnticipato) | 0..1 |  | I |
 
 ## `invoice.latePaymentPenalty` - PaymentCondition (BG-X-43)
 
@@ -1686,7 +1785,8 @@ More buyer accounting references - the first are `buyerAccountingReference` and 
 | `periodUnit` | Code | BT-X-278 | Payment penalty › Period unit | 0..1 | X |  |
 | `baseAmount` | Amount | BT-X-279 | Payment penalty › Base amount | 0..1 | X |  |
 | `percentage` | Percentage | BT-X-280 | Payment penalty › Percentage | 0..1 | X |  |
-| `amount` | Amount | BT-X-281 | Payment penalty › Amount | 0..1 | X |  |
+| `amount` | Amount | BT-X-281 | Payment penalty › Amount | 0..1 | X | I |
+| `startDate` | Date | IT-2.4.2.20 | Payment penalty › Start date (DettaglioPagamento › DataDecorrenzaPenale) | 0..1 |  | I |
 
 ## `invoice.paymentTermsPayee` - Party (BG-X-77)
 
@@ -1761,12 +1861,12 @@ More payment terms (instalments) - the first are `dueDate`, `paymentTerms`, `dir
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `description` | Text | BT-20 | Payment terms | 0..1 | WBEXRPF | CRPF |
-| `dueDate` | Date | BT-9 | Payment due date | 1..1 | WBEXRPF | CRPF |
-| `mandateReference` | Identifier | BT-89 | Direct debit › Mandate reference | 0..1 | WBEXRPF | CRPF |
+| `description` | Text | BT-20 | Payment terms | 0..1 | WBEXRPF | CRPFI |
+| `dueDate` | Date | BT-9 | Payment due date | 1..1 | WBEXRPF | CRPFI |
+| `mandateReference` | Identifier | BT-89 | Direct debit › Mandate reference | 0..1 | WBEXRPF | CRPFI |
 | `partialPaymentAmount` | Amount | BT-X-275 | Partial payment amount | 0..1 | X |  |
-| `earlyPaymentDiscount` | PaymentCondition | BG-X-44 | Payment discount | 0..1 | X |  |
-| `latePaymentPenalty` | PaymentCondition | BG-X-43 | Payment penalty | 0..1 | X |  |
+| `earlyPaymentDiscount` | PaymentCondition | BG-X-44 | Payment discount | 0..1 | X | I |
+| `latePaymentPenalty` | PaymentCondition | BG-X-43 | Payment penalty | 0..1 | X | I |
 | `payee` | Party | BG-X-77 | Payee for multiple payments | 0..1 | X |  |
 
 ## `invoice.additionalPaymentTerms.earlyPaymentDiscount` - PaymentCondition (BG-X-44)
@@ -1778,7 +1878,8 @@ More payment terms (instalments) - the first are `dueDate`, `paymentTerms`, `dir
 | `periodUnit` | Code | BT-X-284 | Payment discount › Period unit | 0..1 | X |  |
 | `baseAmount` | Amount | BT-X-285 | Payment discount › Base amount | 0..1 | X |  |
 | `percentage` | Percentage | BT-X-286 | Payment discount › Percentage | 0..1 | X |  |
-| `amount` | Amount | BT-X-287 | Payment discount › Amount | 0..1 | X |  |
+| `amount` | Amount | BT-X-287 | Payment discount › Amount | 0..1 | X | I |
+| `endDate` | Date | IT-2.4.2.18 | Payment discount › End date (DettaglioPagamento › DataLimitePagamentoAnticipato) | 0..1 |  | I |
 
 ## `invoice.additionalPaymentTerms.latePaymentPenalty` - PaymentCondition (BG-X-43)
 
@@ -1789,7 +1890,8 @@ More payment terms (instalments) - the first are `dueDate`, `paymentTerms`, `dir
 | `periodUnit` | Code | BT-X-278 | Payment penalty › Period unit | 0..1 | X |  |
 | `baseAmount` | Amount | BT-X-279 | Payment penalty › Base amount | 0..1 | X |  |
 | `percentage` | Percentage | BT-X-280 | Payment penalty › Percentage | 0..1 | X |  |
-| `amount` | Amount | BT-X-281 | Payment penalty › Amount | 0..1 | X |  |
+| `amount` | Amount | BT-X-281 | Payment penalty › Amount | 0..1 | X | I |
+| `startDate` | Date | IT-2.4.2.20 | Payment penalty › Start date (DettaglioPagamento › DataDecorrenzaPenale) | 0..1 |  | I |
 
 ## `invoice.additionalPaymentTerms.payee` - Party (BG-X-77)
 
@@ -1862,13 +1964,13 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-X-362 | Buyer tax representative › Name | 0..1 | X |  |
+| `name` | Text | BT-X-362 | Buyer tax representative › Name | 0..1 | X | I |
 | `tradingName` | Text | BT-X-363 | Buyer tax representative › Trading name | 0..1 | X |  |
 | `identifiers[].value` | Identifier | BT-X-364, BT-X-365 | Buyer tax representative › Identifier | 0..1 / 0..n | X |  |
 | `identifiers[].scheme` | Text | BT-X-365-0 | Buyer tax representative › Identifier › Scheme | 0..1 | X |  |
 | `legalRegistrationId.value` | Identifier | BT-X-366 | Buyer tax representative › Legal registration identifier | 0..1 | X |  |
 | `legalRegistrationId.scheme` | Text | BT-X-366-0 | Buyer tax representative › Legal registration identifier › Scheme | 0..1 | X |  |
-| `vatId` | Identifier | BT-X-367 | Buyer tax representative › VAT identifier | 1..1 | X |  |
+| `vatId` | Identifier | BT-X-367 | Buyer tax representative › VAT identifier | 1..1 | X | I |
 | `electronicAddress.value` | Identifier | BT-X-368 | Buyer tax representative › Electronic address | 0..1 | X |  |
 | `electronicAddress.scheme` | Text | BT-X-368-0 | Buyer tax representative › Electronic address › Scheme | 0..1 | X |  |
 | `address` | Address | BG-X-56 | Buyer tax representative › Address | 0..1 | X |  |
@@ -1876,6 +1978,7 @@ More contacts (EXTENDED) - the first is `contact`.
 | `additionalContacts[]` | Contact[] | BG-X-55 | Buyer tax representative › Contact | 0..n | X |  |
 | `roleCode` | Code | BT-X-546 | Buyer tax representative › Role | 0..1 | X |  |
 | `legalAddress` | Address | BG-X-57 | Buyer tax representative › Legal address | 0..1 | X |  |
+| `person` | Person |  |  |  |  | I |
 
 ## `invoice.buyerTaxRepresentative.address` - Address (BG-X-56)
 
@@ -1924,6 +2027,13 @@ More contacts (EXTENDED) - the first is `contact`.
 | `city` | Text | BT-X-386 | Buyer tax representative › Legal address › City | 0..1 | X |  |
 | `subdivision` | Text | BT-X-388 | Buyer tax representative › Legal address › Country subdivision | 0..1 | X |  |
 | `country` | Code | BT-X-387 | Buyer tax representative › Legal address › Country | 1..1 | X |  |
+
+## `invoice.buyerTaxRepresentative.person` - Person
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `firstName` | Text | IT-1.4.4.3 | Buyer tax representative › Natural person › First name (CessionarioCommittente › RappresentanteFiscale › Nome) | 0..1 |  | I |
+| `familyName` | Text | IT-1.4.4.4 | Buyer tax representative › Natural person › Family name (CessionarioCommittente › RappresentanteFiscale › Cognome) | 0..1 |  | I |
 
 ## `invoice.salesAgent` - Party (BG-X-49)
 
@@ -2130,13 +2240,13 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `name` | Text | BT-X-207 | Invoicer › Name | 0..1 | XF | F |
+| `name` | Text | BT-X-207, IT-1.5.1.3.1 | Invoicer › Name / Invoicer › Name (TerzoIntermediarioOSoggettoEmittente › Denominazione) | 0..1 | XF | FI |
 | `tradingName` | Text | BT-X-209 | Invoicer › Trading name | 0..1 | XF | F |
-| `identifiers[].value` | Identifier | BT-X-205, BT-X-206 | Invoicer › Identifier | 0..1 / 0..n | XF | F |
-| `identifiers[].scheme` | Text | BT-X-206-0 | Invoicer › Identifier › Scheme | 0..1 | XF | F |
+| `identifiers[].value` | Identifier | BT-X-205, BT-X-206 | Invoicer › Identifier | 0..1 / 0..n | XF | FI |
+| `identifiers[].scheme` | Text | BT-X-206-0 | Invoicer › Identifier › Scheme | 0..1 | XF | FI |
 | `legalRegistrationId.value` | Identifier | BT-X-208 | Invoicer › Legal registration identifier | 0..1 | XF | F |
 | `legalRegistrationId.scheme` | Text | BT-X-208-0 | Invoicer › Legal registration identifier › Scheme | 0..1 | XF | F |
-| `vatId` | Identifier | BT-X-223 | Invoicer › VAT identifier | 1..1 | XF | F |
+| `vatId` | Identifier | BT-X-223 | Invoicer › VAT identifier | 1..1 | XF | FI |
 | `electronicAddress.value` | Identifier | BT-X-222 | Invoicer › Electronic address | 0..1 | XF | F |
 | `electronicAddress.scheme` | Text | BT-X-222-0 | Invoicer › Electronic address › Scheme | 0..1 | XF | F |
 | `address` | Address | BG-X-35 | Invoicer › Address | 0..1 | XF | F |
@@ -2144,6 +2254,7 @@ More contacts (EXTENDED) - the first is `contact`.
 | `additionalContacts[]` | Contact[] | BG-X-34 | Invoicer › Contact | 0..n | XF |  |
 | `roleCode` | Code | BT-X-553 | Invoicer › Role | 0..1 | XF | F |
 | `legalAddress` | Address | BG-X-70 | Invoicer › Legal address | 0..1 | X |  |
+| `person` | Person |  |  |  |  | I |
 
 ## `invoice.invoicer.address` - Address (BG-X-35)
 
@@ -2192,6 +2303,13 @@ More contacts (EXTENDED) - the first is `contact`.
 | `city` | Text | BT-X-458 | Invoicer › Legal address › City | 0..1 | X |  |
 | `subdivision` | Text | BT-X-460 | Invoicer › Legal address › Country subdivision | 0..1 | X |  |
 | `country` | Code | BT-X-459 | Invoicer › Legal address › Country | 1..1 | X |  |
+
+## `invoice.invoicer.person` - Person
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `firstName` | Text | IT-1.5.1.3.2 | Invoicer › Natural person › First name (TerzoIntermediarioOSoggettoEmittente › Nome) | 0..1 |  | I |
+| `familyName` | Text | IT-1.5.1.3.3 | Invoicer › Natural person › Family name (TerzoIntermediarioOSoggettoEmittente › Cognome) | 0..1 |  | I |
 
 ## `invoice.invoicee` - Party (BG-X-36)
 
@@ -2345,7 +2463,7 @@ More contacts (EXTENDED) - the first is `contact`.
 
 | Property | Value | ID | Name | Occurs | Profiles | UBL |
 |---|---|---|---|---|---|---|
-| `code` | Code | BT-X-145 | Delivery terms › Code | 1..1 | XF | F |
+| `code` | Code | BT-X-145 | Delivery terms › Code | 1..1 | XF | FI |
 | `locationCountry` | Code | BT-X-563 | Delivery terms › Location country | 0..1 | X |  |
 | `locationName` | Text | BT-X-564 | Delivery terms › Location name | 0..1 | XF | F |
 
@@ -2402,4 +2520,40 @@ More contacts (EXTENDED) - the first is `contact`.
 | `number` | Document number | BT-X-558 | Advance payment › Preceding invoice › Reference | 0..1 | X |  |
 | `date` | Date | BT-X-560 | Advance payment › Preceding invoice › Date | 1..1 | X |  |
 | `typeCode` | Code | BT-X-559 | Advance payment › Preceding invoice › Type | 0..1 | X |  |
+
+## `invoice.withholdingTaxes` - WithholdingTax (IT-2.1.1.5)
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `typeCode` | Code | IT-2.1.1.5.1 | Withholding tax › Type (DatiRitenuta › TipoRitenuta) | 0..1 |  | I |
+| `rate` | Percentage | IT-2.1.1.5.3 | Withholding tax › Rate (DatiRitenuta › AliquotaRitenuta) | 0..1 |  | I |
+| `taxableAmount` | Amount | IT-2.1.1.5-1 | Withholding tax › Taxable amount (WithholdingTaxTotal › TaxSubtotal › TaxableAmount (UBL)) | 0..1 |  | I |
+| `amount` | Amount | IT-2.1.1.5.2 | Withholding tax › Amount (DatiRitenuta › ImportoRitenuta) | 0..1 |  | I |
+| `paymentReasonCode` | Code | IT-2.1.1.5.4 | Withholding tax › Payment reason code (DatiRitenuta › CausalePagamento) | 0..1 |  | I |
+
+## `invoice.grossTotalAllowances` - AllowanceCharge (IT-2.1.1.8-SC)
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `amount` | Amount | IT-2.1.1.8.3-SC | Allowance on the total › Amount (DatiGeneraliDocumento › ScontoMaggiorazione › Importo (SC)) | 0..1 |  | I |
+| `percentage` | Number | IT-2.1.1.8.2-SC | Allowance on the total › Percentage (DatiGeneraliDocumento › ScontoMaggiorazione › Percentuale (SC)) | 0..1 |  | I |
+
+## `invoice.grossTotalCharges` - AllowanceCharge (IT-2.1.1.8-MG)
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `amount` | Amount | IT-2.1.1.8.3-MG | Charge on the total › Amount (DatiGeneraliDocumento › ScontoMaggiorazione › Importo (MG)) | 0..1 |  | I |
+| `percentage` | Number | IT-2.1.1.8.2-MG | Charge on the total › Percentage (DatiGeneraliDocumento › ScontoMaggiorazione › Percentuale (MG)) | 0..1 |  | I |
+
+## `invoice.mainInvoice` - Attachment (IT-2.1.10)
+
+| Property | Value | ID | Name | Occurs | Profiles | UBL |
+|---|---|---|---|---|---|---|
+| `id` | Identifier | IT-2.1.10.1 | Main invoice › Number (FatturaPrincipale › NumeroFatturaPrincipale) | 0..1 |  | I |
+| `description` | Text | IT-2.1.10-1 | Main invoice › Description (FatturaPrincipale › DocumentDescription (UBL)) | 0..1 |  | I |
+| `url` | Identifier | IT-2.1.10-3 | Main invoice › External location (FatturaPrincipale › ExternalReference › URI (UBL)) | 0..1 |  | I |
+| `base64` | BinaryObject | IT-2.1.10-2 | Main invoice › Content (FatturaPrincipale › EmbeddedDocumentBinaryObject (UBL)) | 0..1 |  | I |
+| `mimeCode` | Code | IT-2.1.10-2-1 | FatturaPrincipale › EmbeddedDocumentBinaryObject › mimeCode (UBL) | 0..1 |  | I |
+| `filename` | Code | IT-2.1.10-2-2 | FatturaPrincipale › EmbeddedDocumentBinaryObject › filename (UBL) | 0..1 |  | I |
+| `date` | Date | IT-2.1.10.2 | Main invoice › Date (FatturaPrincipale › DataFatturaPrincipale) | 0..1 |  | I |
 

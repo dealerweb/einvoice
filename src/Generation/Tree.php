@@ -24,7 +24,7 @@ use InvalidArgumentException;
  *
  * @internal
  *
- * @phpstan-type TreeNode array{parent: string|null, name: string, path: string, type?: string, max: int, maxima?: array<string, int>, occurs?: array<string, int>, min?: int, minima?: array<string, int>, profiles: list<string>, fixed?: string, default?: string, defaultIn?: list<string>, currency?: string, global?: string, proprietary?: string, order: int, required?: array<string, list<string>>, field?: string, codes?: array<string, string>, codec?: string, codecIn?: list<string>, virtual?: bool, takes?: list<string>}
+ * @phpstan-type TreeNode array{parent: string|null, name: string, path: string, type?: string, max: int, maxima?: array<string, int>, occurs?: array<string, int>, min?: int, minima?: array<string, int>, profiles: list<string>, fixed?: string, default?: string, defaultIn?: list<string>, currency?: string, global?: string, proprietary?: string, order: int, required?: array<string, list<string>>, field?: string, codes?: array<string, string>, codec?: string, codecIn?: list<string>, virtual?: bool, takes?: list<string>, linked?: string}
  * @phpstan-type TreeData array{source: array<string, string>, namespaces: array<string, string>, release?: string, nodes: array<string, TreeNode>, children: array<string, list<string>>, root?: array{name: string, namespace: string}, declare?: list<string>, recursion?: array{node: string, depth: int}}
  */
 final class Tree
@@ -213,6 +213,36 @@ final class Tree
     public function field(string $id): string
     {
         return $this->node($id)['field'] ?? $id;
+    }
+
+    /**
+     * The UBL extension at or above a node that holds a value of an item of a list elsewhere in the document, with the
+     * element of the items: AgID's withholding type (urn:fdc:agid.gov.it:fatturapa:TipoRitenuta::2) of one of the
+     * withholdings (cac:TaxSubtotal) - the fixed URI carries the number of the item ("{n}", "{::n}"). Null for a node
+     * without.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public function linkedAbove(string $id): ?array
+    {
+        for ($current = $id; $current !== null; $current = $this->node($current)['parent']) {
+            $linked = $this->node($current)['linked'] ?? null;
+            if ($linked !== null) {
+                return [$current, $linked];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The elements of the items the UBL extensions of linkedAbove() hold values of.
+     *
+     * @return list<string>
+     */
+    public function linkedItems(): array
+    {
+        return array_values(array_unique(array_filter(array_column($this->data['nodes'], 'linked'))));
     }
 
     /**

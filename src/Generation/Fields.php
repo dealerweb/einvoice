@@ -29,6 +29,8 @@ use InvalidArgumentException;
  *    that repeats (BT-17 in one AdditionalReferencedDocument each). A group given as an array is a new instance if it
  *    repeats (an invoice line), the one instance otherwise. A list of one value is that value; null, '' and [] are no
  *    value, also in a list.
+ *  - A value an extension of UBL holds for an item of a list elsewhere (Tree::linkedAbove(): AgID's withholding type
+ *    of a withholding) is given in that item and goes into the instance of the extension with the item's number.
  *  - An element with attributes is given as ['value' => ..., '<attribute id>' => ...] - or with the attributes next
  *    to it (BT-34 and BT-34-1; BT-29 and BT-29-1).
  *  - Values: dates as YYYY-MM-DD, DateTimeInterface or YYYYMMDD of a day that exists (written as the syntax writes a
@@ -57,7 +59,7 @@ final class Fields
     private const NO_XML_CHARACTER = '/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u';
 
     /** The data types of the numbers of the trees - of the field list (CII) and of the schema (UBL): xs:decimal. */
-    private const NUMBERS = ['Amount', 'Unit Price Amount', 'Quantity', 'Percentage', 'Rate', 'Numeric', 'Percent'];
+    private const NUMBERS = ['Amount', 'Unit Price Amount', 'Quantity', 'Percentage', 'Rate', 'Numeric', 'Percent', 'Measure'];
 
     /** A decimal as XML Schema writes it (xs:decimal) - blanks around it are allowed there as well. */
     private const DECIMAL = '/^\s*[+-]?(\d+(\.\d*)?|\.\d+)\s*$/D';
@@ -389,6 +391,12 @@ final class Fields
             }
             foreach ($many ? $value : [$value] as $item) {
                 $id = $this->resolve($key, $item);
+                $linked = $this->tree->linkedAbove($id);
+                if ($linked !== null) {
+                    $this->placeLinked($contexts, $linked, $id, $item);
+
+                    continue;
+                }
                 $target = $this->target($contexts, $id);
                 $job = [$contexts, $target, $id, $item, $many];
                 if ((! $many || $this->repeats($id)) && $this->attaches($contexts[$target][1], $id)) {
@@ -632,6 +640,68 @@ final class Fields
         // The groups given around it stay: a field of it may belong into one of them (the debited account BT-91 of a
         // direct debit into the payment means it was given in).
         $this->place([...$contexts, [$parent, $id, $holder]], $item);
+    }
+
+    /**
+     * Places a value an extension of UBL holds for an item of a list elsewhere (Tree::linkedAbove()): into the instance
+     * of the extension with the number of that item, which has to be one of the given groups - AgID's withholding type
+     * (urn:fdc:agid.gov.it:fatturapa:TipoRitenuta::2) of the second withholding.
+     *
+     * @param non-empty-list<array{0: Node, 1: string|null, 2: Node|null}> $contexts
+     * @param array{0: string, 1: string} $linked the extension and the element of the items
+     */
+    private function placeLinked(array $contexts, array $linked, string $id, mixed $item): void
+    {
+        [$extension, $element] = $linked;
+        $number = null;
+        foreach (array_reverse($contexts) as [$node, $contextId, $holder]) {
+            if ($contextId !== $element || $holder === null) {
+                continue;
+            }
+            $number = 0;
+            foreach ($holder->children as $sibling) {
+                if ($sibling->id === $element) {
+                    $number++;
+                }
+                if ($sibling === $node) {
+                    break;
+                }
+            }
+            break;
+        }
+        if ($number === null) {
+            throw new InvalidArgumentException("$id belongs to one $element: give it in that $element.");
+        }
+
+        $parent = $contexts[0][0];
+        $holder = $parent;
+        foreach ($this->chain(null, $id) as $nodeId) {
+            $holder = $parent;
+            if ($nodeId !== $extension) {
+                $parent = self::shared($parent, $nodeId, $id);
+                continue;
+            }
+            $instance = null;
+            foreach ($parent->children as $child) {
+                if ($child->id === $extension && $child->number === $number) {
+                    $instance = $child;
+                }
+            }
+            if ($instance === null) {
+                $instance = self::append($parent, $extension, $id);
+                $instance->number = $number;
+            }
+            $parent = $instance;
+        }
+        if ($this->tree->isLeaf($id) && ! isset($this->tree->node($id)['codec'])) {
+            $this->setValue($parent, $id, $item);
+
+            return;
+        }
+        if (! is_array($item) || array_is_list($item)) {
+            throw new InvalidArgumentException("$id is a group: give its fields as an array.");
+        }
+        $this->place([$contexts[0], [$parent, $id, $holder]], $item);
     }
 
     /**

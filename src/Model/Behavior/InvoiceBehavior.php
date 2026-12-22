@@ -20,6 +20,7 @@ use Dealerweb\EInvoice\Pdf\Parser;
 use Dealerweb\EInvoice\Pdf\TextReader;
 use Dealerweb\EInvoice\Profile;
 use Dealerweb\EInvoice\Rules;
+use Dealerweb\EInvoice\SignedFile;
 use Dealerweb\EInvoice\Summary;
 use Dealerweb\EInvoice\Syntax;
 use Dealerweb\EInvoice\Xml;
@@ -45,17 +46,22 @@ trait InvoiceBehavior
 
     /**
      * An invoice read from its XML: UBL Invoice, UBL CreditNote or CII - XRechnung, ZUGFeRD / Factur-X, Peppol BIS,
-     * EN 16931. What the model has no place for is named by unread(). A ZUGFeRD / Factur-X PDF given here is read as
-     * fromPdf() reads it.
+     * EN 16931 -, or an ordinary invoice of FatturaPA, as far as AgID's syntax for Peppol in Italy reaches. What the
+     * model has no place for is named by unread(). A ZUGFeRD / Factur-X PDF given here is read as fromPdf() reads it,
+     * a signed file (CAdES, .p7m) by the XML it carries - its signature is not checked.
      *
-     * @throws InvalidXml the document is empty or not well-formed XML
-     * @throws UnsupportedDocument the XML is no invoice in a supported syntax (an order, ZUGFeRD 1.0) or declares a
-     *                             DOCTYPE
+     * @throws InvalidXml the document is empty or not well-formed XML, a signed file is damaged
+     * @throws UnsupportedDocument the XML is no invoice in a supported syntax (an order, ZUGFeRD 1.0, a simplified
+     *                             invoice of FatturaPA) or declares a DOCTYPE
      * @throws InvalidPdf a PDF that is damaged beyond repair or encrypted
      */
     public static function fromXml(string $xml): Invoice
     {
-        return HybridPdf::isPdf($xml) ? self::fromPdf($xml) : self::read($xml);
+        return match (true) {
+            HybridPdf::isPdf($xml) => self::fromPdf($xml),
+            SignedFile::isSigned($xml) => self::read(SignedFile::content($xml)),
+            default => self::read($xml),
+        };
     }
 
     /**
@@ -170,7 +176,7 @@ trait InvoiceBehavior
      * in CII - the syntax such a PDF holds; a profile of ZUGFeRD / Factur-X, EN 16931 or XRechnung (Peppol BIS,
      * CIUS-RO, NLCIUS and EXTENDED-CTC-FR have no PDF).
      *
-     * @param string $language de, en, fr, nl, hr or ro - of the rendered invoice
+     * @param string $language de, en, fr, nl, hr, ro or it - of the rendered invoice
      * @param string|null $pdf your own PDF of the invoice to carry the XML instead of the rendered one; it has to meet
      *                         PDF/A-3 itself (fonts embedded, no JavaScript)
      * @param bool $frenchRules check with the French rules BR-FR as well, as toXml()

@@ -14,9 +14,10 @@ use InvalidArgumentException;
  * What the specification fixes is added where it is missing - the ChargeIndicator of an allowance or charge, the
  * schemeID of a tax registration, the TypeCode of an additional document, the format of a date, the currency of an
  * amount, in UBL of EXTENDED-CTC-FR the number of the invoice itself in the billing reference that names the parent line
- * of a line -, and so are the containers the profile's schema requires although they may be empty
- * (ram:ApplicableHeaderTradeDelivery). A value of several fields (the note of UBL with its subject code) is written as
- * the one text of its element.
+ * of a line, in UBL the URI of an extension, with the number of the item of a list it holds a value of where it does
+ * (AgID: "urn:fdc:agid.gov.it:fatturapa:TipoRitenuta::2") -, and so are the containers the profile's schema requires
+ * although they may be empty (ram:ApplicableHeaderTradeDelivery). A value of several fields (the note of UBL with its
+ * subject code) is written as the one text of its element.
  *
  * A node has to be a child of the node it is given in and belong to the profile; a node that may occur once must not be
  * given twice, nor an element that several nodes share more often than its schema allows (the reason code of a charge
@@ -65,7 +66,8 @@ final class TreeWriter
         $this->document->formatOutput = true;
         $root = $this->tree->root();
         $element = $this->document->createElementNS($root['namespace'], $root['name']);
-        foreach ($this->tree->declared() as $prefix) {
+        // The prefixes of the syntax, and the one of UBL's extensions where an extension is written.
+        foreach ([...$this->tree->declared(), ...$this->used($nodes)] as $prefix) {
             $element->setAttributeNS('http://www.w3.org/2000/xmlns/', "xmlns:$prefix", $this->tree->namespace($prefix));
         }
         $this->document->appendChild($element);
@@ -82,8 +84,9 @@ final class TreeWriter
      * Writes the given children of an element, adds the implied ones and puts them in the order of the schema.
      *
      * @param list<Node> $nodes
+     * @param int|null $number the number of the item of a list the element holds a value of (Node::$number)
      */
-    private function writeChildren(DOMElement $element, ?string $parent, array $nodes): void
+    private function writeChildren(DOMElement $element, ?string $parent, array $nodes, ?int $number = null): void
     {
         $counts = [];
         $shared = [];
@@ -112,7 +115,7 @@ final class TreeWriter
             }
         }
 
-        $nodes = [...$nodes, ...$this->implied($parent, $nodes)];
+        $nodes = [...$nodes, ...$this->implied($parent, $nodes, $number)];
 
         // Attributes first, then the elements in schema order; nodes at the same position keep their order.
         $positions = [];
@@ -144,7 +147,7 @@ final class TreeWriter
 
             $child = $this->document->createElementNS($this->tree->namespace(strstr($name, ':', true) ?: ''), $name);
             $element->appendChild($child);
-            $this->writeChildren($child, $node->id, $node->children);
+            $this->writeChildren($child, $node->id, $node->children, $node->number);
             if ($node->value !== null) {
                 $child->appendChild($this->document->createTextNode($node->value));
             }
@@ -160,9 +163,10 @@ final class TreeWriter
      * amount, required containers whose content is implied (ChargeIndicator), required containers that may be empty.
      *
      * @param list<Node> $given
+     * @param int|null $number the number of the item of a list the parent holds a value of, for a fixed value "{n}" or "{::n}"
      * @return list<Node>
      */
-    private function implied(?string $parent, array $given): array
+    private function implied(?string $parent, array $given, ?int $number): array
     {
         $present = [];
         foreach ($given as $node) {
@@ -185,6 +189,9 @@ final class TreeWriter
                 $value = $row['fixed'] ?? $row['default'];
                 if (preg_match('/^\{(B[GT]-[\w-]+)\}$/', $value, $reference) === 1) {
                     $value = $this->values[$reference[1]] ?? '';
+                } elseif (str_contains($value, '{n}') || str_contains($value, '{::n}')) {
+                    $number ?? throw new InvalidArgumentException("$parent is written without the number of the item it holds a value of.");
+                    $value = str_replace(['{::n}', '{n}'], ["::$number", (string) $number], $value);
                 }
                 $implied[] = new Node($id, $value);
             } elseif ($row['name'] === '@currencyID' && isset($parentRow['currency'], $this->currencies[$parentRow['currency']])) {
@@ -269,6 +276,28 @@ final class TreeWriter
         }
 
         return true;
+    }
+
+    /**
+     * The prefixes the nodes use beyond those the root element always declares: ext of an extension of UBL.
+     *
+     * @param list<Node> $nodes
+     * @return list<string>
+     */
+    private function used(array $nodes): array
+    {
+        $prefixes = [];
+        foreach ($nodes as $node) {
+            $name = $this->tree->node($node->id)['name'];
+            if (str_contains($name, ':') && ! str_starts_with($name, '@')) {
+                $prefixes[explode(':', $name)[0]] = true;
+            }
+            foreach ($this->used($node->children) as $prefix) {
+                $prefixes[$prefix] = true;
+            }
+        }
+
+        return array_values(array_diff(array_keys($prefixes), $this->tree->declared()));
     }
 
     /**

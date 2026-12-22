@@ -10,13 +10,13 @@ namespace Dealerweb\EInvoice\Model;
  * Used as:
  *  - invoice.seller.address (BG-5)
  *  - invoice.seller.legalAddress (BG-X-14)
+ *  - invoice.seller.permanentEstablishment (IT-1.2.3)
  *  - invoice.buyer.address (BG-8)
  *  - invoice.buyer.legalAddress (BG-X-15)
+ *  - invoice.buyer.permanentEstablishment (IT-1.4.3)
  *  - invoice.payee.address (BG-X-40)
  *  - invoice.payee.legalAddress (BG-X-72)
- *  - invoice.sellerTaxRepresentative.address (BG-12)
- *  - invoice.sellerTaxRepresentative.legalAddress (BG-X-59)
- *  - and 28 more (MODEL.md)
+ *  - and 30 more (MODEL.md)
  *
  * Generated from resources/model/mapping.php - do not edit.
  */

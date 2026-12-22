@@ -30,12 +30,12 @@ final readonly class Report
     ) {}
 
     /**
-     * No message is an error: the document meets its profile - KoSIT's "accept". Warnings and information do not
-     * count.
+     * No message is an error: the document meets its profile - KoSIT's "accept" -, FatturaPA its schema. Warnings and
+     * information do not count.
      */
     public function isValid(): bool
     {
-        return $this->profile !== null && $this->errors() === [];
+        return $this->scenario !== null && $this->errors() === [];
     }
 
     /**

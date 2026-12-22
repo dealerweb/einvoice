@@ -33,5 +33,7 @@ final class VatBreakdown extends Element
         public string|int|float|null $allowanceChargeBasisAmount = null,
         /** Taxable amount including VAT (BT-X-629) */
         public string|int|float|null $taxableAmountIncludingVat = null,
+        /** Rounding of the taxable amount (Peppol in Italy: Arrotondamento of the VAT summary of FatturaPA) (IT-2.2.2.4) */
+        public string|int|float|null $rounding = null,
     ) {}
 }

@@ -68,8 +68,17 @@ enum Profile: string
     case ExtendedCtcFr = 'EXTENDED-CTC-FR';
 
     /**
+     * Peppol BIS Billing 3.0 in Italy, UBL: the specification of AgID, the Peppol authority of Italy - Peppol BIS
+     * Billing 3.0 with the Italian CIUS and AgID's extension for FatturaPA (withholding tax, the document type of
+     * FatturaPA, the tax regime of the seller, transport data and more) -, checked as AgID's validation checks it:
+     * AgID's versions of the rules of EN 16931 and of Peppol, the Italian CIUS and the extension. Its identifier names
+     * a seller in Italy (#conformant#, the extension applies) or one elsewhere (#compliant#).
+     */
+    case PeppolIt = 'PEPPOL-IT';
+
+    /**
      * Readable name, e.g. "ZUGFeRD / Factur-X EXTENDED", "XRechnung", "EN 16931", "CIUS-RO (RO e-Factura)", "NLCIUS",
-     * "EXTENDED-CTC-FR (French e-invoicing reform)".
+     * "EXTENDED-CTC-FR (French e-invoicing reform)", "Peppol BIS Billing 3.0 Italy (AgID)".
      */
     public function label(): string
     {
@@ -80,6 +89,7 @@ enum Profile: string
             self::CiusRo => 'CIUS-RO (RO e-Factura)',
             self::NlCius => 'NLCIUS',
             self::ExtendedCtcFr => 'EXTENDED-CTC-FR (French e-invoicing reform)',
+            self::PeppolIt => 'Peppol BIS Billing 3.0 Italy (AgID)',
             self::En16931 => 'ZUGFeRD / Factur-X EN 16931',
             default => 'ZUGFeRD / Factur-X ' . $this->value,
         };
@@ -87,7 +97,9 @@ enum Profile: string
 
     /**
      * The specification identifier (BT-24) a document of this profile carries - for XRechnung the one of version 3.0,
-     * for CIUS-RO the one of version 1.0.1, the only one its rules (BR-RO-001) accept.
+     * for CIUS-RO the one of version 1.0.1, the only one its rules (BR-RO-001) accept, for Peppol in Italy the one of a
+     * seller outside Italy (the generator writes the one of a seller in Italy, "#conformant#", by the seller's
+     * country, where the invoice names no identifier of AgID).
      */
     public function identifier(): string
     {
@@ -102,6 +114,7 @@ enum Profile: string
             self::CiusRo => 'urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:CIUS-RO:1.0.1',
             self::NlCius => 'urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0',
             self::ExtendedCtcFr => 'urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr',
+            self::PeppolIt => 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0#compliant#urn:www.agid.gov.it:trns:fattura:3',
         };
     }
 
@@ -111,7 +124,7 @@ enum Profile: string
      */
     public function isFacturX(): bool
     {
-        return ! in_array($this, [self::XRechnung, self::Core, self::Peppol, self::CiusRo, self::NlCius, self::ExtendedCtcFr], true);
+        return ! in_array($this, [self::XRechnung, self::Core, self::Peppol, self::CiusRo, self::NlCius, self::ExtendedCtcFr, self::PeppolIt], true);
     }
 
     /**

@@ -104,7 +104,11 @@ final readonly class Scenario
      * identifier that begins with the one of NLCIUS - its rules check no more of it -, with the rules of the G-account
      * extension where it begins with the identifier of that; in CII (NLCIUS-CII) the two identifiers only, the ones
      * its rules apply to. A note with the subject code BAR adds no French rules to it either - the rules of NLCIUS have
-     * none -, only the option frenchRules does.
+     * none -, only the option frenchRules does. An invoice of Peppol in Italy - its identifier begins with one of the
+     * two of AgID, an extension of Peppol's - gets the rules AgID's validation applies, in UBL: its versions of the rules
+     * of CEN and of OpenPeppol, the Italian CIUS and the extension for FatturaPA, whichever release of Peppol is in
+     * force, and a note with the subject code BAR adds no French rules - AgID's validation has none; in CII those of
+     * Peppol with a note, AgID publishes no rules for CII. With Profile::Peppol given it gets the rules of Peppol.
      *
      * @param string $identifier the specification identifier as the document writes it, whitespace included
      * @param bool $hybrid the XML comes from a ZUGFeRD / Factur-X PDF
@@ -182,7 +186,11 @@ final readonly class Scenario
                 continue;
             }
             if (self::matches($document, $scenario)) {
-                return self::fromTable($scenario, $releases);
+                $selected = self::fromTable($scenario, $releases);
+
+                return $syntax === Syntax::Cii && $scenario['profile'] === Profile::Peppol->value && self::italian($identifier)
+                    ? $selected->withNotes(['The Italian rules of AgID are for UBL only - checked with the rules of Peppol BIS Billing 3.0.'])
+                    : $selected;
             }
         }
 
@@ -221,7 +229,7 @@ final readonly class Scenario
         if ($profile === Profile::Core) {
             return self::core($syntax);
         }
-        if ($profile === Profile::CiusRo && $syntax === Syntax::Cii) {
+        if (in_array($profile, [Profile::CiusRo, Profile::PeppolIt], true) && $syntax === Syntax::Cii) {
             return "The profile {$profile->label()} needs a UBL document, this one is CII.";
         }
         if ($profile === Profile::ExtendedCtcFr) {
@@ -231,8 +239,9 @@ final readonly class Scenario
                 : self::extendedCtcFr($syntax)->withNotes(['The specification identifier (BT-24) is not the one of EXTENDED-CTC-FR - checked with the rules of EXTENDED-CTC-FR as requested.']);
         }
 
-        // XRechnung, Peppol, CIUS-RO and NLCIUS: the scenario of the profile its identifier names, else the one for the
-        // root element that the profile's own identifier selects (not that of an extension of it)
+        // XRechnung, Peppol, Peppol in Italy, CIUS-RO and NLCIUS: the scenario of the profile its identifier names,
+        // else the one for the root element that the profile's own identifier selects (not that of an extension of
+        // it) - for Peppol its own rules, AgID's are those of Peppol in Italy
         $first = null;
         foreach (self::listed() as $scenario) {
             if ($scenario['profile'] !== $profile->value || $scenario['root'] !== self::name($document->documentElement)) {
@@ -354,12 +363,13 @@ final readonly class Scenario
 
     /**
      * Whether a note with the subject code BAR leaves out the French rules: in the scenarios of RO e-Factura and of
-     * NLCIUS (their profiles) - the validator of the Romanian ministry and the rules of the Nederlandse Peppol
-     * Autoriteit have none -, the option frenchRules adds them.
+     * NLCIUS (their profiles) and of Peppol in Italy (AgID's rule sets) - the validator of the Romanian ministry, the
+     * rules of the Nederlandse Peppol Autoriteit and AgID's validation have none -, the option frenchRules adds them.
      */
     private static function ignoresBar(self $scenario): bool
     {
-        return in_array($scenario->profile, [Profile::CiusRo, Profile::NlCius], true);
+        return in_array($scenario->profile, [Profile::CiusRo, Profile::NlCius], true)
+            || in_array($scenario->ruleSets, array_column(self::table()['italy']['scenarios'], 'rules'), true);
     }
 
     /**
@@ -440,6 +450,21 @@ final readonly class Scenario
         $version = isset($rules['versions']) ? $rules['versions'][$set] ?? '' : '';
 
         return new self(strtr($scenario['name'], ['{release}' => $release, '{version}' => $version]), Profile::from($scenario['profile']), $scenario['schema'], $ruleSets, $scenario['levels']);
+    }
+
+    /**
+     * Whether an identifier, as the document writes it, begins with one of the Italian identifiers of AgID - the
+     * validator checks such an invoice in UBL with the rules of AgID (Generator::check() as well).
+     */
+    public static function italian(string $identifier): bool
+    {
+        foreach (self::table()['italy']['identifiers'] as $italian) {
+            if (str_starts_with($identifier, $italian)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function partly(Specification $specification, string $checked, bool $french): string
@@ -532,18 +557,18 @@ final readonly class Scenario
     }
 
     /**
-     * The scenarios selected by the specification identifier: KoSIT's in their order, then those of Peppol, of RO
-     * e-Factura and of NLCIUS.
+     * The scenarios selected by the specification identifier: KoSIT's in their order, then those of Peppol in Italy -
+     * their identifiers begin with the one of Peppol -, of Peppol, of RO e-Factura and of NLCIUS.
      *
      * @return list<array<string, mixed>>
      */
     private static function listed(): array
     {
-        return [...self::table()['kosit'], ...self::table()['peppol']['scenarios'], ...self::table()['romania']['scenarios'], ...self::table()['netherlands']['scenarios']];
+        return [...self::table()['kosit'], ...self::table()['italy']['scenarios'], ...self::table()['peppol']['scenarios'], ...self::table()['romania']['scenarios'], ...self::table()['netherlands']['scenarios']];
     }
 
     /**
-     * @return array{kosit: list<array<string, mixed>>, peppol: array{releases: array<string, array{from: string, ubl: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}, ferd: array{releases: array<string, array{from: string, zugferd: string, profiles: array<string, array{schema: string, rules: list<string>}>}>}, france: array{version: string, facturx: string, ubl: string, cii: string, extended: array{ubl: string, cii: string}}, romania: array{version: string, scenarios: list<array<string, mixed>>}, netherlands: array{releases: array<string, array{from: string, versions: array{ubl: string, gaccount: string, cii: string}, ubl: list<string>, gaccount: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}}
+     * @return array{kosit: list<array<string, mixed>>, peppol: array{releases: array<string, array{from: string, ubl: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}, italy: array{version: string, identifiers: list<string>, scenarios: list<array<string, mixed>>}, ferd: array{releases: array<string, array{from: string, zugferd: string, profiles: array<string, array{schema: string, rules: list<string>}>}>}, france: array{version: string, facturx: string, ubl: string, cii: string, extended: array{ubl: string, cii: string}}, romania: array{version: string, scenarios: list<array<string, mixed>>}, netherlands: array{releases: array<string, array{from: string, versions: array{ubl: string, gaccount: string, cii: string}, ubl: list<string>, gaccount: list<string>, cii: list<string>}>, scenarios: list<array<string, mixed>>}}
      */
     private static function table(): array
     {

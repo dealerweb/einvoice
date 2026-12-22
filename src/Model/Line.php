@@ -56,6 +56,7 @@ final class Line extends Element
         'additionalGrossPrices' => GrossPrice::class,
         'additionalNetPrices' => NetPrice::class,
         'additionalPrecedingInvoices' => DocumentReference::class,
+        'additionalDespatchAdvices' => DocumentReference::class,
     ];
 
     /**
@@ -78,6 +79,7 @@ final class Line extends Element
      * @param list<GrossPrice> $additionalGrossPrices Further gross prices (EXTENDED): an old or a new one beside the one applied, which has no type - the first is grossPrice
      * @param list<NetPrice> $additionalNetPrices Further net prices (EXTENDED): an old or a new one beside the one applied, which has no type - the first is netPrice
      * @param list<DocumentReference> $additionalPrecedingInvoices Further preceding invoices of the line (EXTENDED) - the first is precedingInvoice
+     * @param list<DocumentReference> $additionalDespatchAdvices Further despatch advices of the line (Peppol in Italy) - the first is despatchAdvice
      */
     public function __construct(
         /** Identifier (BT-126) */
@@ -253,5 +255,6 @@ final class Line extends Element
         public array $additionalGrossPrices = [],
         public array $additionalNetPrices = [],
         public array $additionalPrecedingInvoices = [],
+        public array $additionalDespatchAdvices = [],
     ) {}
 }

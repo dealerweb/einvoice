@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Dealerweb\EInvoice\Generation;
 
+use Closure;
 use Dealerweb\EInvoice\Rules;
 use Dealerweb\EInvoice\Specification;
+use Dealerweb\EInvoice\Validation\Scenario;
 use DOMAttr;
 use DOMDocument;
 use DOMElement;
@@ -22,8 +24,9 @@ use InvalidArgumentException;
  * Elements with the same name in the same place are told apart like the workbook does: by the fixed values in their
  * subtree (ChargeIndicator of allowances and charges, schemeID of tax registrations, TypeCode of additional documents,
  * listID of a non-VAT tax code; in UBL of EXTENDED-CTC-FR the number of the invoice itself in the billing reference
- * that names the parent line of a line) or by the currency of an amount (VAT total in invoice or in accounting
- * currency - in UBL the currency of the amount in the VAT total).
+ * that names the parent line of a line; the URI of a UBL extension, with the number of the item of a list it holds a
+ * value of where it does) or by the currency of an amount (VAT total in invoice or in accounting currency - in UBL the
+ * currency of the amount in the VAT total).
  *
  * A text of several fields is read as its fields (the note of UBL with its subject code), where it holds them in some
  * profiles only as these in an invoice whose specification identifier names one of them (the subject code of a line
@@ -32,14 +35,16 @@ use InvalidArgumentException;
  * The places of UBL that Annex A of the French standard XP Z12-012 gives the fields of EXTENDED-CTC-FR are read in an
  * invoice that names that profile only: the annex gives these elements their meaning for it (the manufacturer party
  * of an item is the seller of a line there, a billing reference to the invoice itself names the parent line), in any
- * other invoice they stay unknown, as EN 16931 does not know them.
+ * other invoice they stay unknown, as EN 16931 does not know them. So are the places of AgID's extension for FatturaPA
+ * in an invoice with an identifier of AgID (Peppol in Italy): the agent party of the seller is its permanent
+ * establishment there, its sales agent in EXTENDED-CTC-FR.
  *
  * @internal
  */
 final class TreeReader
 {
     /** The profiles whose own places are read in a document that names the profile only. */
-    private const NAMED_ONLY = ['EXTENDED-CTC-FR'];
+    public const NAMED_ONLY = ['EXTENDED-CTC-FR', 'PEPPOL-IT'];
 
     /** @var list<string> */
     private array $unknown = [];
@@ -55,13 +60,21 @@ final class TreeReader
 
     private ?DOMXPath $xpath = null;
 
+    /** @var (Closure(DOMElement|DOMAttr, string, bool, int|null): void)|null */
+    private ?Closure $visit = null;
+
     public function __construct(private readonly Tree $tree) {}
 
     /**
+     * @param (Closure(DOMElement|DOMAttr, string, bool, int|null): void)|null $visit called with every element and
+     *                 attribute the tree knows: the id of its node, whether it has the fixed value of that node, and the
+     *                 number of the item of a list an extension of UBL holds a value of (Node::$number)
+     * @param string|null $profile the profile the document is read as, null: the one its identifier (BT-24) names
      * @return list<Node> the children of the root element
      */
-    public function read(DOMDocument $document): array
+    public function read(DOMDocument $document, ?Closure $visit = null, ?string $profile = null): array
     {
+        $this->visit = $visit;
         $root = $document->documentElement;
         $expected = $this->tree->root();
         $local = str_contains($expected['name'], ':') ? substr($expected['name'], strpos($expected['name'], ':') + 1) : $expected['name'];
@@ -82,9 +95,18 @@ final class TreeReader
                 $this->currencies[$id] = $value;
             }
         }
-        $this->profile = Specification::parse($this->value('BT-24'))->profile;
+        $this->profile = $profile ?? self::named($this->value('BT-24'));
 
         return $this->children($root, null, '/' . $root->nodeName);
+    }
+
+    /**
+     * The profile a specification identifier (BT-24) names - Peppol in Italy by an identifier of AgID
+     * (Scenario::italian()).
+     */
+    public static function named(string $identifier): ?string
+    {
+        return Scenario::italian($identifier) ? 'PEPPOL-IT' : Specification::parse($identifier)->profile;
     }
 
     /**
@@ -101,8 +123,8 @@ final class TreeReader
     }
 
     /**
-     * The profile the document read last names by its specification identifier (BT-24) - EXTENDED-CTC-FR, XRECHNUNG
-     * ..., null for none known.
+     * The profile the document read last names by its specification identifier (BT-24) - EXTENDED-CTC-FR, PEPPOL-IT
+     * (an identifier of AgID), XRECHNUNG ..., null for none known.
      */
     public function profile(): ?string
     {
@@ -135,6 +157,7 @@ final class TreeReader
                 }
                 continue;
             }
+            $this->visit?->__invoke($attribute, $child, $this->isFixed($child, $attribute->value), null);
             $nodes[] = new Node($child, $attribute->value);
         }
 
@@ -157,6 +180,8 @@ final class TreeReader
             }
 
             $node = new Node($child);
+            $node->number = $this->number($childElement, $child);
+            $this->visit?->__invoke($childElement, $child, $this->isFixed($child, $childElement->textContent), $node->number);
             $node->children = $this->children($childElement, $child, $childPath);
             if (! $this->hasElementChildren($childElement)) {
                 $codec = $this->tree->node($child)['codec'] ?? null;
@@ -272,8 +297,9 @@ final class TreeReader
      * "/ram:ID/@schemeID"; indicators compared as xs:boolean; "{BT-1}" is the value of that field of the document).
      *
      * @param array<string, string> $fixed
+     * @param int|null $number set to the number a fixed value "{n}" reads (matches())
      */
-    private function hasFixed(DOMElement $element, array $fixed): bool
+    private function hasFixed(DOMElement $element, array $fixed, ?int &$number = null): bool
     {
         foreach ($fixed as $path => $expected) {
             $current = $element;
@@ -297,15 +323,76 @@ final class TreeReader
                 $current = $next;
                 $actual = $current->textContent;
             }
-            if (preg_match('/^\{(B[GT]-[\w-]+)\}$/', $expected, $reference) === 1) {
-                $expected = $this->value($reference[1]);
-            }
-            if ($actual === null || self::normalize($actual) !== self::normalize($expected)) {
+            if ($actual === null || ! $this->matches($expected, $actual, $number)) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * Whether a value is the fixed one of the tree: the same (indicators compared as xs:boolean), for "{BT-1}" the value
+     * of that field of the document, for "{n}" with the number of the item of a list an extension holds a value of
+     * ("...:Arrotondamento::{n}") - "{::n}" is that number after "::", which the first item may leave out
+     * ("...:TipoRitenuta" is "...:TipoRitenuta::1").
+     *
+     * @param int|null $number set to the number of the item where the value has one
+     */
+    private function matches(string $expected, string $actual, ?int &$number = null): bool
+    {
+        if (preg_match('/^\{(B[GT]-[\w-]+)\}$/', $expected, $reference) === 1) {
+            $expected = $this->value($reference[1]);
+        }
+        if (! self::isNumbered($expected)) {
+            return self::normalize($actual) === self::normalize($expected);
+        }
+
+        $pattern = str_replace(['\{\:\:n\}', '\{n\}'], ['(?:\:\:([1-9][0-9]{0,8}))?', '([1-9][0-9]{0,8})'], preg_quote(self::normalize($expected), '/'));
+        if (preg_match("/^$pattern\\z/", self::normalize($actual), $match) !== 1) {
+            return false;
+        }
+        $number = (int) ($match[1] ?? 1);
+
+        return true;
+    }
+
+    /**
+     * Whether a fixed value of the tree holds the number of an item of a list.
+     */
+    private static function isNumbered(string $fixed): bool
+    {
+        return str_contains($fixed, '{n}') || str_contains($fixed, '{::n}');
+    }
+
+    /**
+     * Whether a value is the one the tree fixes for its node.
+     */
+    private function isFixed(string $id, string $value): bool
+    {
+        $fixed = $this->tree->node($id)['fixed'] ?? null;
+
+        return $fixed !== null && $this->matches($fixed, $value);
+    }
+
+    /**
+     * The number of the item of a list an element holds a value of (Tree::linkedAbove()), read from the fixed value of
+     * its node with "{n}" or "{::n}" ("urn:fdc:agid.gov.it:fatturapa:TipoRitenuta::2") - null for another node or a
+     * value without the number.
+     */
+    private function number(DOMElement $element, string $id): ?int
+    {
+        if (! isset($this->tree->node($id)['linked'])) {
+            return null;
+        }
+        foreach ($this->tree->fixedBelow($id) as $path => $expected) {
+            $number = null;
+            if (self::isNumbered($expected) && $this->hasFixed($element, [$path => $expected], $number)) {
+                return $number;
+            }
+        }
+
+        return null;
     }
 
     private static function normalize(string $value): string

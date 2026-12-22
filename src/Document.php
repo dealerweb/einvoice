@@ -9,6 +9,7 @@ use Dealerweb\EInvoice\Exception\UnsupportedDocument;
 use Dealerweb\EInvoice\Generation\Generator;
 use Dealerweb\EInvoice\Kosit\Transformer;
 use Dealerweb\EInvoice\Model\Attachment;
+use Dealerweb\EInvoice\Model\FatturaPaReader;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
@@ -28,6 +29,9 @@ final class Document
     /** Written from an invoice of the model (of()), not read from a document. */
     private bool $built = false;
 
+    /** The transmission format of FatturaPA (FPA12, FPR12) of the document the invoice was read from (of()). */
+    private ?string $fatturaPa = null;
+
     /**
      * @param list<UnmappedValue> $unmapped
      */
@@ -45,12 +49,20 @@ final class Document
      */
     public static function fromXml(string $xml): self
     {
+        return self::load($xml);
+    }
+
+    /**
+     * @param string|null $profile the profile whose own places of UBL the document has (Coverage), null: the one it names
+     */
+    private static function load(string $xml, ?string $profile = null): self
+    {
         $source = Xml::load($xml);
         $syntax = Syntax::detect($source);
         $transformer = new Transformer($syntax->program(), $source);
         $intermediate = $transformer->transform();
 
-        return new self($syntax, $intermediate, Coverage::unmapped($source, $intermediate, $transformer->consumed(), $transformer->index()));
+        return new self($syntax, $intermediate, Coverage::unmapped($source, $intermediate, $transformer->consumed(), $transformer->index(), $profile));
     }
 
     /**
@@ -70,12 +82,26 @@ final class Document
      * everything it holds, as delivered -, otherwise the invoice written as the model holds it (Generator::preview()).
      *
      * @throws InvalidArgumentException the invoice holds content no syntax has a place for together (the sub lines of
-     *                                  the XRechnung extension beside fields of ZUGFeRD / Factur-X EXTENDED)
+     *                                  the XRechnung extension beside fields of ZUGFeRD / Factur-X EXTENDED or of
+     *                                  AgID's extension for FatturaPA) - the message names what CII has no place
+     *                                  for
      */
     public static function of(Invoice $invoice): self
     {
         $source = $invoice->sourceXml();
-        $document = self::fromXml($source ?? Generator::preview($invoice));
+        $read = $source === null ? null : Xml::load($source);
+        if ($read !== null && FatturaPa::kind($read) !== null) {
+            // FatturaPA has no view of KoSIT: shown as the model holds it, with what the model has no field for
+            $reader = new FatturaPaReader();
+            $reader->read($read);
+            $preview = self::load(Generator::preview($invoice), Generator::PREVIEW_PLACES);
+            $document = new self($preview->syntax, $preview->intermediate, [...$preview->unmapped, ...$reader->unmapped()]);
+            $document->built = true;
+            $document->fatturaPa = trim((string) $read->documentElement?->getAttribute('versione')) ?: 'FatturaPA';
+
+            return $document;
+        }
+        $document = $source !== null ? self::load($source) : self::load(Generator::preview($invoice), Generator::PREVIEW_PLACES);
         $document->built = $source === null;
 
         return $document;
@@ -88,6 +114,15 @@ final class Document
     public function isBuilt(): bool
     {
         return $this->built;
+    }
+
+    /**
+     * The transmission format of FatturaPA (FPA12, FPR12) where the invoice was read from FatturaPA - its syntax is
+     * then that of the preview.
+     */
+    public function fatturaPa(): ?string
+    {
+        return $this->fatturaPa;
     }
 
     public function syntax(): Syntax

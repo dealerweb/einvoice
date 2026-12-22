@@ -7,10 +7,12 @@ namespace Dealerweb\EInvoice\Validation;
 use Dealerweb\EInvoice\Exception\InvalidPdf;
 use Dealerweb\EInvoice\Exception\InvalidXml;
 use Dealerweb\EInvoice\Exception\UnsupportedDocument;
+use Dealerweb\EInvoice\FatturaPa;
 use Dealerweb\EInvoice\Generation\HybridPdf;
 use Dealerweb\EInvoice\Pdf\Filter;
 use Dealerweb\EInvoice\Profile;
 use Dealerweb\EInvoice\Rules;
+use Dealerweb\EInvoice\SignedFile;
 use Dealerweb\EInvoice\Specification;
 use Dealerweb\EInvoice\Syntax;
 use Dealerweb\EInvoice\Validation\Schematron\Engine;
@@ -37,7 +39,9 @@ use RuntimeException;
  * rules of the Nederlandse Peppol Autoriteit with those of EN 16931 in its version - those of the release in effect on
  * the day of the check, or of the one asked for.
  *
- *  1. The XML: well-formed, no DOCTYPE, a UBL Invoice, UBL CreditNote or CII document.
+ *  1. The XML: well-formed, no DOCTYPE, a UBL Invoice, UBL CreditNote or CII document - or FatturaPA, the format of
+ *     the Italian SdI, which is no syntax of EN 16931 and is checked against its schema only (fatturaPa()). A signed
+ *     file (CAdES, .p7m) is checked by the XML it carries, not by its signature.
  *  2. The profile: as given, or from the specification identifier (BT-24) - see Scenario::select().
  *  3. The XML schema of the profile. If it finds errors, the rules are not applied (as in KoSIT's validator).
  *  4. The rule sets (Schematron) of the profile - for an invoice of the French e-invoicing reform followed by the
@@ -93,14 +97,23 @@ final class Validator
      *                                    invoices of its profiles against (schema and rules), e.g. "1.10.0" (ZUGFeRD
      *                                    2.6.0) to try a coming release before it applies - by default the one that
      *                                    applies on the day of the check (in the time zone of PHP)
+     * @param string|null $fatturaPaRelease the release of FatturaPA, by the version of the schema of the ordinary
+     *                                      invoice, to check FatturaPA against, e.g. "1.2.4" to try a coming release
+     *                                      before the SdI takes it - by default the one it takes on the day of the
+     *                                      check (in the time zone of PHP)
      *
      * @throws InvalidArgumentException a release the package does not have
      */
-    public function __construct(private readonly bool $frenchRules = false, private readonly ?string $peppolRelease = null, private readonly ?string $nlciusRelease = null, private readonly ?string $facturXRelease = null)
+    public function __construct(private readonly bool $frenchRules = false, private readonly ?string $peppolRelease = null, private readonly ?string $nlciusRelease = null, private readonly ?string $facturXRelease = null, private readonly ?string $fatturaPaRelease = null)
     {
         self::knownRelease(Scenario::PEPPOL, $peppolRelease, 'Peppol BIS Billing 3.0', 'mandatory');
         self::knownRelease(Scenario::NETHERLANDS, $nlciusRelease, 'the rules of NLCIUS', 'in effect');
         self::knownRelease(Scenario::FERD, $facturXRelease, 'ZUGFeRD / Factur-X', 'applying');
+        if ($fatturaPaRelease !== null && ! isset(FatturaPa::RELEASES[$fatturaPaRelease])) {
+            $known = array_map(static fn(string $name, array $data): string => "$name (taken from {$data['from']})", array_keys(FatturaPa::RELEASES), FatturaPa::RELEASES);
+
+            throw new InvalidArgumentException('The package has no release "' . Rules::excerpt($fatturaPaRelease) . '" of FatturaPA, it has ' . implode(' and ', $known) . '.');
+        }
     }
 
     /**
@@ -126,7 +139,11 @@ final class Validator
      */
     public function validate(string $xml, ?Profile $profile = null): Report
     {
-        return HybridPdf::isPdf($xml) ? $this->validatePdf($xml, $profile) : $this->validateXml($xml, $profile, false);
+        return match (true) {
+            HybridPdf::isPdf($xml) => $this->validatePdf($xml, $profile),
+            SignedFile::isSigned($xml) => $this->validateSigned($xml, $profile),
+            default => $this->validateXml($xml, $profile, false),
+        };
     }
 
     /**
@@ -179,6 +196,42 @@ final class Validator
     }
 
     /**
+     * A signed file (CAdES, .p7m, as FatturaPA signs a file): the XML it carries is checked, not its signature.
+     */
+    private function validateSigned(string $signed, ?Profile $profile): Report
+    {
+        try {
+            $xml = SignedFile::content($signed);
+        } catch (InvalidXml $e) {
+            return self::rejected(Message::NOT_WELL_FORMED, $e->getMessage());
+        }
+
+        return $this->validateXml($xml, $profile, false)->withNote('The XML the signed file (.p7m) carries was checked, not its signature.');
+    }
+
+    /**
+     * FatturaPA, the format of the Italian SdI: checked against the schema of the Agenzia delle Entrate of the release
+     * the SdI takes on the day of the check, or of the one asked for - not with the checks of the SdI. It is no syntax
+     * of EN 16931: with a profile given there is no scenario.
+     */
+    private function fatturaPa(DOMDocument $document, string $kind, ?Profile $profile): Report
+    {
+        if ($profile !== null) {
+            return new Report(null, null, null, null, null, [], [
+                new Message(Severity::Error, Message::SOURCE_DOCUMENT, Message::NO_SCENARIO, "The document is FatturaPA, the format of the Italian SdI, which is no syntax of EN 16931 - it is checked without a profile, not as {$profile->label()}."),
+            ]);
+        }
+        $release = $this->fatturaPaRelease ?? FatturaPa::releaseOn(Clock::today());
+        [$version, $schema, $label] = $kind === 'ordinary'
+            ? [$release, FatturaPa::RELEASES[$release]['ordinary'], 'fattura ordinaria']
+            : [...FatturaPa::RELEASES[$release]['simplified'], 'fattura semplificata'];
+
+        return new Report(null, "FatturaPA $version ($label)", null, null, basename($schema), [], self::schemaMessages($document, $schema, FatturaPa::SIGNATURE_SCHEMA), [
+            'FatturaPA is the format of the Italian SdI, not one of EN 16931: the document was checked against the schema of the Agenzia delle Entrate, not with the checks of the SdI.',
+        ]);
+    }
+
+    /**
      * The checks of the XML (see the class): the file of a PDF is XML here, whatever it holds.
      *
      * @param bool $hybrid the XML comes from a ZUGFeRD / Factur-X PDF
@@ -205,6 +258,10 @@ final class Validator
             return self::rejected(Message::DOCTYPE, $e->getMessage());
         }
 
+        $kind = FatturaPa::kind($document);
+        if ($kind !== null) {
+            return $notWellFormed ?? $this->fatturaPa($document, $kind, $profile);
+        }
         try {
             $syntax = Syntax::detect($document);
         } catch (UnsupportedDocument $e) {
@@ -457,11 +514,12 @@ final class Validator
     }
 
     /**
+     * @param array<string, string> $locations a schema the schema imports from the web => its copy in the package
      * @return list<Message>
      *
      * @throws RuntimeException the schema cannot be used - an installation problem, not one of the document
      */
-    private static function schemaMessages(DOMDocument $document, string $schema): array
+    private static function schemaMessages(DOMDocument $document, string $schema, array $locations = []): array
     {
         $path = self::root() . '/' . $schema;
         if (! is_file($path)) {
@@ -469,9 +527,10 @@ final class Validator
         }
 
         // The schema loads its parts from the package - through libxml's own loader, not one the application set for
-        // its documents (one that loads nothing, against XXE). The document is parsed already and loads nothing.
+        // its documents (one that loads nothing, against XXE), a schema it imports from the web from its copy in the
+        // package. The document is parsed already and loads nothing.
         $loader = libxml_get_external_entity_loader();
-        libxml_set_external_entity_loader(null);
+        libxml_set_external_entity_loader($locations === [] ? null : static fn(?string $public, string $system): string => isset($locations[$system]) ? self::root() . '/' . $locations[$system] : $system);
         $collapsed = self::collapseTypes($document);
         // @: PHP adds a warning "Invalid Schema" to the errors of libxml, which are handled here.
         $validate = static fn(DOMDocument $checked): array => Xml::collect(static fn(): bool => @$checked->schemaValidate($path));
@@ -507,7 +566,33 @@ final class Validator
             throw new RuntimeException("Cannot use the schema $schema: libxml rejects the document without a reason.");
         }
 
+        if (str_contains($schema, '/fatturapa/')) {
+            $messages = [...$messages, ...self::datesBeforeTheEpoch($document, array_map(static fn(Message $message): ?int => $message->line, $messages))];
+        }
+
         return [...$messages, ...self::rejectedByXerces($document, $schema)];
+    }
+
+    /**
+     * The dates of a document of FatturaPA (DataFatturaType) before 1970-01-01 as Xerces orders them where libxml takes
+     * them - a date with a time zone near the bound - and has reported nothing on their line.
+     *
+     * @param list<?int> $reported the lines libxml has reported an error on
+     * @return list<Message>
+     */
+    private static function datesBeforeTheEpoch(DOMDocument $document, array $reported): array
+    {
+        $messages = [];
+        $dates = (new DOMXPath($document))->query('//DatiGeneraliDocumento/Data | //DatiFatturaRettificata/DataFR');
+        foreach ($dates === false ? [] : $dates as $date) {
+            $value = (string) $date->nodeValue;
+            if (! $date instanceof DOMElement || ! Xerces::date($value) || self::fromTheEpoch($value) || in_array($date->getLineNo(), $reported, true)) {
+                continue;
+            }
+            $messages[] = new Message(Severity::Error, Message::SOURCE_SCHEMA, Message::SCHEMA, self::normalize("Element '" . self::name($date) . "': [facet 'minInclusive'] The value '" . trim($value) . "' is less than the minimum value allowed ('1970-01-01')."), null, $date->getLineNo() > 0 ? $date->getLineNo() : null);
+        }
+
+        return $messages;
     }
 
     /**
@@ -545,19 +630,45 @@ final class Validator
      */
     private static function acceptedByXerces(LibXMLError $error): bool
     {
-        if ($error->code !== 1824 || ! preg_match("/^Element '[^']*'(?:, attribute '[^']*')?: '(.*)' is not a valid value of the atomic type 'xs:(decimal|integer|anyURI|date|time|dateTime)'\\.$/sD", trim($error->message), $match)) {
+        if ($error->code !== 1824 || ! preg_match("/^Element '[^']*'(?:, attribute '[^']*')?: '(.*)' is not a valid value of the atomic type '(xs:(?:decimal|integer|anyURI|date|time|dateTime)|\\{http:\\/\\/ivaservizi\\.agenziaentrate\\.gov\\.it\\/docs\\/xsd\\/fatture\\/v1\\.[02]\\}DataFatturaType)'\\.$/sD", trim($error->message), $match)) {
             return false;
         }
         $value = $match[1];
 
-        return match ($match[2]) {
+        return match (str_starts_with($match[2], 'xs:') ? substr($match[2], 3) : 'DataFatturaType') {
             'decimal' => preg_match('/^[+-]?(\d+(\.\d*)?|\.\d+)$/D', trim($value, " \t\r\n")) === 1,
             'integer' => preg_match('/^[+-]?\d+$/D', trim($value, " \t\r\n")) === 1,
             'anyURI' => Xerces::anyUri($value),
             'date' => Xerces::date($value),
             'time' => Xerces::time($value),
+            'DataFatturaType' => Xerces::date($value) && self::fromTheEpoch($value),
             default => Xerces::dateTime($value),
         };
+    }
+
+    /**
+     * Whether a date (xs:date, valid) is on 1970-01-01 or later, the lower bound of the date of a document of FatturaPA
+     * (DataFatturaType), as Xerces orders dates: one with a time zone is its first instant, on or after the bound only
+     * where it is after it in every time zone the bound may have (+14:00 to -14:00).
+     */
+    private static function fromTheEpoch(string $value): bool
+    {
+        if (preg_match('/^\s*(\d{4,})-(\d{2})-(\d{2})(Z|([+-])(\d{2}):(\d{2}))?\s*$/D', $value, $date) !== 1) {
+            return false;
+        }
+        $year = (int) $date[1];
+        if ($year !== 1969 && $year !== 1970) {
+            return $year > 1970;
+        }
+        // the days from 1970-01-01 - neither year is a leap year
+        $days = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][(int) $date[2] - 1] + (int) $date[3] - 1 - ($year === 1969 ? 365 : 0);
+        $zone = $date[4] ?? '';
+        if ($zone === '') {
+            return $days >= 0;
+        }
+        $offset = ($zone === 'Z' ? 0 : (int) ($date[6] ?? 0) * 60 + (int) ($date[7] ?? 0)) * (($date[5] ?? '+') === '-' ? -1 : 1);
+
+        return $days * 1440 - $offset > 14 * 60;
     }
 
     /**

@@ -32,5 +32,9 @@ final class PaymentCondition extends Element
         public string|int|float|null $percentage = null,
         /** Amount */
         public string|int|float|null $amount = null,
+        /** First day of the penalty (Peppol in Italy) */
+        public string|DateTimeInterface|null $startDate = null,
+        /** Last day of the discount (Peppol in Italy) */
+        public string|DateTimeInterface|null $endDate = null,
     ) {}
 }

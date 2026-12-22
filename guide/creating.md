@@ -21,6 +21,7 @@ has a script of its own in [`examples/create/`](../examples/create/) (NLCIUS in 
 | EN 16931 without a national specification, in UBL (in CII it is ZUGFeRD / Factur-X EN 16931) | `$invoice->toXml(Profile::Core)` |
 | Peppol BIS Billing 3.0 in UBL - with electronic addresses of Peppol ([example](../examples/create/peppol-ubl.php)) | `$invoice->toXml(Profile::Peppol)` |
 | Peppol BIS Billing 3.0 in CII | `$invoice->toXml(Profile::Peppol, Syntax::Cii)` |
+| Peppol BIS Billing 3.0 in Italy, in UBL - with AgID's extension for FatturaPA: the document type, the tax regime, withholding taxes ([example](../examples/create/peppol-italy.php)) | `$invoice->toXml(Profile::PeppolIt)` |
 | RO e-Factura of Romania (CIUS-RO), in UBL only - with the county of a Romanian address and the fiscal codes of seller and buyer ([example](../examples/create/ro-efactura.php)) | `$invoice->toXml(Profile::CiusRo)` |
 | NLCIUS of the Netherlands in UBL (SI-UBL 2.0) - with the numbers of the Chamber of Commerce (KVK) of seller and buyer ([example](../examples/create/nlcius.php)) | `$invoice->toXml(Profile::NlCius)` |
 | NLCIUS of the Netherlands in CII (NLCIUS-CII) | `$invoice->toXml(Profile::NlCius, Syntax::Cii)` |
@@ -151,6 +152,25 @@ Beyond EN 16931 (which rules check them, and how: [Checking an invoice](checking
   of Peppol (EAS), no e-mail address - the German VAT identifier (`9930`) or the Leitweg-ID (`0204`), for example -,
   and the invoice names a buyer reference or an order reference (R003), between German parties the buyer reference
   (DE-R-015).
+- **Peppol in Italy:** `Profile::PeppolIt` writes the specification identifier of AgID - the one of a seller in Italy
+  (`...billing:3.0#conformant#urn:www.agid.gov.it:trns:fattura:3`, AgID's extension for FatturaPA applies) where the
+  seller's country is `IT`, else `...billing:3.0#compliant#...`, unless the invoice names an identifier of AgID (one
+  that begins with one of them, or with `...trns:nota_credito:3.0` for `...trns:fattura:3`) - and checks the invoice
+  with the rules of AgID. The Italian CIUS asks beyond Peppol: texts and references in Basic Latin, amounts with two
+  decimals, quantities and prices with two to eight, the address of a party in Italy with its province, among others
+  ([Peppol in Italy](checking.md#peppol-in-italy-agid)); a party in Italy names its tax code (codice fiscale, scheme
+  `0210`), the issue date of a despatch advice reference is asked for (BR-IT-DE-016), the line of a despatch advice
+  of a line is `NA` (BR-IT-DE-040, written where none is given). The
+  extension for FatturaPA has properties of its own ([`MODEL.md`](../MODEL.md), the letter I in the column UBL): the
+  system that issued the invoice (`issuingSystem`), the document type of FatturaPA (`fatturaPaDocumentType`, TD01 an
+  invoice; a credit note has none), the tax regime of the seller (`seller->taxRegime`), at most two
+  withholding taxes (`withholdingTaxes[]`: the amount of each from its taxable amount and rate and their total are
+  calculated; AgID's examples give the total as paid amount, `totals->paidAmount`, as the buyer pays it to the tax
+  office), the third party that issues the invoice for the seller (`issuerCode`, `invoicer`), the carrier and the
+  transport (`delivery->carrier`, `delivery->grossWeight` ...), the permanent establishment of a party in Italy, any
+  number of object identifiers and despatch advices of a line, among others. A main invoice (`mainInvoice`) needs the
+  document itself or where it is found (BR-IT-360) and a preceding invoice beside it (BR-55). AgID's validation warns
+  of every extension of UBL and of several elements of the extension (UBL-CR-*); the invoice stays valid.
 - **RO e-Factura:** an address in Romania names its county (ISO 3166-2:RO, `RO-CJ` for Cluj; in Bucharest `RO-B` and
   the sector as city, `SECTOR1` to `SECTOR6`), a delivery address - also one abroad - its street, city and
   subdivision, and an invoice in another currency than RON names RON as VAT currency with the VAT amount in it
@@ -209,7 +229,8 @@ Beyond EN 16931 (which rules check them, and how: [Checking an invoice](checking
   element (PEPPOL-EN16931-R008; those of BASIC in Factur-X 1.09.2 only, 1.10.0 has no such rule for it), those of
   NLCIUS-CII as well (empty-element-check) - `$invoice->delivery->date` avoids it.
 - **Added when written:** the specification identifier (BT-24) of the profile unless the invoice gives one (the
-  extension of XRechnung; the identifier of another profile of the package, as a read invoice has it, is replaced),
+  extension of XRechnung, an identifier of AgID for Peppol in Italy; the identifier of another profile of the package,
+  as a read invoice has it, is replaced, an identifier of AgID as well),
   the business process of Peppol (`urn:fdc:peppol.eu:2017:poacc:billing:01:1.0`) unless given, what the specification
   fixes (the indicator of allowances and charges, the scheme `VA` or `FC` of a tax registration, the tax type `VAT`,
   the date format `102`, the currency of the VAT total), the empty containers the schema requires - for ZUGFeRD /
@@ -242,6 +263,7 @@ The second argument of `toXml()` chooses the syntax, where a profile has both:
 | `Peppol` | the CII schema D16B of the KoSIT validator (if `syntax` is given) | UBL 2.1 (unless `syntax` is given) |
 | `CiusRo` | none: the rules of RO e-Factura are published for UBL only | UBL 2.1, the fields of EN 16931 |
 | `NlCius` | the CII schema D16B of the KoSIT validator (if `syntax` is given) | UBL 2.1 (unless `syntax` is given), the fields of EN 16931 |
+| `PeppolIt` | none: the rules of AgID are published for UBL only | UBL 2.1, the fields of Peppol and of AgID's extension for FatturaPA |
 | `ExtendedCtcFr` | the schema of FeRD for EXTENDED of Factur-X 1.09.2, the fields of EXTENDED-CTC-FR (unless `syntax` is given) | UBL 2.1, the places of Annex A of XP Z12-012 (if `syntax` is given) |
 
 EN 16931 itself is the same invoice in both syntaxes: `En16931` is the name of its profile in ZUGFeRD / Factur-X,
